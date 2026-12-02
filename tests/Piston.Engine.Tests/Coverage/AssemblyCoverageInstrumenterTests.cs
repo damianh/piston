@@ -471,11 +471,13 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             {
                 public sealed class CustomTestAttribute : NUnit.Framework.TestAttribute { }
 
-                public sealed class WidgetSpec
+                public sealed class WidgetSpec<T>
                 {
                     private readonly string _value = $"{DateTime.UtcNow}";
 
-                    public WidgetSpec() { _ = _value.Length; }
+                    public WidgetSpec() : this(0) { _ = _value.Length; }
+
+                    private WidgetSpec(int offset) { _ = _value.Length + offset; }
 
                     [NUnit.Framework.OneTimeSetUp]
                     public void OneTimeInit() { }
@@ -511,7 +513,7 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
         Assert.NotNull(result.InstrumentedAssemblyPath);
 
         using var module = Mono.Cecil.ModuleDefinition.ReadModule(result.InstrumentedAssemblyPath);
-        var specType = module.GetType("SampleNUnitTests.WidgetSpec");
+        var specType = module.GetType("SampleNUnitTests.WidgetSpec`1");
         Assert.NotNull(specType);
 
         static IReadOnlyList<string> ProbeCalls(Mono.Cecil.MethodDefinition method) =>
@@ -527,14 +529,21 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
         Assert.Contains("EnterInstanceClass", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
         Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
 
-        var constructor = specType.Methods.Single(method => method.IsConstructor && !method.IsStatic);
-        var baseConstructorCall = constructor.Body.Instructions.Single(instruction =>
-            instruction.OpCode == Mono.Cecil.Cil.OpCodes.Call
-            && instruction.Operand is Mono.Cecil.MethodReference calledConstructor
-            && calledConstructor.DeclaringType.FullName == "System.Object");
-        var constructorScope = Assert.Single(constructor.Body.ExceptionHandlers).TryStart;
-        Assert.Same(baseConstructorCall.Next, constructorScope);
-        Assert.Contains("EnterInstanceClass", ProbeCalls(constructor));
+        foreach (var constructor in specType.Methods.Where(method => method.IsConstructor && !method.IsStatic))
+        {
+            var chainedType = constructor.HasParameters ? "System.Object" : specType.FullName;
+            var chainedCall = constructor.Body.Instructions.Single(instruction =>
+                instruction.OpCode == Mono.Cecil.Cil.OpCodes.Call
+                && instruction.Operand is Mono.Cecil.MethodReference { Name: ".ctor" } calledConstructor
+                && calledConstructor.DeclaringType.GetElementType().FullName == chainedType);
+            var instructions = constructor.Body.Instructions;
+            var enterClass = instructions.Single(instruction =>
+                instruction.Operand is Mono.Cecil.MethodReference { Name: "EnterInstanceClass" } probe
+                && probe.DeclaringType.Name == "CoverageProbe");
+            var constructorScope = Assert.Single(constructor.Body.ExceptionHandlers).TryStart;
+            Assert.True(instructions.IndexOf(chainedCall) < instructions.IndexOf(enterClass));
+            Assert.True(instructions.IndexOf(enterClass) < instructions.IndexOf(constructorScope));
+        }
 
         // Metadata-only NUnitAttribute subclass on a helper method must not enter a test scope.
         Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory")));

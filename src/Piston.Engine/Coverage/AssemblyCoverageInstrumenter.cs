@@ -43,7 +43,7 @@ internal sealed record AssemblyInstrumentationResult(
 /// </summary>
 internal static class AssemblyCoverageInstrumenter
 {
-    public const string CacheSchemaTag = "v1";
+    public const string CacheSchemaTag = "v2";
 
     private const string ExcludeFromCodeCoverageFullName =
         "System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute";
@@ -1064,7 +1064,7 @@ internal static class AssemblyCoverageInstrumenter
                 instr.OpCode == OpCodes.Call
                 && instr.Operand is MethodReference calledConstructor
                 && calledConstructor.Name == ".ctor"
-                && (calledConstructor.DeclaringType.FullName == declaringType.FullName
+                && (calledConstructor.DeclaringType.GetElementType().FullName == declaringType.FullName
                     || calledConstructor.DeclaringType.FullName == declaringType.BaseType?.FullName));
             if (chainedCtorCall?.Next is not { } afterBaseCtor)
             {
