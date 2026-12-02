@@ -444,20 +444,11 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         return attachment is null ? null : _artifactStore.Resolve(attachment);
     }
 
-    public Task ForceRunAsync()
-    {
-        return _orchestrator.ForceRunAsync();
-    }
+    public Task ForceRunAsync() => _orchestrator.ForceRunAsync();
 
-    public Task<TestRunRecord?> RequestRunAsync()
-    {
-        return _orchestrator.RequestRunAsync();
-    }
+    public Task<TestRunRecord?> RequestRunAsync() => _orchestrator.RequestRunAsync();
 
-    public Task<TestRunRecord> RunSelectedAsync(TestSelection selection)
-    {
-        return _orchestrator.RunSelectedAsync(selection);
-    }
+    public Task<TestRunRecord> RunSelectedAsync(TestSelection selection) => _orchestrator.RunSelectedAsync(selection);
 
     public async Task ResetAsync()
     {
@@ -470,15 +461,9 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
 
     public void Stop() => _orchestrator.Stop();
 
-    public void Pause()
-    {
-        _orchestrator.Pause();
-    }
+    public void Pause() => _orchestrator.Pause();
 
-    public void Resume()
-    {
-        _orchestrator.Resume();
-    }
+    public void Resume() => _orchestrator.Resume();
 
     public StopTestResult StopTest(string? projectPath = null)
     {
@@ -489,10 +474,8 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         return result;
     }
 
-    public Task<Verification.VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct)
-    {
-        return _orchestrator.VerifyAsync(timeout, ct);
-    }
+    public Task<Verification.VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct) =>
+        _orchestrator.VerifyAsync(timeout, ct);
 
     public void SetFilter(string? filter)
     {
@@ -500,10 +483,7 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         _state.NotifyChanged();
     }
 
-    public void ClearResults()
-    {
-        _orchestrator.ClearResults(_solutionDirectory, _solutionPath);
-    }
+    public void ClearResults() => _orchestrator.ClearResults(_solutionDirectory, _solutionPath);
 
     public CoverageReportSnapshot? GetCoverageReport() => _orchestrator.GetCoverageReport();
 

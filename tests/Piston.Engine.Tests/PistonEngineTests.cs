@@ -5,7 +5,6 @@ using Piston.Engine.Coverage;
 using Piston.Engine.Execution;
 using Piston.Engine.Models;
 using Piston.Engine.Services;
-using Piston.Engine.Tests.Coverage;
 using Piston.Engine.Tests.Orchestration;
 using Xunit;
 
