@@ -21,11 +21,13 @@ public sealed class MtpWarmHostPoolTests : IDisposable
     public MtpWarmHostPoolTests()
     {
         var source = typeof(TestProcessHost.Program).Assembly.Location;
-        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(source)!, Path.GetFileNameWithoutExtension(source) + ".*"))
+        var sourceDirectory = Path.GetDirectoryName(source)!;
+        foreach (var file in Directory.GetFiles(sourceDirectory, Path.GetFileNameWithoutExtension(source) + ".*"))
         {
             File.Copy(file, Path.Combine(_appDirectory, Path.GetFileName(file)));
         }
 
+        TestProcessHostFixture.CopyCoverageRuntime(sourceDirectory, _appDirectory);
         _appPath = Path.Combine(_appDirectory, Path.GetFileName(source));
     }
 

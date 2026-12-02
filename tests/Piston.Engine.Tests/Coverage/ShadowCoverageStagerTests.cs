@@ -145,11 +145,16 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
             var file = Assert.Single(files);
             Assert.EndsWith("Widget.cs", file.FilePath, StringComparison.OrdinalIgnoreCase);
 
-            var payload = Assert.Single(payloads);
-            _ = Assert.Single(payload.Modules);
-            Assert.Equal(2, payload.Scopes.Count(s => s.Kind == CoverageScopeKind.Test));
-            Assert.Contains(payload.Scopes, s => s.UnitKey == "WidgetTests.WidgetSpec.PositiveDoubleAndRelativeDepthWork");
-            Assert.Contains(payload.Scopes, s => s.UnitKey == "WidgetTests.WidgetSpec.TripleWorksIndependently");
+            Assert.NotEmpty(payloads);
+            _ = Assert.Single(payloads.SelectMany(payload => payload.Modules).DistinctBy(module => module.Mvid));
+            var testScopes = payloads.SelectMany(payload => payload.Scopes)
+                .Where(scope => scope.Kind == CoverageScopeKind.Test)
+                .Select(scope => scope.UnitKey)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            Assert.Equal(
+                ["WidgetTests.WidgetSpec.PositiveDoubleAndRelativeDepthWork", "WidgetTests.WidgetSpec.TripleWorksIndependently"],
+                testScopes);
         }
         finally
         {

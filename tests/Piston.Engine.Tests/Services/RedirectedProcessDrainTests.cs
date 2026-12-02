@@ -114,6 +114,8 @@ public sealed class RedirectedProcessDrainTests
                 File.Copy(Path.Combine(fixtureDirectory, fixtureName + suffix), Path.Combine(root, fixtureName + suffix));
             }
 
+            TestProcessHostFixture.CopyCoverageRuntime(fixtureDirectory, root);
+
             _ = process.Start();
             started = true;
             var stdout = process.StandardOutput.ReadToEndAsync(_ct);

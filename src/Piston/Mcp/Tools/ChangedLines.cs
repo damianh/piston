@@ -14,6 +14,8 @@ namespace Piston.Mcp.Tools;
 internal static partial class ChangedLines
 {
     private static readonly TimeSpan GitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>Git revisions the tool accepts: names, hashes and suffixes such as <c>~1</c> or <c>@{u}</c>, never options.</summary>
     [GeneratedRegex(@"^[A-Za-z0-9._/@{}~^][A-Za-z0-9._/@{}~^-]*$")]
@@ -192,8 +194,8 @@ internal static partial class ChangedLines
             ["-c", "core.quotepath=off", "diff", $"--unified={Math.Max(contextLines, 0)}", "--no-color", "--no-ext-diff",
                 "--no-renames", .. revisions, "--"],
             ct).ConfigureAwait(false);
-        var files = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
-        var hunks = new Dictionary<string, DiffFile>(StringComparer.Ordinal);
+        var files = new Dictionary<string, SortedSet<int>>(PathComparer);
+        var hunks = new Dictionary<string, DiffFile>(PathComparer);
         if (withHunks)
         {
             foreach (var (path, file) in UnifiedDiff.Parse(diff))
@@ -234,7 +236,7 @@ internal static partial class ChangedLines
             }
         }
 
-        var diverged = new HashSet<string>(StringComparer.Ordinal);
+        var diverged = new HashSet<string>(PathComparer);
         if (newSide is not null && (files.Count > 0 || hunks.Count > 0))
         {
             // A range's line numbers are those of its last revision; files that differ in the working tree have
