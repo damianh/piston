@@ -32,11 +32,11 @@ public sealed class BuildServiceOutputParsingTests
 
         var result = BuildService.Aggregate([first, second], cancelled: false);
 
-        Assert.Equal(RetentionLimits.MaxBuildDiagnostics, result.Errors.Count);
-        Assert.Equal(8, result.OmittedErrors);
-        Assert.Equal(RetentionLimits.MaxBuildDiagnostics, result.Warnings.Count);
-        Assert.Equal(11, result.OmittedWarnings);
-        Assert.Equal(TimeSpan.FromSeconds(3), result.Duration);
+        (result.Errors.Count).ShouldBe(RetentionLimits.MaxBuildDiagnostics);
+        (result.OmittedErrors).ShouldBe(8);
+        (result.Warnings.Count).ShouldBe(RetentionLimits.MaxBuildDiagnostics);
+        (result.OmittedWarnings).ShouldBe(11);
+        (result.Duration).ShouldBe(TimeSpan.FromSeconds(3));
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class BuildServiceOutputParsingTests
 
             var result = await new BuildService().BuildAsync(project, cts.Token);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
-            Assert.Empty(result.Errors);
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
+            (result.Errors).ShouldBeEmpty();
         }
         finally
         {
@@ -100,11 +100,17 @@ public sealed class BuildServiceOutputParsingTests
             var build = new BuildService();
             var results = await Task.WhenAll(projects.Select(project => build.BuildAsync(project, _ct)));
 
-            Assert.All(results, result => Assert.Equal(BuildStatus.Succeeded, result.Status));
+            foreach (var result in results)
+{
+    (result.Status).ShouldBe(BuildStatus.Succeeded);
+};
             var ids = await Task.WhenAll(projects.Select(project =>
                 File.ReadAllTextAsync(Path.ChangeExtension(project, ".id"), _ct)));
-            Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
-            Assert.NotEqual(ids[0], ids[1]);
+            foreach (var id in ids)
+{
+    (string.IsNullOrWhiteSpace(id)).ShouldBeFalse();
+};
+            (ids[1]).ShouldNotBe(ids[0]);
         }
         finally
         {
@@ -132,8 +138,8 @@ public sealed class BuildServiceOutputParsingTests
 
             var result = await new BuildService().BuildAsync(project, _ct);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
-            Assert.Equal("project-choice", (await File.ReadAllTextAsync(Path.Combine(root, "chosen.id"), _ct)).Trim());
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
+            ((await File.ReadAllTextAsync(Path.Combine(root, "chosen.id"), _ct)).Trim()).ShouldBe("project-choice");
         }
         finally
         {
@@ -162,8 +168,8 @@ public sealed class BuildServiceOutputParsingTests
 
             var result = await new BuildService().BuildAsync(relativePath, cts.Token);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
-            Assert.Empty(result.Errors);
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
+            (result.Errors).ShouldBeEmpty();
         }
         finally
         {
@@ -192,15 +198,15 @@ public sealed class BuildServiceOutputParsingTests
 
             // Restore first
             var restoreResult = await RunDotnetAsync("restore", dir.FullName);
-            Assert.Equal(0, restoreResult);
+            (restoreResult).ShouldBe(0);
 
             var sut = new BuildService();
             var result = await sut.BuildAsync(
                 Path.Combine(dir.FullName, "Test.csproj"),
                 CancellationToken.None);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
-            Assert.Empty(result.Errors);
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
+            (result.Errors).ShouldBeEmpty();
         }
         finally
         {
@@ -228,15 +234,15 @@ public sealed class BuildServiceOutputParsingTests
             await File.WriteAllTextAsync(Path.Combine(dir.FullName, "Program.cs"), "this is not valid csharp!!!;", _ct);
 
             var restoreResult = await RunDotnetAsync("restore", dir.FullName);
-            Assert.Equal(0, restoreResult);
+            (restoreResult).ShouldBe(0);
 
             var sut = new BuildService();
             var result = await sut.BuildAsync(
                 Path.Combine(dir.FullName, "Test.csproj"),
                 CancellationToken.None);
 
-            Assert.Equal(BuildStatus.Failed, result.Status);
-            Assert.NotEmpty(result.Errors);
+            (result.Status).ShouldBe(BuildStatus.Failed);
+            (result.Errors).ShouldNotBeEmpty();
         }
         finally
         {
@@ -263,7 +269,7 @@ public sealed class BuildServiceOutputParsingTests
             await File.WriteAllTextAsync(Path.Combine(dir.FullName, "Program.cs"), "Console.WriteLine(\"hello\");", _ct);
 
             var restoreResult = await RunDotnetAsync("restore", dir.FullName);
-            Assert.Equal(0, restoreResult);
+            (restoreResult).ShouldBe(0);
 
             using var cts = new CancellationTokenSource();
             await cts.CancelAsync();
@@ -273,7 +279,7 @@ public sealed class BuildServiceOutputParsingTests
                 Path.Combine(dir.FullName, "Test.csproj"),
                 cts.Token);
 
-            Assert.Equal(BuildStatus.Failed, result.Status);
+            (result.Status).ShouldBe(BuildStatus.Failed);
         }
         finally
         {
@@ -306,7 +312,7 @@ public sealed class BuildServiceOutputParsingTests
             var sut = new BuildService();
             var result = await sut.BuildAsync(csproj, null, CancellationToken.None);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
         }
         finally
         {
@@ -341,7 +347,7 @@ public sealed class BuildServiceOutputParsingTests
                 projectPaths: [csproj],
                 ct: CancellationToken.None);
 
-            Assert.Equal(BuildStatus.Succeeded, result.Status);
+            (result.Status).ShouldBe(BuildStatus.Succeeded);
         }
         finally
         {
@@ -358,7 +364,7 @@ public sealed class BuildServiceOutputParsingTests
             projectPaths: [@"C:\does\not\exist\Fake.csproj"],
             ct: CancellationToken.None);
 
-        Assert.Equal(BuildStatus.Failed, result.Status);
+        (result.Status).ShouldBe(BuildStatus.Failed);
     }
 
     [Fact]
@@ -403,7 +409,7 @@ public sealed class BuildServiceOutputParsingTests
                 projectPaths: [goodCsproj, badCsproj],
                 ct: CancellationToken.None);
 
-            Assert.Equal(BuildStatus.Failed, result.Status);
+            (result.Status).ShouldBe(BuildStatus.Failed);
         }
         finally
         {
@@ -431,9 +437,12 @@ public sealed class BuildServiceOutputParsingTests
 
             var result = await new BuildService().BuildAsync(project, cts.Token);
 
-            Assert.Equal(BuildStatus.Failed, result.Status);
-            Assert.NotEmpty(result.Errors);
-            Assert.All(result.Errors, e => Assert.Contains("Codeless failure from target.", e));
+            (result.Status).ShouldBe(BuildStatus.Failed);
+            (result.Errors).ShouldNotBeEmpty();
+            foreach (var e in result.Errors)
+{
+    (e).ShouldContain("Codeless failure from target.");
+};
         }
         finally
         {

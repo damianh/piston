@@ -13,7 +13,7 @@ public sealed class LineSpanTests
     {
         var spans = LineSpan.Normalize([new(10, 12), new(1, 3), new(4, 5), new(11, 15), new(20, 20)]);
 
-        Assert.Equal([new(1, 5), new(10, 15), new(20, 20)], spans);
+        (spans).ShouldBe([new(1, 5), new(10, 15), new(20, 20)]);
     }
 
     [Fact]
@@ -23,15 +23,15 @@ public sealed class LineSpanTests
 
         var text = LineSpan.Format(spans);
 
-        Assert.Equal("3-9,12", text);
-        Assert.Equal(spans, LineSpan.Parse(text));
+        (text).ShouldBe("3-9,12");
+        (LineSpan.Parse(text)).ShouldBe(spans);
     }
 
     [Fact]
     public void Parse_EmptyOrNull_ReturnsNoSpans()
     {
-        Assert.Empty(LineSpan.Parse(null));
-        Assert.Empty(LineSpan.Parse(""));
+        (LineSpan.Parse(null)).ShouldBeEmpty();
+        (LineSpan.Parse("")).ShouldBeEmpty();
     }
 
     [Theory]
@@ -39,5 +39,5 @@ public sealed class LineSpanTests
     [InlineData(1, 3, 4, 5, false)]
     [InlineData(4, 4, 1, 9, true)]
     public void Overlaps_ComparesInclusiveRanges(int s1, int e1, int s2, int e2, bool expected) =>
-        Assert.Equal(expected, new LineSpan(s1, e1).Overlaps(new LineSpan(s2, e2)));
+        (new LineSpan(s1, e1).Overlaps(new LineSpan(s2, e2))).ShouldBe(expected);
 }

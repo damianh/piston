@@ -43,7 +43,7 @@ public sealed class TestHistoryFilterTests
     [InlineData(false, true, "A.Tests.C.Wobbles")]
     [InlineData(true, true, "A.Tests.C.Broke,A.Tests.C.Wobbles")]
     public void HistoryFiltersKeepNewFailuresFlakyTestsOrEither(bool onlyNew, bool onlyFlaky, string expected) =>
-        Assert.Equal(expected.Split(','), Visible(View(onlyNew, onlyFlaky)));
+        (Visible(View(onlyNew, onlyFlaky))).ShouldBe(expected.Split(','));
 
     [Theory]
     [InlineData(GroupingMode.ProjectNamespaceClass)]
@@ -53,7 +53,7 @@ public sealed class TestHistoryFilterTests
         var view = View(onlyNew: true, onlyFlaky: false);
         view.Grouping = grouping;
 
-        Assert.Equal(["A.Tests.C.Broke"], Visible(view));
+        (Visible(view)).ShouldBe(["A.Tests.C.Broke"]);
     }
 
     [Fact]
@@ -61,8 +61,8 @@ public sealed class TestHistoryFilterTests
     {
         var view = View(false, false);
 
-        Assert.False(TestTreeBuilder.IsNewFailure(Result("A.Tests.C.Broke", TestStatusDto.Passed), "A.Tests", view));
-        Assert.True(TestTreeBuilder.IsNewFailure(Result("A.Tests.C.Broke", TestStatusDto.Failed), "A.Tests", view));
+        (TestTreeBuilder.IsNewFailure(Result("A.Tests.C.Broke", TestStatusDto.Passed), "A.Tests", view)).ShouldBeFalse();
+        (TestTreeBuilder.IsNewFailure(Result("A.Tests.C.Broke", TestStatusDto.Failed), "A.Tests", view)).ShouldBeTrue();
     }
 
     [Theory]
@@ -88,21 +88,21 @@ public sealed class TestHistoryFilterTests
             },
         };
 
-        var visible = Assert.Single(Leaves(TestTreeBuilder.Build(suites, null, view, null)));
-        Assert.Equal("A.Tests", visible.Project);
-        Assert.True(TestTreeBuilder.IsNewFailure(visible.Test!, visible.Project, view));
-        Assert.False(TestTreeBuilder.IsFlaky(visible.Test!, visible.Project, view));
+        var visible = (Leaves(TestTreeBuilder.Build(suites, null, view, null))).ShouldHaveSingleItem();
+        (visible.Project).ShouldBe("A.Tests");
+        (TestTreeBuilder.IsNewFailure(visible.Test!, visible.Project, view)).ShouldBeTrue();
+        (TestTreeBuilder.IsFlaky(visible.Test!, visible.Project, view)).ShouldBeFalse();
 
         view.OnlyNewFailures = false;
         view.OnlyFlaky = true;
-        var flaky = Assert.Single(Leaves(TestTreeBuilder.Build(suites, null, view, null)));
-        Assert.Equal("B.Tests", flaky.Project);
+        var flaky = (Leaves(TestTreeBuilder.Build(suites, null, view, null))).ShouldHaveSingleItem();
+        (flaky.Project).ShouldBe("B.Tests");
 
         _ = view.PinnedTestFqns.Add(test.FullyQualifiedName);
         var pinned = TestTreeBuilder.Build(suites, null, view, null).Single(n => n.Structure == NodeStructure.Pinned);
-        Assert.Equal(["A.Tests", "B.Tests"], pinned.Children.Select(n => n.Project));
-        Assert.False(TestTreeBuilder.IsFlaky(pinned.Children[0].Test!, pinned.Children[0].Project, view));
-        Assert.True(TestTreeBuilder.IsFlaky(pinned.Children[1].Test!, pinned.Children[1].Project, view));
+        (pinned.Children.Select(n => n.Project)).ShouldBe(["A.Tests", "B.Tests"]);
+        (TestTreeBuilder.IsFlaky(pinned.Children[0].Test!, pinned.Children[0].Project, view)).ShouldBeFalse();
+        (TestTreeBuilder.IsFlaky(pinned.Children[1].Test!, pinned.Children[1].Project, view)).ShouldBeTrue();
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class TestHistoryFilterTests
         var points = TestHistoryStrip.SparklinePoints(
             [Entry("Passed", 10), Entry("Skipped", 0), Entry("Failed", 30), Entry("Passed", 20)], width: 100, height: 10);
 
-        Assert.Equal("0,10 50,0 100,5", points);
+        (points).ShouldBe("0,10 50,0 100,5");
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class TestHistoryFilterTests
     {
         TestHistoryEntryDto Entry(double ms) => new("r", DateTimeOffset.UnixEpoch, "Passed", ms, null);
 
-        Assert.Null(TestHistoryStrip.SparklinePoints([Entry(5)], 100, 10));
-        Assert.Equal("0,5 100,5", TestHistoryStrip.SparklinePoints([Entry(5), Entry(5)], 100, 10));
+        (TestHistoryStrip.SparklinePoints([Entry(5)], 100, 10)).ShouldBeNull();
+        (TestHistoryStrip.SparklinePoints([Entry(5), Entry(5)], 100, 10)).ShouldBe("0,5 100,5");
     }
 }

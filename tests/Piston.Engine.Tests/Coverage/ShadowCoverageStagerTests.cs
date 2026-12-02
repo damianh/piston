@@ -132,24 +132,27 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
         try
         {
             // Real bin/ DLL remains untouched on disk.
-            Assert.Equal(originalLibMvid, AssemblyCoverageInstrumenter.TryReadMvid(realLibPath));
-            Assert.Null(runResult.RunnerError);
-            Assert.Null(runResult.CoverageIssue);
+            (AssemblyCoverageInstrumenter.TryReadMvid(realLibPath)).ShouldBe(originalLibMvid);
+            (runResult.RunnerError).ShouldBeNull();
+            (runResult.CoverageIssue).ShouldBeNull();
             var tests = runResult.Suites.SelectMany(s => s.Tests).ToList();
-            Assert.Equal(2, tests.Count);
-            Assert.All(tests, t => Assert.Equal(TestStatus.Passed, t.Status));
+            (tests.Count).ShouldBe(2);
+            foreach (var t in tests)
+{
+    (t.Status).ShouldBe(TestStatus.Passed);
+};
 
-            var bundlePath = Assert.Single(runResult.CoverageReportPaths);
-            Assert.True(ShadowCoverageBundle.IsBundlePath(bundlePath));
+            var bundlePath = (runResult.CoverageReportPaths).ShouldHaveSingleItem();
+            (ShadowCoverageBundle.IsBundlePath(bundlePath)).ShouldBeTrue();
             var (files, payloads) = ShadowCoverageBundle.ParseAggregate(bundlePath);
-            var file = Assert.Single(files);
-            Assert.EndsWith("Widget.cs", file.FilePath, StringComparison.OrdinalIgnoreCase);
+            var file = (files).ShouldHaveSingleItem();
+            (file.FilePath).EndsWith("Widget.cs", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
 
-            var payload = Assert.Single(payloads);
-            _ = Assert.Single(payload.Modules);
-            Assert.Equal(2, payload.Scopes.Count(s => s.Kind == CoverageScopeKind.Test));
-            Assert.Contains(payload.Scopes, s => s.UnitKey == "WidgetTests.WidgetSpec.PositiveDoubleAndRelativeDepthWork");
-            Assert.Contains(payload.Scopes, s => s.UnitKey == "WidgetTests.WidgetSpec.TripleWorksIndependently");
+            var payload = (payloads).ShouldHaveSingleItem();
+            _ = (payload.Modules).ShouldHaveSingleItem();
+            (payload.Scopes.Count(s => s.Kind == CoverageScopeKind.Test)).ShouldBe(2);
+            (payload.Scopes).Any(s => s.UnitKey == "WidgetTests.WidgetSpec.PositiveDoubleAndRelativeDepthWork").ShouldBeTrue();
+            (payload.Scopes).Any(s => s.UnitKey == "WidgetTests.WidgetSpec.TripleWorksIndependently").ShouldBeTrue();
         }
         finally
         {

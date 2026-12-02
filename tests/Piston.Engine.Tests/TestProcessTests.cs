@@ -19,10 +19,10 @@ public sealed class TestProcessTests
 
         var result = await TestProcess.RunAsync(startInfo, TimeSpan.FromSeconds(15));
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("[stdout]", result.Output);
-        Assert.Contains("[stderr]", result.Output);
-        Assert.InRange(result.Output.Split(Environment.NewLine).Length, 1, 100);
+        (result.ExitCode).ShouldBe(0);
+        (result.Output).ShouldContain("[stdout]");
+        (result.Output).ShouldContain("[stderr]");
+        (result.Output.Split(Environment.NewLine).Length).ShouldBeInRange(1, 100);
     }
 
     [Fact]
@@ -34,16 +34,16 @@ public sealed class TestProcessTests
         startInfo.WorkingDirectory = Directory.GetCurrentDirectory();
         var sw = Stopwatch.StartNew();
 
-        var error = await Assert.ThrowsAsync<TimeoutException>(() =>
-            TestProcess.RunAsync(startInfo, TimeSpan.FromSeconds(2)));
+        var error = await (() =>
+            TestProcess.RunAsync(startInfo, TimeSpan.FromSeconds(2))).ShouldThrowExactlyAsync<TimeoutException>();
 
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), error.Message);
-        Assert.Contains("timed out after 2s", error.Message);
-        Assert.Contains(startInfo.FileName, error.Message);
-        Assert.Contains(startInfo.WorkingDirectory, error.Message);
-        Assert.Contains("[stdout] timeout-marker", error.Message);
-        Assert.Contains("[stderr] error-marker", error.Message);
-        Assert.Contains("Process tree terminated.", error.Message);
+        (sw.Elapsed < TimeSpan.FromSeconds(10)).ShouldBeTrue(error.Message);
+        (error.Message).ShouldContain("timed out after 2s");
+        (error.Message).ShouldContain(startInfo.FileName);
+        (error.Message).ShouldContain(startInfo.WorkingDirectory);
+        (error.Message).ShouldContain("[stdout] timeout-marker");
+        (error.Message).ShouldContain("[stderr] error-marker");
+        (error.Message).ShouldContain("Process tree terminated.");
         var pidLine = error.Message.Split('\n').Single(line => line.StartsWith("PID:"));
         await AssertProcessExitedAsync(int.Parse(pidLine.Split(';')[0]["PID: ".Length..]));
         if (!OperatingSystem.IsWindows())
@@ -63,17 +63,17 @@ public sealed class TestProcessTests
             var result = await TestProcess.RunAsync(
                 Shell("start /b ping -n 30 127.0.0.1 & echo parent-exiting", ""),
                 TimeSpan.FromSeconds(10));
-            Assert.Equal(0, result.ExitCode);
-            Assert.Contains("parent-exiting", result.Output);
+            (result.ExitCode).ShouldBe(0);
+            (result.Output).ShouldContain("parent-exiting");
             return;
         }
 
-        var error = await Assert.ThrowsAsync<TimeoutException>(() =>
+        var error = await (() =>
             TestProcess.RunAsync(Shell("", "sleep 30 & echo child:$!; echo parent-exiting; exit 0"),
-                TimeSpan.FromSeconds(2)));
+                TimeSpan.FromSeconds(2))).ShouldThrowExactlyAsync<TimeoutException>();
 
-        Assert.Contains("Exit state: exited with code 0", error.Message);
-        Assert.Contains("Process tree terminated.", error.Message);
+        (error.Message).ShouldContain("Exit state: exited with code 0");
+        (error.Message).ShouldContain("Process tree terminated.");
         var childLine = error.Message.Split('\n').Single(line => line.StartsWith("[stdout] child:"));
         await AssertProcessExitedAsync(int.Parse(childLine["[stdout] child:".Length..]));
     }
@@ -106,9 +106,9 @@ public sealed class TestProcessTests
             for (var run = 0; run < 2; run++)
             {
                 var result = await TestProcess.RunDotnetResultAsync("msbuild All.proj -m:2 -nologo", root);
-                Assert.True(result.ExitCode == 0, result.Output);
-                Assert.Contains("First completed", result.Output);
-                Assert.Contains("Second completed", result.Output);
+                (result.ExitCode == 0).ShouldBeTrue(result.Output);
+                (result.Output).ShouldContain("First completed");
+                (result.Output).ShouldContain("Second completed");
             }
         }
         finally
@@ -123,19 +123,19 @@ public sealed class TestProcessTests
         var result = await TestProcess.RunAsync(Shell("echo failed 1>&2 & exit /b 7", "echo failed >&2; exit 7"),
             TimeSpan.FromSeconds(10));
 
-        Assert.Equal(7, result.ExitCode);
-        Assert.Contains("[stderr] failed", result.Output);
+        (result.ExitCode).ShouldBe(7);
+        (result.Output).ShouldContain("[stderr] failed");
     }
 
     [Fact]
     public async Task RunDotnetAsyncRejectsNonzeroExitWithDiagnostics()
     {
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            TestProcess.RunDotnetAsync("piston-nonexistent-command", Directory.GetCurrentDirectory()));
+        var error = await (() =>
+            TestProcess.RunDotnetAsync("piston-nonexistent-command", Directory.GetCurrentDirectory())).ShouldThrowExactlyAsync<InvalidOperationException>();
 
-        Assert.Contains("exit code", error.Message);
-        Assert.Contains("piston-nonexistent-command", error.Message);
-        Assert.Contains("[", error.Message);
+        (error.Message).ShouldContain("exit code");
+        (error.Message).ShouldContain("piston-nonexistent-command");
+        (error.Message).ShouldContain("[");
     }
 
     private static ProcessStartInfo Shell(string windowsCommand, string unixCommand)
@@ -158,7 +158,7 @@ public sealed class TestProcessTests
             catch (TimeoutException)
             {
             }
-            Assert.True(process.HasExited, $"Process {pid} survived timeout cleanup.");
+            (process.HasExited).ShouldBeTrue($"Process {pid} survived timeout cleanup.");
         }
         catch (ArgumentException)
         {

@@ -100,10 +100,13 @@ public sealed class InProcessCoveragePrototypeTests : IAsyncLifetime
         var result = await MtpTestProcessRunner.RunAsync(
             ProjectPath, AppPath, _root, filter: null, onProgress: null, _ct);
 
-        Assert.Null(result.RunnerError);
+        (result.RunnerError).ShouldBeNull();
         var tests = result.Suites.SelectMany(suite => suite.Tests).ToList();
-        Assert.Equal(2, tests.Count);
-        Assert.All(tests, test => Assert.Equal(TestStatus.Passed, test.Status));
+        (tests.Count).ShouldBe(2);
+        foreach (var test in tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
 
         var rows = new List<JsonElement>();
         foreach (var line in File.ReadAllLines(ResultsPath))
@@ -111,26 +114,22 @@ public sealed class InProcessCoveragePrototypeTests : IAsyncLifetime
             using var document = JsonDocument.Parse(line);
             rows.Add(document.RootElement.Clone());
         }
-        Assert.Equal(2, rows.Count);
+        (rows.Count).ShouldBe(2);
 
-        var first = Assert.Single(rows, row => row.GetProperty("TestName").GetString() == "FirstTest");
-        var second = Assert.Single(rows, row => row.GetProperty("TestName").GetString() == "SecondTest");
-        Assert.Equal(
-            first.GetProperty("ProcessId").GetInt32(),
-            second.GetProperty("ProcessId").GetInt32());
-        Assert.True(
-            first.GetProperty("StartedAt").GetInt64() < second.GetProperty("FinishedAt").GetInt64()
-            && second.GetProperty("StartedAt").GetInt64() < first.GetProperty("FinishedAt").GetInt64(),
-            "The fixture tests should overlap to check attribution under test parallelism.");
+        var first = (rows).Where(row => row.GetProperty("TestName").GetString() == "FirstTest").ShouldHaveSingleItem();
+        var second = (rows).Where(row => row.GetProperty("TestName").GetString() == "SecondTest").ShouldHaveSingleItem();
+        (second.GetProperty("ProcessId").GetInt32()).ShouldBe(first.GetProperty("ProcessId").GetInt32());
+        (first.GetProperty("StartedAt").GetInt64() < second.GetProperty("FinishedAt").GetInt64()
+            && second.GetProperty("StartedAt").GetInt64() < first.GetProperty("FinishedAt").GetInt64()).ShouldBeTrue("The fixture tests should overlap to check attribution under test parallelism.");
 
         var firstLines = ReadHitLines(first);
         var secondLines = ReadHitLines(second);
         var firstSourceLine = FindLine("return 11;");
         var secondSourceLine = FindLine("return 22;");
-        Assert.Contains(firstSourceLine, firstLines);
-        Assert.DoesNotContain(secondSourceLine, firstLines);
-        Assert.Contains(secondSourceLine, secondLines);
-        Assert.DoesNotContain(firstSourceLine, secondLines);
+        (firstLines).ShouldContain(firstSourceLine);
+        (firstLines).ShouldNotContain(secondSourceLine);
+        (secondLines).ShouldContain(secondSourceLine);
+        (secondLines).ShouldNotContain(firstSourceLine);
     }
 
     private static HashSet<int> ReadHitLines(JsonElement row) =>

@@ -58,10 +58,8 @@ public sealed class TestResourceReportingTests
 
         var text = TestTools.DescribeResourceWait("/w/tests/Db.Tests.csproj", wait, T0.AddSeconds(12));
 
-        Assert.Equal(
-            "Db.Tests waiting 12 s for test resources: port:5432 held by Db.Tests in /wt/other (pid 42); " +
-            "project:repo/tests/Db.Tests.csproj queued ahead for Db.Tests in /wt/third (pid 7)",
-            text);
+        (text).ShouldBe("Db.Tests waiting 12 s for test resources: port:5432 held by Db.Tests in /wt/other (pid 42); " +
+            "project:repo/tests/Db.Tests.csproj queued ahead for Db.Tests in /wt/third (pid 7)");
     }
 
     [Fact]
@@ -75,13 +73,11 @@ public sealed class TestResourceReportingTests
 
         var notes = TestTools.DescribeResourceNotes(run, TestTools.ResourceWaitWorthReporting);
 
-        Assert.Equal(
-            [
+        (notes).ShouldBe([
                 "Db.Tests waited 3 s for port:5432",
                 "Db.Tests: port 5432 is in use outside Piston",
                 "Api.Tests: failed with 'address already in use'",
-            ],
-            notes);
+            ]);
     }
 
     [Fact]
@@ -96,9 +92,9 @@ public sealed class TestResourceReportingTests
 
         var text = new TestTools(engine, NullMcpCallRecorder.Instance).GetTestResults();
 
-        Assert.Contains("Db.Tests waiting ", text);
-        Assert.Contains("for test resources: port:5432 held by Db.Tests in /wt/other (pid 42)", text);
-        Assert.Contains("Test resources: Db.Tests waited 3 s for port:5432", text);
+        (text).ShouldContain("Db.Tests waiting ");
+        (text).ShouldContain("for test resources: port:5432 held by Db.Tests in /wt/other (pid 42)");
+        (text).ShouldContain("Test resources: Db.Tests waited 3 s for port:5432");
     }
 
     [Fact]
@@ -113,16 +109,16 @@ public sealed class TestResourceReportingTests
 
         var projects = doc.RootElement.GetProperty("projects");
         var resources = projects[0].GetProperty("resources");
-        Assert.Equal("port:5432", resources.GetProperty("keys")[0].GetString());
-        Assert.True(resources.GetProperty("usesContainers").GetBoolean());
-        Assert.Equal("references Testcontainers", resources.GetProperty("reasons")[0].GetString());
-        Assert.Equal("warned", resources.GetProperty("warnings")[0].GetString());
+        (resources.GetProperty("keys")[0].GetString()).ShouldBe("port:5432");
+        (resources.GetProperty("usesContainers").GetBoolean()).ShouldBeTrue();
+        (resources.GetProperty("reasons")[0].GetString()).ShouldBe("references Testcontainers");
+        (resources.GetProperty("warnings")[0].GetString()).ShouldBe("warned");
         var wait = resources.GetProperty("wait");
-        Assert.Equal("Acquired", wait.GetProperty("state").GetString());
-        Assert.Equal(3000, wait.GetProperty("waitedMs").GetDouble());
-        Assert.False(wait.TryGetProperty("containerSlotBudget", out _));
-        Assert.False(wait.TryGetProperty("containerSlotsInUse", out _));
-        Assert.True(!projects[1].TryGetProperty("resources", out var none) || none.ValueKind == JsonValueKind.Null);
+        (wait.GetProperty("state").GetString()).ShouldBe("Acquired");
+        (wait.GetProperty("waitedMs").GetDouble()).ShouldBe(3000);
+        (wait.TryGetProperty("containerSlotBudget", out _)).ShouldBeFalse();
+        (wait.TryGetProperty("containerSlotsInUse", out _)).ShouldBeFalse();
+        (!projects[1].TryGetProperty("resources", out var none) || none.ValueKind == JsonValueKind.Null).ShouldBeTrue();
     }
 
     [Fact]
@@ -136,8 +132,8 @@ public sealed class TestResourceReportingTests
 
         var text = await new TestTools(engine, NullMcpCallRecorder.Instance).VerifyAsync(600, ct: CancellationToken.None);
 
-        Assert.Contains("Test resources (1):", text);
-        Assert.Contains("  - Db.Tests waited 5 s for port:5432", text);
+        (text).ShouldContain("Test resources (1):");
+        (text).ShouldContain("  - Db.Tests waited 5 s for port:5432");
     }
 
     [Fact]
@@ -158,18 +154,18 @@ public sealed class TestResourceReportingTests
             JsonSerializer.SerializeToUtf8Bytes(state.ToSnapshot(), JsonRpcSerializer.Options), JsonRpcSerializer.Options)!;
         var json = JsonSerializer.Serialize(state.ToSnapshot(), JsonRpcSerializer.Options);
 
-        Assert.Equal(["/w/tests/Db.Tests.csproj", "/w/tests/Api.Tests.csproj"], runDto.ProjectResources!.Select(p => p.ProjectPath));
-        Assert.Equal("Acquired", runDto.ProjectResources![0].Wait!.State);
-        Assert.Equal(3000, runDto.ProjectResources[0].Wait!.WaitedMs);
-        Assert.Equal("looks like a port conflict", runDto.ProjectResources[1].SuspectedConflict);
-        Assert.Null(Run(Outcome("/w/tests/Plain.Tests.csproj")).ToDto().ProjectResources);
+        (runDto.ProjectResources!.Select(p => p.ProjectPath)).ShouldBe(["/w/tests/Db.Tests.csproj", "/w/tests/Api.Tests.csproj"]);
+        (runDto.ProjectResources![0].Wait!.State).ShouldBe("Acquired");
+        (runDto.ProjectResources[0].Wait!.WaitedMs).ShouldBe(3000);
+        (runDto.ProjectResources[1].SuspectedConflict).ShouldBe("looks like a port conflict");
+        (Run(Outcome("/w/tests/Plain.Tests.csproj")).ToDto().ProjectResources).ShouldBeNull();
 
-        Assert.Contains("\"waitingForResources\"", json);
-        Assert.Contains("\"projectResourceWaits\"", json);
+        (json).ShouldContain("\"waitingForResources\"");
+        (json).ShouldContain("\"projectResourceWaits\"");
         var wait = snapshot.ProjectResourceWaits!["/w/tests/Db.Tests.csproj"];
-        Assert.Equal("Waiting", wait.State);
-        var blocker = Assert.Single(wait.BlockedBy);
-        Assert.Equal(("port:5432", "Held", 42, "/wt/other"), (blocker.Resource, blocker.Kind, blocker.ProcessId, blocker.Worktree));
-        Assert.Null(new PistonState().ToSnapshot().ProjectResourceWaits);
+        (wait.State).ShouldBe("Waiting");
+        var blocker = (wait.BlockedBy).ShouldHaveSingleItem();
+        ((blocker.Resource, blocker.Kind, blocker.ProcessId, blocker.Worktree)).ShouldBe(("port:5432", "Held", 42, "/wt/other"));
+        (new PistonState().ToSnapshot().ProjectResourceWaits).ShouldBeNull();
     }
 }

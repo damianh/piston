@@ -12,8 +12,8 @@ public sealed class TestSelectionFilterTests
     [Fact]
     public void NoTests_IsNoFilter()
     {
-        Assert.Null(TestSelectionFilter.Build(null));
-        Assert.Null(TestSelectionFilter.Build([]));
+        (TestSelectionFilter.Build(null)).ShouldBeNull();
+        (TestSelectionFilter.Build([])).ShouldBeNull();
     }
 
     [Fact]
@@ -21,7 +21,7 @@ public sealed class TestSelectionFilterTests
     {
         var filter = TestSelectionFilter.Build(["Ns.C.B", "Ns.C.A(x: 1)", "Ns.C.A(x: \"a.b\")", "Ns.C.B"]);
 
-        Assert.Equal("FullyQualifiedName=Ns.C.A|FullyQualifiedName=Ns.C.B", filter);
+        (filter).ShouldBe("FullyQualifiedName=Ns.C.A|FullyQualifiedName=Ns.C.B");
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class TestSelectionFilterTests
     {
         var filter = TestSelectionFilter.Build([@"Ns.C<T>.A!=B~C\D"]);
 
-        Assert.Equal(@"FullyQualifiedName=Ns.C<T>.A\!\=B\~C\\D", filter);
+        (filter).ShouldBe(@"FullyQualifiedName=Ns.C<T>.A\!\=B\~C\\D");
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class TestSelectionFilterTests
 
         var filter = TestSelectionFilter.Build(["Ns.C.nice name", "Ns.C.Theory", "Ns.C.Unknown"], known);
 
-        Assert.Equal("FullyQualifiedName=Ns.C.M|FullyQualifiedName=Ns.C.Theory|FullyQualifiedName=Ns.C.Unknown", filter);
+        (filter).ShouldBe("FullyQualifiedName=Ns.C.M|FullyQualifiedName=Ns.C.Theory|FullyQualifiedName=Ns.C.Unknown");
     }
 
     [Fact]
@@ -62,10 +62,8 @@ public sealed class TestSelectionFilterTests
             T("Ns.C.checkout (member)", "Ns.C.MemberCheckout"),
         };
 
-        Assert.Equal("FullyQualifiedName=Ns.C.GuestCheckout", TestSelectionFilter.Build(["Ns.C.checkout (guest)"], known));
-        Assert.Equal(
-            "FullyQualifiedName=Ns.C.GuestCheckout|FullyQualifiedName=Ns.C.MemberCheckout",
-            TestSelectionFilter.Build(["Ns.C.checkout"], known));
+        (TestSelectionFilter.Build(["Ns.C.checkout (guest)"], known)).ShouldBe("FullyQualifiedName=Ns.C.GuestCheckout");
+        (TestSelectionFilter.Build(["Ns.C.checkout"], known)).ShouldBe("FullyQualifiedName=Ns.C.GuestCheckout|FullyQualifiedName=Ns.C.MemberCheckout");
     }
 
     [Theory]
@@ -73,14 +71,14 @@ public sealed class TestSelectionFilterTests
     [InlineData("Ns.C.say \"hi\"")]
     public void DoubleQuote_IsRejected(string test)
     {
-        var ex = Assert.Throws<ArgumentException>(() => TestSelectionFilter.Build([test]));
+        var ex = (() => TestSelectionFilter.Build([test])).ShouldThrowExactly<ArgumentException>();
 
-        Assert.Contains("double quote", ex.Message, StringComparison.Ordinal);
+        (ex.Message).Contains("double quote", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
     public void DoubleQuoteInArguments_IsIgnoredWithThem() =>
-        Assert.Equal("FullyQualifiedName=Ns.C.M", TestSelectionFilter.Build(["Ns.C.M(s: \"a\")"]));
+        (TestSelectionFilter.Build(["Ns.C.M(s: \"a\")"])).ShouldBe("FullyQualifiedName=Ns.C.M");
 
     [Fact]
     public void ManyMethods_AreMatchedByClass()
@@ -91,7 +89,7 @@ public sealed class TestSelectionFilterTests
 
         var filter = TestSelectionFilter.Build(tests);
 
-        Assert.Equal("FullyQualifiedName~Ns.C0.|FullyQualifiedName~Ns.C1.", filter);
+        (filter).ShouldBe("FullyQualifiedName~Ns.C0.|FullyQualifiedName~Ns.C1.");
     }
 
     [Fact]
@@ -101,6 +99,6 @@ public sealed class TestSelectionFilterTests
             .Select(i => $"Ns.C{i}.M")
             .ToList();
 
-        Assert.Null(TestSelectionFilter.Build(tests));
+        (TestSelectionFilter.Build(tests)).ShouldBeNull();
     }
 }

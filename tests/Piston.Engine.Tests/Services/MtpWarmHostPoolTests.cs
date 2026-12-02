@@ -43,12 +43,12 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         var run = await RunAsync(pool, MtpServerSession.RunMethod);
         var again = await RunAsync(pool, MtpServerSession.RunMethod);
 
-        Assert.Equal(MtpServerSession.Outcome.Completed, discover.Outcome);
-        Assert.Equal(MtpServerSession.Outcome.Completed, again.Outcome);
-        Assert.Equal(discover.Pid, run.Pid);
-        Assert.Equal(discover.Pid, again.Pid);
-        Assert.Equal([1, 2, 3], new[] { discover.Request, run.Request, again.Request });
-        Assert.Equal(1, pool.Count);
+        (discover.Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+        (again.Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+        (run.Pid).ShouldBe(discover.Pid);
+        (again.Pid).ShouldBe(discover.Pid);
+        (new[] { discover.Request, run.Request, again.Request }).ShouldBe([1, 2, 3]);
+        (pool.Count).ShouldBe(1);
     }
 
     [Fact]
@@ -61,9 +61,9 @@ public sealed class MtpWarmHostPoolTests : IDisposable
 
         var result = await pool.RunAsync(_appPath, _appDirectory, MtpServerSession.RunMethod, null, _ => { }, stop.Token);
 
-        Assert.Equal(MtpServerSession.Outcome.Cancelled, result.Outcome);
-        Assert.Equal(0, pool.Count);
-        Assert.True(HasExited(first.Pid));
+        (result.Outcome).ShouldBe(MtpServerSession.Outcome.Cancelled);
+        (pool.Count).ShouldBe(0);
+        (HasExited(first.Pid)).ShouldBeTrue();
     }
 
     [Fact]
@@ -75,9 +75,9 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_appDirectory, "rebuilt.txt"), "x", _ct);
         var second = await RunAsync(pool, MtpServerSession.RunMethod);
 
-        Assert.NotEqual(first.Pid, second.Pid);
-        Assert.Equal(1, second.Request);
-        Assert.True(HasExited(first.Pid));
+        (second.Pid).ShouldNotBe(first.Pid);
+        (second.Request).ShouldBe(1);
+        (HasExited(first.Pid)).ShouldBeTrue();
     }
 
     [Fact]
@@ -88,12 +88,12 @@ public sealed class MtpWarmHostPoolTests : IDisposable
 
         await pool.RetireBeforeBuildAsync();
 
-        Assert.Equal(0, pool.Count);
-        Assert.True(HasExited(first.Pid));
+        (pool.Count).ShouldBe(0);
+        (HasExited(first.Pid)).ShouldBeTrue();
         var second = await RunAsync(pool, MtpServerSession.RunMethod);
-        Assert.Equal(MtpServerSession.Outcome.Completed, second.Outcome);
-        Assert.NotEqual(first.Pid, second.Pid);
-        Assert.Equal(1, second.Request);
+        (second.Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+        (second.Pid).ShouldNotBe(first.Pid);
+        (second.Request).ShouldBe(1);
     }
 
     [Theory]
@@ -128,10 +128,10 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         await using var pool = new MtpWarmHostPool();
         var build = new BuildService(pool);
         var initial = await build.BuildAsync(solution, _ct);
-        Assert.True(initial.Status == BuildStatus.Succeeded, string.Join(Environment.NewLine, initial.Errors));
+        (initial.Status == BuildStatus.Succeeded).ShouldBeTrue(string.Join(Environment.NewLine, initial.Errors));
         var app = Path.Combine(projectDirectory, "bin", "Debug", "net11.0", "WarmApp.dll");
         var first = await RunAsync(pool, MtpServerSession.RunMethod, app);
-        Assert.Contains("original-build", string.Join(Environment.NewLine, first.Output), StringComparison.Ordinal);
+        (string.Join(Environment.NewLine, first.Output)).Contains("original-build", StringComparison.Ordinal).ShouldBeTrue();
         using var firstProcess = Process.GetProcessById(first.Pid);
         // Keep the original process identity even if its PID is reused during the build.
         _ = firstProcess.Handle;
@@ -139,13 +139,13 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         await File.WriteAllTextAsync(source, Program("edited-build"), _ct);
         var rebuilt = await build.BuildAsync(solution, selective ? [project] : null, _ct);
 
-        Assert.True(rebuilt.Status == BuildStatus.Succeeded, string.Join(Environment.NewLine, rebuilt.Errors));
-        Assert.True(firstProcess.HasExited);
-        Assert.Equal(0, pool.Count);
+        (rebuilt.Status == BuildStatus.Succeeded).ShouldBeTrue(string.Join(Environment.NewLine, rebuilt.Errors));
+        (firstProcess.HasExited).ShouldBeTrue();
+        (pool.Count).ShouldBe(0);
         var second = await RunAsync(pool, MtpServerSession.RunMethod, app);
-        Assert.Equal(MtpServerSession.Outcome.Completed, second.Outcome);
-        Assert.NotEqual(first.Pid, second.Pid);
-        Assert.Contains("edited-build", string.Join(Environment.NewLine, second.Output), StringComparison.Ordinal);
+        (second.Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+        (second.Pid).ShouldNotBe(first.Pid);
+        (string.Join(Environment.NewLine, second.Output)).Contains("edited-build", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -156,8 +156,8 @@ public sealed class MtpWarmHostPoolTests : IDisposable
 
         await pool.DisposeAsync();
 
-        Assert.Equal(0, pool.Count);
-        Assert.True(HasExited(run.Pid));
+        (pool.Count).ShouldBe(0);
+        (HasExited(run.Pid)).ShouldBeTrue();
     }
 
     [Fact]
@@ -169,22 +169,22 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         // Without PISTON_WARM_HOST the test host fails before connecting.
         var result = await pool.RunAsync(_appPath, _appDirectory, MtpServerSession.RunMethod, null, _ => { }, _ct);
 
-        Assert.Equal(MtpServerSession.Outcome.NotStarted, result.Outcome);
-        Assert.Equal(0, pool.Count);
+        (result.Outcome).ShouldBe(MtpServerSession.Outcome.NotStarted);
+        (pool.Count).ShouldBe(0);
     }
 
     [Fact]
     public void OutputFingerprint_ChangesWithTheBuildOutput()
     {
         var before = MtpWarmHostPool.OutputFingerprint(_appPath);
-        Assert.Equal(before, MtpWarmHostPool.OutputFingerprint(_appPath));
+        (MtpWarmHostPool.OutputFingerprint(_appPath)).ShouldBe(before);
 
         File.SetLastWriteTimeUtc(_appPath, File.GetLastWriteTimeUtc(_appPath).AddSeconds(5));
         var touched = MtpWarmHostPool.OutputFingerprint(_appPath);
-        Assert.NotEqual(before, touched);
+        (touched).ShouldNotBe(before);
 
         File.WriteAllText(Path.Combine(_appDirectory, "extra.dll"), "x");
-        Assert.NotEqual(touched, MtpWarmHostPool.OutputFingerprint(_appPath));
+        (MtpWarmHostPool.OutputFingerprint(_appPath)).ShouldNotBe(touched);
     }
 
     private async Task<(MtpServerSession.Outcome Outcome, int Pid, int Request, IReadOnlyList<string> Output)> RunAsync(
@@ -193,7 +193,7 @@ public sealed class MtpWarmHostPoolTests : IDisposable
         string? uid = null;
         var result = await pool.RunAsync(appPath ?? _appPath, _appDirectory, method, null,
             nodes => uid = nodes[0].GetProperty("uid").GetString(), _ct).WaitAsync(TimeSpan.FromSeconds(60), _ct);
-        Assert.True(uid is not null, $"{result.Outcome}: {result.Error} {string.Join(" | ", result.Stderr)}");
+        (uid is not null).ShouldBeTrue($"{result.Outcome}: {result.Error} {string.Join(" | ", result.Stderr)}");
         var parts = uid.Split(':');
         return (result.Outcome, int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture),
             int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture), result.Stderr);

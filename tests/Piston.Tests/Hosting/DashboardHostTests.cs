@@ -53,30 +53,30 @@ public sealed class DashboardHostTests
             await second.StartAsync(_ct);
 
             var urls = new[] { first.WebUrl, first.McpUrl!, second.WebUrl, second.McpUrl! };
-            Assert.Equal(4, urls.Distinct().Count());
+            (urls.Distinct().Count()).ShouldBe(4);
             foreach (var url in urls)
             {
                 var endpoint = new Uri(url);
-                Assert.Equal("127.0.0.1", endpoint.Host);
-                Assert.True(endpoint.Port > 0);
+                (endpoint.Host).ShouldBe("127.0.0.1");
+                (endpoint.Port > 0).ShouldBeTrue();
             }
 
             using var http = new HttpClient();
             foreach (var host in new[] { first, second })
             {
                 var info = host.GetInfo();
-                Assert.Equal(host.WebUrl, info.WebUrl);
-                Assert.Equal(host.McpUrl, info.McpUrl);
+                (info.WebUrl).ShouldBe(host.WebUrl);
+                (info.McpUrl).ShouldBe(host.McpUrl);
                 var discovery = DashboardDiscovery.Inspect(info.SolutionPath, coordination);
-                Assert.Equal("connected", discovery.State);
-                Assert.Equal(host.WebUrl, discovery.Url);
+                (discovery.State).ShouldBe("connected");
+                (discovery.Url).ShouldBe(host.WebUrl);
                 using var dashboard = await http.GetAsync($"{discovery.Url}/api/dashboard", _ct);
-                Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+                (dashboard.StatusCode).ShouldBe(HttpStatusCode.OK);
                 await using var mcp = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
                 {
                     Endpoint = new Uri(info.McpUrl!),
                 }), cancellationToken: _ct);
-                Assert.NotEmpty(await mcp.ListToolsAsync(cancellationToken: _ct));
+                (await mcp.ListToolsAsync(cancellationToken: _ct)).ShouldNotBeEmpty();
             }
         }
         finally
@@ -95,18 +95,18 @@ public sealed class DashboardHostTests
         await host.StartAsync(router, "http://127.0.0.1:0", () => current, _ct);
 
         var endpoint = new Uri(host.Url);
-        Assert.True(endpoint.Port > 0);
+        (endpoint.Port > 0).ShouldBeTrue();
         using var http = new HttpClient { BaseAddress = endpoint };
         var json = await http.GetStringAsync("/api/dashboard", _ct);
-        Assert.Contains("\"worktreePath\":\"/repo\"", json);
+        (json).ShouldContain("\"worktreePath\":\"/repo\"");
 
         current = null;
         using var unavailable = await http.GetAsync("/api/dashboard", _ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        (unavailable.StatusCode).ShouldBe(HttpStatusCode.ServiceUnavailable);
 
         current = owner;
         using var recovered = await http.GetAsync("/api/dashboard", _ct);
-        Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
+        (recovered.StatusCode).ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -126,12 +126,12 @@ public sealed class DashboardHostTests
 
             using var http = new HttpClient { BaseAddress = new Uri(host.Url) };
             using var response = await http.GetAsync("/artifacts/run-1/2", _ct);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
-            Assert.Equal("test artifact", await response.Content.ReadAsStringAsync(_ct));
+            (response.StatusCode).ShouldBe(HttpStatusCode.OK);
+            (response.Content.Headers.ContentType?.MediaType).ShouldBe("text/plain");
+            (await response.Content.ReadAsStringAsync(_ct)).ShouldBe("test artifact");
 
             using var missing = await http.GetAsync("/artifacts/run-1/3", _ct);
-            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            (missing.StatusCode).ShouldBe(HttpStatusCode.NotFound);
         }
         finally
         {

@@ -56,8 +56,8 @@ public sealed class ActivityEventMappingTests
 
         var mapped = activity.ToDto();
 
-        Assert.Equal(123, mapped.Data!["errorCount"]!.GetValue<int>());
-        _ = Assert.Single(mapped.Data["errors"]!.AsArray());
+        (mapped.Data!["errorCount"]!.GetValue<int>()).ShouldBe(123);
+        _ = (mapped.Data["errors"]!.AsArray()).ShouldHaveSingleItem();
     }
 
     [Theory]
@@ -72,11 +72,11 @@ public sealed class ActivityEventMappingTests
         var expected = JsonNode.Parse(expectedJson)!;
         expected["timestamp"] = JsonSerializer.SerializeToNode(timestamp);
 
-        Assert.True(JsonNode.DeepEquals(expected, actual), actual.ToJsonString());
+        (JsonNode.DeepEquals(expected, actual)).ShouldBeTrue(actual.ToJsonString());
         var roundtrip = actual.Deserialize<ActivityEvent>(JsonRpcSerializer.Options)!;
-        Assert.Equal(timestamp, roundtrip.Timestamp);
-        Assert.Equal(activity.SolutionPath, roundtrip.SolutionPath);
-        Assert.Equal(dto.Type, roundtrip.Type);
-        Assert.True(JsonNode.DeepEquals(dto.Data, roundtrip.Data));
+        (roundtrip.Timestamp).ShouldBe(timestamp);
+        (roundtrip.SolutionPath).ShouldBe(activity.SolutionPath);
+        (roundtrip.Type).ShouldBe(dto.Type);
+        (JsonNode.DeepEquals(dto.Data, roundtrip.Data)).ShouldBeTrue();
     }
 }

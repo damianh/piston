@@ -36,8 +36,8 @@ public sealed class AffectedChangesTests : IDisposable
     [InlineData("staged", null, false, "Working")]
     public void TryParseBase_AcceptsTheThreeBases(string? text, string? reference, bool valid, string expected)
     {
-        Assert.Equal(valid, ChangedLines.TryParseBase(text, reference, out var kind));
-        Assert.Equal(Enum.Parse<ChangeBase>(expected), kind);
+        (ChangedLines.TryParseBase(text, reference, out var kind)).ShouldBe(valid);
+        (kind).ShouldBe(Enum.Parse<ChangeBase>(expected));
     }
 
     [Fact]
@@ -47,10 +47,10 @@ public sealed class AffectedChangesTests : IDisposable
 
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Branch, "main", _ct);
 
-        Assert.Equal(mainSha, changes.Basis);
-        Assert.Equal(["Committed.cs", "Uncommitted.cs", "Untracked.cs"], Names(changes));
-        Assert.Equal([2], changes.Files[Path.Combine(_root, "Committed.cs")]);
-        Assert.Empty(changes.Warnings);
+        (changes.Basis).ShouldBe(mainSha);
+        (Names(changes)).ShouldBe(["Committed.cs", "Uncommitted.cs", "Untracked.cs"]);
+        (changes.Files[Path.Combine(_root, "Committed.cs")]).ShouldBe([2]);
+        (changes.Warnings).ShouldBeEmpty();
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class AffectedChangesTests : IDisposable
 
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Branch, null, _ct);
 
-        Assert.Equal(mainSha, changes.Basis);
+        (changes.Basis).ShouldBe(mainSha);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public sealed class AffectedChangesTests : IDisposable
 
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Branch, "unrelated", _ct);
 
-        Assert.Equal("unrelated", changes.Basis);
-        Assert.Contains("no merge base", Assert.Single(changes.Warnings), StringComparison.Ordinal);
+        (changes.Basis).ShouldBe("unrelated");
+        ((changes.Warnings).ShouldHaveSingleItem()).Contains("no merge base", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Theory]
@@ -86,8 +86,8 @@ public sealed class AffectedChangesTests : IDisposable
 
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Range, range, _ct);
 
-        Assert.Equal(range, changes.Basis);
-        Assert.Equal(["Committed.cs"], Names(changes));
+        (changes.Basis).ShouldBe(range);
+        (Names(changes)).ShouldBe(["Committed.cs"]);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class AffectedChangesTests : IDisposable
 
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Range, "main", _ct);
 
-        Assert.Equal(["Committed.cs", "Uncommitted.cs"], Names(changes));
+        (Names(changes)).ShouldBe(["Committed.cs", "Uncommitted.cs"]);
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class AffectedChangesTests : IDisposable
     {
         _ = await CreateFeatureBranchAsync();
 
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => ChangedLines.GetAsync(_root, Enum.Parse<ChangeBase>(kind), reference, _ct));
+        _ = await (() => ChangedLines.GetAsync(_root, Enum.Parse<ChangeBase>(kind), reference, _ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -142,19 +142,19 @@ public sealed class AffectedChangesTests : IDisposable
 
         var json = JsonNode.Parse(await tools.RunAffectedTestsAsync(["src/Lib/Code.cs"], ct: _ct))!;
 
-        Assert.Equal([Path.Combine(_root, "src", "Lib", "Code.cs")], engine.RunAffectedFiles);
-        Assert.Equal("tests", (string?)json["scope"]);
-        Assert.True((bool)json["reused"]!);
+        (engine.RunAffectedFiles).ShouldBe([Path.Combine(_root, "src", "Lib", "Code.cs")]);
+        ((string?)json["scope"]).ShouldBe("tests");
+        ((bool)json["reused"]!).ShouldBeTrue();
         var run = json["run"]!;
-        Assert.Equal("run-3", (string?)run["runId"]);
-        Assert.Equal("FileChange", (string?)run["trigger"]);
-        Assert.Equal("Unknown", (string?)run["freshness"]);
-        Assert.Equal(2, (int)run["failed"]!);
-        Assert.Equal(1, (int)run["newlyFailing"]!);
+        ((string?)run["runId"]).ShouldBe("run-3");
+        ((string?)run["trigger"]).ShouldBe("FileChange");
+        ((string?)run["freshness"]).ShouldBe("Unknown");
+        ((int)run["failed"]!).ShouldBe(2);
+        ((int)run["newlyFailing"]!).ShouldBe(1);
         var failed = run["failedTests"]!.AsArray();
-        Assert.Equal(["Lib.Tests.A.One", "Lib.Tests.A.Old"], failed.Select(t => (string?)t!["name"]));
-        Assert.True((bool)failed[0]!["new"]!);
-        Assert.Equal("Lib.Tests.A.One broke", (string?)failed[0]!["message"]);
+        (failed.Select(t => (string?)t!["name"])).ShouldBe(["Lib.Tests.A.One", "Lib.Tests.A.Old"]);
+        ((bool)failed[0]!["new"]!).ShouldBeTrue();
+        ((string?)failed[0]!["message"]).ShouldBe("Lib.Tests.A.One broke");
     }
 
     [Fact]
@@ -167,9 +167,9 @@ public sealed class AffectedChangesTests : IDisposable
 
         var json = JsonNode.Parse(await tools.RunAffectedTestsAsync(["README.md"], ct: _ct))!;
 
-        Assert.Equal("none", (string?)json["scope"]);
-        Assert.Null(json["run"]);
-        Assert.False((bool)json["reused"]!);
+        ((string?)json["scope"]).ShouldBe("none");
+        (json["run"]).ShouldBeNull();
+        ((bool)json["reused"]!).ShouldBeFalse();
     }
 
     [Fact]
@@ -177,10 +177,10 @@ public sealed class AffectedChangesTests : IDisposable
     {
         var tools = new CoverageTools(Engine(), NullMcpCallRecorder.Instance);
 
-        var ex = await Assert.ThrowsAsync<McpException>(() =>
-            tools.RunAffectedTestsAsync(["src/Lib/Code.cs"], timeoutSeconds: 1, ct: _ct));
+        var ex = await (() =>
+            tools.RunAffectedTestsAsync(["src/Lib/Code.cs"], timeoutSeconds: 1, ct: _ct)).ShouldThrowExactlyAsync<McpException>();
 
-        Assert.Contains("No result within 1s", ex.Message, StringComparison.Ordinal);
+        (ex.Message).Contains("No result within 1s", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class AffectedChangesTests : IDisposable
     {
         var tools = new CoverageTools(Engine(), NullMcpCallRecorder.Instance);
 
-        _ = await Assert.ThrowsAsync<McpException>(() => tools.RunAffectedTestsAsync(@base: "staged", ct: _ct));
+        _ = await (() => tools.RunAffectedTestsAsync(@base: "staged", ct: _ct)).ShouldThrowExactlyAsync<McpException>();
     }
 
     private StubEngine Engine()
@@ -242,7 +242,7 @@ public sealed class AffectedChangesTests : IDisposable
         var output = process.StandardOutput.ReadToEnd();
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        Assert.True(process.ExitCode == 0, error);
+        (process.ExitCode == 0).ShouldBeTrue(error);
         return output;
     }
 }

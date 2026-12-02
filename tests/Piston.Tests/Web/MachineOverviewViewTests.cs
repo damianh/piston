@@ -21,17 +21,17 @@ public sealed class MachineOverviewViewTests
 
         var ordered = MachineOverviewView.Worktrees(new MachineOverviewDto(DateTimeOffset.UtcNow, items, null));
 
-        Assert.Equal(["first", "second", "stale"], ordered.Select(item => item.Key));
+        (ordered.Select(item => item.Key)).ShouldBe(["first", "second", "stale"]);
     }
 
     [Fact]
     public void DashboardLinkLabel_IdentifiesLocalAndMcpSessions()
     {
-        Assert.Equal("This dashboard", MachineOverviewView.DashboardLinkLabel(Worktree("current", "Live", isCurrent: true)));
-        Assert.Equal("Open dashboard", MachineOverviewView.DashboardLinkLabel(Worktree("other", "Live", url: "http://localhost:5200")));
-        Assert.Equal("MCP session", MachineOverviewView.DashboardLinkLabel(Worktree("mcp", "Live", host: "mcp")));
-        Assert.Equal("Unavailable", MachineOverviewView.DashboardLinkLabel(Worktree("unknown", "Live")));
-        Assert.Equal("Unavailable", MachineOverviewView.DashboardLinkLabel(Worktree("stale", "Stale", url: "http://localhost:5200", isCurrent: true)));
+        (MachineOverviewView.DashboardLinkLabel(Worktree("current", "Live", isCurrent: true))).ShouldBe("This dashboard");
+        (MachineOverviewView.DashboardLinkLabel(Worktree("other", "Live", url: "http://localhost:5200"))).ShouldBe("Open dashboard");
+        (MachineOverviewView.DashboardLinkLabel(Worktree("mcp", "Live", host: "mcp"))).ShouldBe("MCP session");
+        (MachineOverviewView.DashboardLinkLabel(Worktree("unknown", "Live"))).ShouldBe("Unavailable");
+        (MachineOverviewView.DashboardLinkLabel(Worktree("stale", "Stale", url: "http://localhost:5200", isCurrent: true))).ShouldBe("Unavailable");
     }
 
     private static MachineWorktreeDto Worktree(

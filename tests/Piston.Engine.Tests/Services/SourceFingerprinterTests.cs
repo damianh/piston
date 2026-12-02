@@ -39,10 +39,10 @@ public sealed class SourceFingerprinterTests : IDisposable
         var a = SourceFingerprinter.Compute(_root);
         var b = SourceFingerprinter.Compute(_root);
 
-        Assert.Equal(a, b);
-        Assert.Equal(SourceFingerprinter.Algorithm, a.Algorithm);
-        Assert.Equal(2, a.FileCount);
-        Assert.Equal(64, a.Value.Length);
+        (b).ShouldBe(a);
+        (a.Algorithm).ShouldBe(SourceFingerprinter.Algorithm);
+        (a.FileCount).ShouldBe(2);
+        (a.Value.Length).ShouldBe(64);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         var fp = SourceFingerprinter.Compute(dir);
 
         const string expected = "47a023661287f6ce3402c175f1b8adf87ecde9245e70d0dda884a87b0e3ee16a";
-        Assert.Equal(expected, fp.Value);
+        (fp.Value).ShouldBe(expected);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "a"), "X");
         File.WriteAllText(Path.Combine(dir, "b"), "Y");
 
-        Assert.NotEqual(single.Value, SourceFingerprinter.Compute(dir).Value);
+        (SourceFingerprinter.Compute(dir).Value).ShouldNotBe(single.Value);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         var before = SourceFingerprinter.Compute(_root);
         Write("src/Code.cs", "class Code { int x; }");
 
-        Assert.NotEqual(before.Value, SourceFingerprinter.Compute(_root).Value);
+        (SourceFingerprinter.Compute(_root).Value).ShouldNotBe(before.Value);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         var before = SourceFingerprinter.Compute(_root);
         File.Move(Path.Combine(_root, "src", "Code.cs"), Path.Combine(_root, "src", "Other.cs"));
 
-        Assert.NotEqual(before.Value, SourceFingerprinter.Compute(_root).Value);
+        (SourceFingerprinter.Compute(_root).Value).ShouldNotBe(before.Value);
     }
 
     [Theory]
@@ -102,7 +102,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         var before = SourceFingerprinter.Compute(_root);
         Write(relative, "generated");
 
-        Assert.Equal(before, SourceFingerprinter.Compute(_root));
+        (SourceFingerprinter.Compute(_root)).ShouldBe(before);
     }
 
     [Fact]
@@ -112,11 +112,11 @@ public sealed class SourceFingerprinterTests : IDisposable
         File.WriteAllText(Path.Combine(_parent, "global.json"), """{ "sdk": { "version": "10.0.100" } }""");
 
         var withGlobalJson = SourceFingerprinter.Compute(_root);
-        Assert.NotEqual(before.Value, withGlobalJson.Value);
-        Assert.Equal(before.FileCount + 1, withGlobalJson.FileCount);
+        (withGlobalJson.Value).ShouldNotBe(before.Value);
+        (withGlobalJson.FileCount).ShouldBe(before.FileCount + 1);
 
         File.WriteAllText(Path.Combine(_parent, "global.json"), """{ "sdk": { "version": "10.0.200" } }""");
-        Assert.NotEqual(withGlobalJson.Value, SourceFingerprinter.Compute(_root).Value);
+        (SourceFingerprinter.Compute(_root).Value).ShouldNotBe(withGlobalJson.Value);
     }
 
     private SourceInputScope ProjectScope(params string[] declared) => SourceInputScope.ForProjects(
@@ -141,11 +141,11 @@ public sealed class SourceFingerprinterTests : IDisposable
         var inputFingerprint = SourceFingerprinter.Compute(changedInput);
         var closureFingerprint = SourceFingerprinter.Compute(changedClosure);
 
-        Assert.Equal(originalFingerprint.FileCount, inputFingerprint.FileCount);
-        Assert.Equal(originalFingerprint.FileCount, closureFingerprint.FileCount);
-        Assert.NotEqual(originalFingerprint, inputFingerprint);
-        Assert.NotEqual(originalFingerprint, closureFingerprint);
-        Assert.Equal(originalFingerprint, SourceFingerprinter.Compute(original));
+        (inputFingerprint.FileCount).ShouldBe(originalFingerprint.FileCount);
+        (closureFingerprint.FileCount).ShouldBe(originalFingerprint.FileCount);
+        (inputFingerprint).ShouldNotBe(originalFingerprint);
+        (closureFingerprint).ShouldNotBe(originalFingerprint);
+        (SourceFingerprinter.Compute(original)).ShouldBe(originalFingerprint);
     }
 
     [Theory]
@@ -181,8 +181,8 @@ public sealed class SourceFingerprinterTests : IDisposable
             // Leave stdin open without sending data: Git must not inherit the blocked protocol reader.
             await Task.WhenAll(process.WaitForExitAsync(_ct), output, error)
                 .WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.True(process.ExitCode == 0, await error);
-            Assert.Equal(expected, (await output).Trim());
+            (process.ExitCode == 0).ShouldBeTrue(await error);
+            ((await output).Trim()).ShouldBe(expected);
         }
         finally
         {
@@ -205,13 +205,13 @@ public sealed class SourceFingerprinterTests : IDisposable
         var scope = ProjectScope("testdata/input.json", "src/Lib/Declared.tmp");
 
         var before = SourceFingerprinter.Compute(scope);
-        Assert.Equal(SourceInputScope.ProjectsAlgorithm, before.Algorithm);
+        (before.Algorithm).ShouldBe(SourceInputScope.ProjectsAlgorithm);
 
         // Runtime files outside projects, and git-ignored files in them, are not inputs.
         Write(".compat-storage/spool/entry.bin", "runtime");
         Write("testdata/output.json", "{}");
         Write("src/Lib/cache.tmp", "runtime");
-        Assert.Equal(before, SourceFingerprinter.Compute(scope));
+        (SourceFingerprinter.Compute(scope)).ShouldBe(before);
 
         foreach (var input in new[]
                  {
@@ -221,7 +221,7 @@ public sealed class SourceFingerprinterTests : IDisposable
         {
             var previous = SourceFingerprinter.Compute(scope);
             Write(input, Guid.NewGuid().ToString());
-            Assert.NotEqual(previous.Value, SourceFingerprinter.Compute(scope).Value);
+            (SourceFingerprinter.Compute(scope).Value).ShouldNotBe(previous.Value);
         }
     }
 
@@ -230,11 +230,11 @@ public sealed class SourceFingerprinterTests : IDisposable
     {
         var scope = ProjectScope();
 
-        Assert.True(scope.Covers(Path.Combine(_root, ".gitignore")));
-        Assert.True(scope.Covers(Path.Combine(_root, "src", ".gitignore")));
-        Assert.True(scope.Covers(Path.Combine(_root, "src")));
-        Assert.False(scope.Covers(Path.Combine(_root, "testdata")));
-        Assert.False(scope.Covers(Path.Combine(_root, "testdata", ".gitignore")));
+        (scope.Covers(Path.Combine(_root, ".gitignore"))).ShouldBeTrue();
+        (scope.Covers(Path.Combine(_root, "src", ".gitignore"))).ShouldBeTrue();
+        (scope.Covers(Path.Combine(_root, "src"))).ShouldBeTrue();
+        (scope.Covers(Path.Combine(_root, "testdata"))).ShouldBeFalse();
+        (scope.Covers(Path.Combine(_root, "testdata", ".gitignore"))).ShouldBeFalse();
     }
 
     [Theory]
@@ -271,15 +271,15 @@ public sealed class SourceFingerprinterTests : IDisposable
         }
 
         var listed = GitWorkTree.ListFiles(linkedSolutionDirectory, ["Lib"]);
-        Assert.NotNull(listed);
-        Assert.Contains("Lib/Lib.csproj", listed);
-        Assert.Contains("Lib/Code.cs", listed);
-        Assert.DoesNotContain("Lib/cache.tmp", listed);
+        (listed).ShouldNotBeNull();
+        (listed).ShouldContain("Lib/Lib.csproj");
+        (listed).ShouldContain("Lib/Code.cs");
+        (listed).ShouldNotContain("Lib/cache.tmp");
 
         var ignored = GitWorkTree.FindIgnored(linkedSolutionDirectory, ["Lib/Code.cs", "Lib/cache.tmp"]);
-        Assert.NotNull(ignored);
-        Assert.Contains("Lib/cache.tmp", ignored);
-        Assert.DoesNotContain("Lib/Code.cs", ignored);
+        (ignored).ShouldNotBeNull();
+        (ignored).ShouldContain("Lib/cache.tmp");
+        (ignored).ShouldNotContain("Lib/Code.cs");
 
         var scope = SourceInputScope.ForProjects(
             Path.Combine(linkedSolutionDirectory, "App.slnx"),
@@ -288,10 +288,10 @@ public sealed class SourceFingerprinterTests : IDisposable
         var before = SourceFingerprinter.Compute(scope);
 
         File.WriteAllText(Path.Combine(linkedSolutionDirectory, "Lib", "cache.tmp"), "still ignored");
-        Assert.Equal(before, SourceFingerprinter.Compute(scope));
+        (SourceFingerprinter.Compute(scope)).ShouldBe(before);
 
         File.WriteAllText(Path.Combine(linkedSolutionDirectory, "Lib", "Code.cs"), "class Lib { int x; }");
-        Assert.NotEqual(before.Value, SourceFingerprinter.Compute(scope).Value);
+        (SourceFingerprinter.Compute(scope).Value).ShouldNotBe(before.Value);
     }
 
     [Fact]
@@ -302,16 +302,16 @@ public sealed class SourceFingerprinterTests : IDisposable
         var before = SourceFingerprinter.Compute(scope);
 
         Write("src/Lib/cache.tmp", "runtime");
-        Assert.NotEqual(before.Value, SourceFingerprinter.Compute(scope).Value);
+        (SourceFingerprinter.Compute(scope).Value).ShouldNotBe(before.Value);
 
         Write("src/Lib/obj/project.assets.json", "{}");
         Write("outside/file.txt", "runtime");
-        Assert.Equal(before.FileCount + 1, SourceFingerprinter.Compute(scope).FileCount);
+        (SourceFingerprinter.Compute(scope).FileCount).ShouldBe(before.FileCount + 1);
     }
 
     [Fact]
     public void ComputeDirectoryScope_IsTheDirectoryFingerprint() =>
-        Assert.Equal(SourceFingerprinter.Compute(_root), SourceFingerprinter.Compute(SourceInputScope.ForDirectory(_root)));
+        (SourceFingerprinter.Compute(SourceInputScope.ForDirectory(_root))).ShouldBe(SourceFingerprinter.Compute(_root));
 
     [Fact]
     public void ShadowCoverageDirectories_AreExcludedEvenOutsideBin()
@@ -324,8 +324,8 @@ public sealed class SourceFingerprinterTests : IDisposable
         Write("out/Debug/.piston-cov-net10.0-0/Generated.cs", "class Ignored { }");
         Write("src/Lib/.piston-cov-custom/Shadow.dll", "binary");
 
-        Assert.Equal(dirBaseline, SourceFingerprinter.Compute(_root));
-        Assert.Equal(scopeBaseline, SourceFingerprinter.Compute(scope));
-        Assert.False(SourceFingerprinter.CoversPath(_root, Path.Combine(_root, "out", "Debug", ".piston-cov-net10.0-0", "Generated.cs")));
+        (SourceFingerprinter.Compute(_root)).ShouldBe(dirBaseline);
+        (SourceFingerprinter.Compute(scope)).ShouldBe(scopeBaseline);
+        (SourceFingerprinter.CoversPath(_root, Path.Combine(_root, "out", "Debug", ".piston-cov-net10.0-0", "Generated.cs"))).ShouldBeFalse();
     }
 }

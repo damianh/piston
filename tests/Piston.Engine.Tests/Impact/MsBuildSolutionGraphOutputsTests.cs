@@ -91,23 +91,23 @@ public sealed class MsBuildSolutionGraphOutputsTests : IDisposable
         var graph = new MsBuildSolutionGraph(sln);
 
         var singleOutputs = graph.GetTestTargetOutputs(vstestCsproj);
-        var single = Assert.Single(singleOutputs);
-        Assert.Equal("net10.0", single.Framework);
-        Assert.EndsWith("VsTests.dll", single.OutputPath, StringComparison.OrdinalIgnoreCase);
+        var single = (singleOutputs).ShouldHaveSingleItem();
+        (single.Framework).ShouldBe("net10.0");
+        (single.OutputPath).EndsWith("VsTests.dll", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
 
         var multiOutputs = graph.GetTestTargetOutputs(multiCsproj);
-        Assert.Equal(2, multiOutputs.Count);
-        Assert.Contains(multiOutputs, item => item.Framework == "net9.0" && item.OutputPath.EndsWith("MultiTests.dll", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(multiOutputs, item => item.Framework == "net10.0" && item.OutputPath.EndsWith("MultiTests.dll", StringComparison.OrdinalIgnoreCase));
+        (multiOutputs.Count).ShouldBe(2);
+        (multiOutputs).Any(item => item.Framework == "net9.0" && item.OutputPath.EndsWith("MultiTests.dll", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        (multiOutputs).Any(item => item.Framework == "net10.0" && item.OutputPath.EndsWith("MultiTests.dll", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
 
         var closure = graph.GetClosureAssemblyNames(vstestCsproj);
-        Assert.Contains("VsTests.dll", closure);
-        Assert.Contains("Lib.dll", closure);
-        Assert.DoesNotContain("Piston.CoverageRuntime.dll", closure);
+        (closure).ShouldContain("VsTests.dll");
+        (closure).ShouldContain("Lib.dll");
+        (closure).ShouldNotContain("Piston.CoverageRuntime.dll");
 
         var sources = graph.GetSourceFiles(vstestCsproj);
-        _ = Assert.Single(sources);
-        Assert.DoesNotContain(sources, file => file.Contains(".piston-cov", StringComparison.Ordinal));
+        _ = (sources).ShouldHaveSingleItem();
+        (sources).Any(file => file.Contains(".piston-cov", StringComparison.Ordinal)).ShouldBeFalse();
     }
 
     [Fact]
@@ -165,18 +165,18 @@ public sealed class MsBuildSolutionGraphOutputsTests : IDisposable
         var graph = new MsBuildSolutionGraph(sln);
 
         var validFacts = graph.GetTestProjectFacts(validCsproj);
-        Assert.NotNull(validFacts);
-        Assert.False(validFacts.HasUnsupportedVsTestProperties);
-        Assert.Equal(Path.GetFullPath(runsettingsPath), validFacts.VsTestRunSettingsPath, ignoreCase: OperatingSystem.IsWindows());
+        (validFacts).ShouldNotBeNull();
+        (validFacts.HasUnsupportedVsTestProperties).ShouldBeFalse();
+        validFacts.VsTestRunSettingsPath.Equals(Path.GetFullPath(runsettingsPath), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal).ShouldBeTrue();
 
         var missingFacts = graph.GetTestProjectFacts(missingCsproj);
-        Assert.NotNull(missingFacts);
-        Assert.True(missingFacts.HasUnsupportedVsTestProperties);
-        Assert.Null(missingFacts.VsTestRunSettingsPath);
+        (missingFacts).ShouldNotBeNull();
+        (missingFacts.HasUnsupportedVsTestProperties).ShouldBeTrue();
+        (missingFacts.VsTestRunSettingsPath).ShouldBeNull();
 
         var cliFacts = graph.GetTestProjectFacts(cliCsproj);
-        Assert.NotNull(cliFacts);
-        Assert.True(cliFacts.HasUnsupportedVsTestProperties);
-        Assert.Null(cliFacts.VsTestRunSettingsPath);
+        (cliFacts).ShouldNotBeNull();
+        (cliFacts.HasUnsupportedVsTestProperties).ShouldBeTrue();
+        (cliFacts.VsTestRunSettingsPath).ShouldBeNull();
     }
 }

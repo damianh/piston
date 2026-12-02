@@ -35,11 +35,11 @@ public sealed class TestOverlayCompositionTests
             new Dictionary<string, IReadOnlyList<TestSuite>> { [ProjA] = [Suite("A.Tests", Test("A.One", TestStatus.Running))] },
             filtered: false);
 
-        Assert.Equal(["A.Tests", "B.Tests"], overlay.Select(s => s.Name));
+        (overlay.Select(s => s.Name)).ShouldBe(["A.Tests", "B.Tests"]);
         var status = StatusByFqn(overlay);
-        Assert.Equal(TestStatus.Running, status["A.One"]);
-        Assert.Equal(TestStatus.NotRun, status["A.Two"]);
-        Assert.Equal(TestStatus.NotRun, status["B.One"]);
+        (status["A.One"]).ShouldBe(TestStatus.Running);
+        (status["A.Two"]).ShouldBe(TestStatus.NotRun);
+        (status["B.One"]).ShouldBe(TestStatus.NotRun);
     }
 
     [Fact]
@@ -51,12 +51,12 @@ public sealed class TestOverlayCompositionTests
             new Dictionary<string, IReadOnlyList<TestSuite>> { [ProjA] = [Suite("A.Tests", Test("A.One", TestStatus.Passed))] },
             filtered: false);
 
-        var suite = Assert.Single(overlay);
-        Assert.Equal(["A.One", "A.Two", "A.New"], suite.Tests.Select(t => t.FullyQualifiedName));
+        var suite = (overlay).ShouldHaveSingleItem();
+        (suite.Tests.Select(t => t.FullyQualifiedName)).ShouldBe(["A.One", "A.Two", "A.New"]);
         var status = StatusByFqn(overlay);
-        Assert.Equal(TestStatus.Passed, status["A.One"]);
-        Assert.Equal(TestStatus.NotRun, status["A.Two"]);
-        Assert.Equal(TestStatus.NotRun, status["A.New"]);
+        (status["A.One"]).ShouldBe(TestStatus.Passed);
+        (status["A.Two"]).ShouldBe(TestStatus.NotRun);
+        (status["A.New"]).ShouldBe(TestStatus.NotRun);
     }
 
     [Fact]
@@ -87,10 +87,8 @@ public sealed class TestOverlayCompositionTests
             out _,
             solutionDirectory: solutionDirectory);
 
-        Assert.Equal(["One/Tests.csproj", "Two/Tests.csproj"], overlay.Select(s => s.ProjectId));
-        Assert.Equal(
-            [TestStatus.Failed, TestStatus.Passed],
-            overlay.Select(s => Assert.Single(s.Tests).Status));
+        (overlay.Select(s => s.ProjectId)).ShouldBe(["One/Tests.csproj", "Two/Tests.csproj"]);
+        (overlay.Select(s => (s.Tests).ShouldHaveSingleItem().Status)).ShouldBe([TestStatus.Failed, TestStatus.Passed]);
     }
 
     [Fact]
@@ -103,9 +101,9 @@ public sealed class TestOverlayCompositionTests
             filtered: true);
 
         var status = StatusByFqn(overlay);
-        Assert.Equal(TestStatus.Running, status["A.One"]);
-        Assert.Equal(TestStatus.NotRun, status["A.Two"]);
-        Assert.Equal(TestStatus.Failed, status["A.Three"]);
+        (status["A.One"]).ShouldBe(TestStatus.Running);
+        (status["A.Two"]).ShouldBe(TestStatus.NotRun);
+        (status["A.Three"]).ShouldBe(TestStatus.Failed);
     }
 
     [Fact]
@@ -118,8 +116,8 @@ public sealed class TestOverlayCompositionTests
             filtered: false);
 
         var status = StatusByFqn(overlay);
-        Assert.Equal(TestStatus.Passed, status["A.One"]);
-        Assert.Equal(TestStatus.NotRun, status["A.Removed"]);
+        (status["A.One"]).ShouldBe(TestStatus.Passed);
+        (status["A.Removed"]).ShouldBe(TestStatus.NotRun);
     }
 
     [Fact]
@@ -131,10 +129,10 @@ public sealed class TestOverlayCompositionTests
             new Dictionary<string, IReadOnlyList<TestSuite>> { ["/src/All.slnx"] = [Suite("Live", Test("X.New", TestStatus.Failed))] },
             filtered: false);
 
-        Assert.Equal(["Some.Namespace", "Live"], overlay.Select(s => s.Name));
+        (overlay.Select(s => s.Name)).ShouldBe(["Some.Namespace", "Live"]);
         var status = StatusByFqn(overlay);
-        Assert.Equal(TestStatus.NotRun, status["Some.Namespace.T1"]);
-        Assert.Equal(TestStatus.Failed, status["X.New"]);
+        (status["Some.Namespace.T1"]).ShouldBe(TestStatus.NotRun);
+        (status["X.New"]).ShouldBe(TestStatus.Failed);
     }
 
     [Fact]
@@ -151,9 +149,9 @@ public sealed class TestOverlayCompositionTests
             out var completed);
 
         var status = StatusByFqn(overlay);
-        Assert.Equal(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Running, ["Ns.C.N"] = TestStatus.NotRun }, status);
-        Assert.Equal(2, expected);
-        Assert.Equal(0, completed);
+        (status).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Running, ["Ns.C.N"] = TestStatus.NotRun });
+        (expected).ShouldBe(2);
+        (completed).ShouldBe(0);
     }
 
     [Fact]
@@ -175,10 +173,10 @@ public sealed class TestOverlayCompositionTests
             out var completed);
 
         // Project A's "M" is covered by both live tests; project B's "M" is a different test and stays queued.
-        Assert.Equal(["Other", "Ns.C1.M", "Ns.C2.M"], overlay.Single(s => s.Name == "A.Tests").Tests.Select(t => t.FullyQualifiedName));
-        Assert.Equal(["M"], overlay.Single(s => s.Name == "B.Tests").Tests.Select(t => t.FullyQualifiedName));
-        Assert.Equal(4, expected);
-        Assert.Equal(1, completed);
+        (overlay.Single(s => s.Name == "A.Tests").Tests.Select(t => t.FullyQualifiedName)).ShouldBe(["Other", "Ns.C1.M", "Ns.C2.M"]);
+        (overlay.Single(s => s.Name == "B.Tests").Tests.Select(t => t.FullyQualifiedName)).ShouldBe(["M"]);
+        (expected).ShouldBe(4);
+        (completed).ShouldBe(1);
     }
 
     [Fact]
@@ -193,9 +191,9 @@ public sealed class TestOverlayCompositionTests
             out var completed);
 
         var status = StatusByFqn(overlay);
-        Assert.Equal(new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.NotRun, ["Ns.C1.N"] = TestStatus.Passed }, status);
-        Assert.Equal(1, expected);
-        Assert.Equal(0, completed);
+        (status).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.NotRun, ["Ns.C1.N"] = TestStatus.Passed });
+        (expected).ShouldBe(1);
+        (completed).ShouldBe(0);
     }
 
     [Fact]
@@ -210,8 +208,8 @@ public sealed class TestOverlayCompositionTests
             out var expected,
             out var completed);
 
-        Assert.Equal(0, expected);
-        Assert.Equal(0, completed);
+        (expected).ShouldBe(0);
+        (completed).ShouldBe(0);
 
         _ = PistonOrchestrator.ComposeTestOverlay(
             [Suite("A.Tests", Test("A.One", TestStatus.Passed), Test("A.Two", TestStatus.Passed))],
@@ -221,8 +219,8 @@ public sealed class TestOverlayCompositionTests
             out expected,
             out completed);
 
-        Assert.Equal(1, expected);
-        Assert.Equal(1, completed);
+        (expected).ShouldBe(1);
+        (completed).ShouldBe(1);
     }
 
     private static TestResult LiveResult(string displayName, TestStatus status, string fqn)
@@ -244,9 +242,12 @@ public sealed class TestOverlayCompositionTests
             new Dictionary<string, IReadOnlyList<TestSuite>> { [ProjA] = [Suite("A.Tests", Test("A.One", TestStatus.Running))] },
             filtered: false);
 
-        var tests = Assert.Single(overlay).Tests;
-        Assert.Equal(["A.One [net8.0]", "A.One [net10.0]"], tests.Select(t => t.ResultKey));
-        Assert.All(tests, t => Assert.Equal(TestStatus.Running, t.Status));
+        var tests = (overlay).ShouldHaveSingleItem().Tests;
+        (tests.Select(t => t.ResultKey)).ShouldBe(["A.One [net8.0]", "A.One [net10.0]"]);
+        foreach (var t in tests)
+{
+    (t.Status).ShouldBe(TestStatus.Running);
+};
     }
 
     [Fact]
@@ -261,9 +262,9 @@ public sealed class TestOverlayCompositionTests
             },
             filtered: false);
 
-        var tests = Assert.Single(overlay).Tests;
-        Assert.Equal(["A.Two", "A.One [net8.0]", "A.One [net10.0]"], tests.Select(t => t.ResultKey));
-        Assert.Equal(TestStatus.NotRun, tests[0].Status);
-        Assert.Equal(TestStatus.Failed, tests[2].Status);
+        var tests = (overlay).ShouldHaveSingleItem().Tests;
+        (tests.Select(t => t.ResultKey)).ShouldBe(["A.Two", "A.One [net8.0]", "A.One [net10.0]"]);
+        (tests[0].Status).ShouldBe(TestStatus.NotRun);
+        (tests[2].Status).ShouldBe(TestStatus.Failed);
     }
 }

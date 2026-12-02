@@ -20,7 +20,7 @@ public sealed class LiveTestEventListenerTests
     [InlineData("E\tA\tSkipped", "A", TestStatus.Skipped)]
     [InlineData("E\tA\tNotFound", "A", TestStatus.NotRun)]
     public void Parse_ReadsStartAndEndEvents(string line, string name, TestStatus status) =>
-        Assert.Equal(new LiveTestEvent(name, status), LiveTestEventListener.Parse(line));
+        (LiveTestEventListener.Parse(line)).ShouldBe(new LiveTestEvent(name, status));
 
     [Theory]
     [InlineData("S\tM\tNs.C.M", TestStatus.Running)]
@@ -29,8 +29,8 @@ public sealed class LiveTestEventListenerTests
     {
         var evt = LiveTestEventListener.Parse(line);
 
-        Assert.Equal(new LiveTestEvent("M", status, "Ns.C.M"), evt);
-        Assert.Equal("Ns.C.M", evt!.Identity);
+        (evt).ShouldBe(new LiveTestEvent("M", status, "Ns.C.M"));
+        (evt!.Identity).ShouldBe("Ns.C.M");
     }
 
     [Theory]
@@ -39,7 +39,7 @@ public sealed class LiveTestEventListenerTests
     [InlineData("S\t")]
     [InlineData("X\tA")]
     public void Parse_IgnoresMalformedLines(string line) =>
-        Assert.Null(LiveTestEventListener.Parse(line));
+        (LiveTestEventListener.Parse(line)).ShouldBeNull();
 
     [Fact]
     public async Task ReceivesEventsFromConnectedCollectors()
@@ -52,7 +52,7 @@ public sealed class LiveTestEventListenerTests
                 events.Add(e);
             }
         });
-        Assert.NotNull(listener);
+        (listener).ShouldNotBeNull();
 
         await using (listener)
         {
@@ -70,12 +70,10 @@ public sealed class LiveTestEventListenerTests
             }
         }
 
-        Assert.Equal(
-            [new("One", TestStatus.Running), new("One", TestStatus.Passed), new("Two", TestStatus.Running)],
-            events.OrderBy(e => e.DisplayName, StringComparer.Ordinal).ThenBy(e => e.Status == TestStatus.Running ? 0 : 1));
+        (events.OrderBy(e => e.DisplayName, StringComparer.Ordinal).ThenBy(e => e.Status == TestStatus.Running ? 0 : 1)).ShouldBe([new("One", TestStatus.Running), new("One", TestStatus.Passed), new("Two", TestStatus.Running)]);
     }
 
     [Fact]
     public void CollectorIsDeployedNextToTheEngine() =>
-        Assert.NotNull(LiveTestEventListener.CollectorDirectory);
+        (LiveTestEventListener.CollectorDirectory).ShouldNotBeNull();
 }

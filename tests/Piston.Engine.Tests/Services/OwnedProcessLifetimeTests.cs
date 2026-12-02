@@ -63,7 +63,7 @@ public sealed class OwnedProcessLifetimeTests
             foreach (var child in children)
             {
                 await child.WaitForExitAsync(_ct).WaitAsync(TimeSpan.FromSeconds(10), _ct);
-                Assert.True(child.HasExited);
+                (child.HasExited).ShouldBeTrue();
             }
         }
         finally

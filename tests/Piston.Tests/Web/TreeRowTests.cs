@@ -37,7 +37,7 @@ public sealed class TreeRowTests
     {
         var rows = TreeRow.Flatten(Tree(innerExpanded: true));
 
-        Assert.Equal(["P:0", "N:1", "N.A:2", "N.B:2", "P.C:1", "Q:0"], rows.Select(r => $"{r.Node.Label}:{r.Depth}"));
+        (rows.Select(r => $"{r.Node.Label}:{r.Depth}")).ShouldBe(["P:0", "N:1", "N.A:2", "N.B:2", "P.C:1", "Q:0"]);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class TreeRowTests
     {
         var rows = TreeRow.Flatten(Tree(innerExpanded: false));
 
-        Assert.Equal(["P", "N", "P.C", "Q"], rows.Select(r => r.Node.Label));
+        (rows.Select(r => r.Node.Label)).ShouldBe(["P", "N", "P.C", "Q"]);
     }
 
     [Fact]
@@ -54,8 +54,8 @@ public sealed class TreeRowTests
         var first = TreeRow.Flatten(Tree(innerExpanded: true));
         var rebuilt = TreeRow.Flatten(Tree(innerExpanded: true));
 
-        Assert.NotSame(first[2].Node, rebuilt[2].Node);
-        Assert.Equal(first.Select(r => r.Key), rebuilt.Select(r => r.Key));
+        (rebuilt[2].Node).ShouldNotBeSameAs(first[2].Node);
+        (rebuilt.Select(r => r.Key)).ShouldBe(first.Select(r => r.Key));
     }
 
     [Fact]
@@ -67,24 +67,24 @@ public sealed class TreeRowTests
             Group("N", true, Test("N.A", "A.Tests"), Test("N.A", "B.Tests"), Test("N.A", "B.Tests")),
         ]);
 
-        Assert.Equal(rows.Count, rows.Select(r => r.Key).Distinct(StringComparer.Ordinal).Count());
+        (rows.Select(r => r.Key).Distinct(StringComparer.Ordinal).Count()).ShouldBe(rows.Count);
     }
 
     [Fact]
     public void Window_StaysPutWhenRowsAreAddedDuringARun()
     {
-        Assert.Equal((0, 40), TreeRow.Window(100, 0, 400));
-        Assert.Equal((0, 40), TreeRow.Window(101, 0, 400));
-        Assert.Equal((180, 60), TreeRow.Window(1000, 4000, 400));
-        Assert.Equal((180, 60), TreeRow.Window(1001, 4000, 400));
+        (TreeRow.Window(100, 0, 400)).ShouldBe((0, 40));
+        (TreeRow.Window(101, 0, 400)).ShouldBe((0, 40));
+        (TreeRow.Window(1000, 4000, 400)).ShouldBe((180, 60));
+        (TreeRow.Window(1001, 4000, 400)).ShouldBe((180, 60));
     }
 
     [Fact]
     public void Window_ClampsAScrollPositionPastTheEndToTheLastPage()
     {
-        Assert.Equal((0, 30), TreeRow.Window(30, 2000, 400));
-        Assert.Equal((60, 40), TreeRow.Window(100, 5000, 400));
-        Assert.Equal((0, 0), TreeRow.Window(0, 300, 400));
+        (TreeRow.Window(30, 2000, 400)).ShouldBe((0, 30));
+        (TreeRow.Window(100, 5000, 400)).ShouldBe((60, 40));
+        (TreeRow.Window(0, 300, 400)).ShouldBe((0, 0));
     }
 
     [Fact]
@@ -94,8 +94,8 @@ public sealed class TreeRowTests
         var second = Test("Shared.Test", "B.Tests");
         var rows = TreeRow.Flatten([first, second]);
 
-        Assert.Equal(1, TreeRow.IndexOfSelected(rows, "Shared.Test", null, "B.Tests"));
-        Assert.Equal(-1, TreeRow.IndexOfSelected(rows, "Shared.Test", null, "Missing.Tests"));
+        (TreeRow.IndexOfSelected(rows, "Shared.Test", null, "B.Tests")).ShouldBe(1);
+        (TreeRow.IndexOfSelected(rows, "Shared.Test", null, "Missing.Tests")).ShouldBe(-1);
     }
 
     [Fact]
@@ -103,9 +103,9 @@ public sealed class TreeRowTests
     {
         var rows = TreeRow.Flatten(Tree(innerExpanded: true));
 
-        Assert.Equal(3, TreeRow.IndexOfSelected(rows, "N.B", null));
-        Assert.Equal(1, TreeRow.IndexOfSelected(rows, null, "N"));
-        Assert.Equal(-1, TreeRow.IndexOfSelected(rows, "Q.D", null));
-        Assert.Equal(-1, TreeRow.IndexOfSelected(rows, null, null));
+        (TreeRow.IndexOfSelected(rows, "N.B", null)).ShouldBe(3);
+        (TreeRow.IndexOfSelected(rows, null, "N")).ShouldBe(1);
+        (TreeRow.IndexOfSelected(rows, "Q.D", null)).ShouldBe(-1);
+        (TreeRow.IndexOfSelected(rows, null, null)).ShouldBe(-1);
     }
 }

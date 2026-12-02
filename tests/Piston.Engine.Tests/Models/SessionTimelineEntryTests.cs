@@ -28,16 +28,16 @@ public sealed class SessionTimelineEntryTests
 
         var entry = SessionTimelineEntry.From(run, inRunHistory: true);
 
-        Assert.Equal(SessionTimelineEntry.MaxListItems, entry.ChangedFiles.Count);
-        Assert.Equal(many.Count, entry.ChangedFileCount);
-        Assert.Equal(SessionTimelineEntry.MaxListItems, entry.NewlyFailingTests.Count);
-        Assert.Equal(many.Count, entry.NewlyFailingCount);
-        Assert.Equal("abc", entry.SourceBefore);
-        Assert.Null(entry.SourceAfter);
-        Assert.Equal(BuildStatus.Failed, entry.BuildStatus);
-        Assert.Equal(602, entry.BuildErrorCount);
-        Assert.Equal(["e1", "e2"], entry.BuildErrors);
-        Assert.True(entry.InRunHistory);
+        (entry.ChangedFiles.Count).ShouldBe(SessionTimelineEntry.MaxListItems);
+        (entry.ChangedFileCount).ShouldBe(many.Count);
+        (entry.NewlyFailingTests.Count).ShouldBe(SessionTimelineEntry.MaxListItems);
+        (entry.NewlyFailingCount).ShouldBe(many.Count);
+        (entry.SourceBefore).ShouldBe("abc");
+        (entry.SourceAfter).ShouldBeNull();
+        (entry.BuildStatus).ShouldBe(BuildStatus.Failed);
+        (entry.BuildErrorCount).ShouldBe(602);
+        (entry.BuildErrors).ShouldBe(["e1", "e2"]);
+        (entry.InRunHistory).ShouldBeTrue();
     }
 
     [Fact]
@@ -60,9 +60,9 @@ public sealed class SessionTimelineEntryTests
 
         var entry = SessionTimelineEntry.From(run, inRunHistory: false);
 
-        Assert.Equal(SessionTimelineEntry.MaxBuildErrors, entry.BuildErrors!.Count);
-        Assert.InRange(entry.BuildErrors[0].Length, 1, RetentionLimits.MaxActivityMessageLength);
-        Assert.Equal("e1", entry.BuildErrors[1]);
-        Assert.Equal(SessionTimelineEntry.MaxBuildErrors + 5, entry.BuildErrorCount);
+        (entry.BuildErrors!.Count).ShouldBe(SessionTimelineEntry.MaxBuildErrors);
+        (entry.BuildErrors[0].Length).ShouldBeInRange(1, RetentionLimits.MaxActivityMessageLength);
+        (entry.BuildErrors[1]).ShouldBe("e1");
+        (entry.BuildErrorCount).ShouldBe(SessionTimelineEntry.MaxBuildErrors + 5);
     }
 }

@@ -31,13 +31,13 @@ public sealed class ImpactBackfillTests
     {
         var plan = ImpactBackfill.Create([Project], [Suite], _ => [], ImpactGranularity.Class);
 
-        Assert.Equal(["A.Tests.Foo", "A.Tests.Outer+Inner"], plan.Units.Select(u => u.Key));
+        (plan.Units.Select(u => u.Key)).ShouldBe(["A.Tests.Foo", "A.Tests.Outer+Inner"]);
         var foo = plan.Units[0];
-        Assert.Equal(Project, foo.ProjectPath);
-        Assert.Equal(@"FullyQualifiedName~A.Tests.Foo.", foo.Filter);
-        Assert.Equal(["A.Tests.Foo.One", "A.Tests.Foo.Two(x: 1)", "A.Tests.Foo.Two(x: 2)"], foo.Tests);
-        Assert.Equal(["Adds numbers"], plan.Units[1].Tests);
-        Assert.Empty(plan.Obsolete);
+        (foo.ProjectPath).ShouldBe(Project);
+        (foo.Filter).ShouldBe(@"FullyQualifiedName~A.Tests.Foo.");
+        (foo.Tests).ShouldBe(["A.Tests.Foo.One", "A.Tests.Foo.Two(x: 1)", "A.Tests.Foo.Two(x: 2)"]);
+        (plan.Units[1].Tests).ShouldBe(["Adds numbers"]);
+        (plan.Obsolete).ShouldBeEmpty();
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public sealed class ImpactBackfillTests
     {
         var plan = ImpactBackfill.Create([Project], [Suite], _ => [], ImpactGranularity.Test);
 
-        Assert.Equal(["A.Tests.Foo.One", "A.Tests.Foo.Two", "A.Tests.Outer+Inner.Adds"], plan.Units.Select(u => u.Key));
-        Assert.Equal(@"FullyQualifiedName=A.Tests.Outer+Inner.Adds", plan.Units[2].Filter);
-        Assert.Equal(2, plan.Units[1].Tests.Count);
+        (plan.Units.Select(u => u.Key)).ShouldBe(["A.Tests.Foo.One", "A.Tests.Foo.Two", "A.Tests.Outer+Inner.Adds"]);
+        (plan.Units[2].Filter).ShouldBe(@"FullyQualifiedName=A.Tests.Outer+Inner.Adds");
+        (plan.Units[1].Tests.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -59,15 +59,15 @@ public sealed class ImpactBackfillTests
             Recorded("A.Tests.Gone", current: true, true, "A.Tests.Gone.One"),
         ], ImpactGranularity.Class);
 
-        Assert.Equal(["A.Tests.Outer+Inner", "A.Tests.Foo"], plan.Units.Select(u => u.Key));
-        Assert.Equal(["A.Tests.Gone"], plan.Obsolete[Project]);
+        (plan.Units.Select(u => u.Key)).ShouldBe(["A.Tests.Outer+Inner", "A.Tests.Foo"]);
+        (plan.Obsolete[Project]).ShouldBe(["A.Tests.Gone"]);
 
         var current = ImpactBackfill.Create([Project], [Suite], _ =>
         [
             Recorded("A.Tests.Foo", current: true, true, "A.Tests.Foo.One", "A.Tests.Foo.Two(x: 1)", "A.Tests.Foo.Two(x: 2)"),
             Recorded("A.Tests.Outer+Inner", current: true, true, "Adds numbers"),
         ], ImpactGranularity.Class);
-        Assert.Empty(current.Units);
+        (current.Units).ShouldBeEmpty();
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class ImpactBackfillTests
             Recorded("A.Tests.Foo", current: true, true, "A.Tests.Foo.One"),
         ], ImpactGranularity.Class, new HashSet<(string, string)> { (Project, "A.Tests.Outer+Inner") });
 
-        Assert.Equal("A.Tests.Foo", Assert.Single(plan.Units).Key);
+        ((plan.Units).ShouldHaveSingleItem().Key).ShouldBe("A.Tests.Foo");
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ImpactBackfillTests
 
         var plan = ImpactBackfill.Create([Project], [suite], _ => [legacy], ImpactGranularity.Class);
 
-        Assert.Equal("A.Tests.Foo", Assert.Single(plan.Units).Key);
+        ((plan.Units).ShouldHaveSingleItem().Key).ShouldBe("A.Tests.Foo");
     }
 
     [Theory]
@@ -111,7 +111,7 @@ public sealed class ImpactBackfillTests
 
         var plan = ImpactBackfill.Create([Project], [suite], _ => [recorded], ImpactGranularity.Class);
 
-        Assert.Equal("A.Tests.Foo", Assert.Single(plan.Units).Key);
+        ((plan.Units).ShouldHaveSingleItem().Key).ShouldBe("A.Tests.Foo");
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ImpactBackfillTests
 
         var plan = ImpactBackfill.Create([Project], [suite], _ => [recorded], ImpactGranularity.Class);
 
-        Assert.Empty(plan.Units);
+        (plan.Units).ShouldBeEmpty();
     }
 
     [Fact]
@@ -136,13 +136,13 @@ public sealed class ImpactBackfillTests
         var plan = ImpactBackfill.Create(["/src/B.Tests/B.Tests.csproj"], [Suite],
             _ => [Recorded("B.Tests.X", current: true, true, "B.Tests.X.One")], ImpactGranularity.Class);
 
-        Assert.Empty(plan.Units);
-        Assert.Empty(plan.Obsolete);
+        (plan.Units).ShouldBeEmpty();
+        (plan.Obsolete).ShouldBeEmpty();
     }
 
     [Fact]
     public void Create_RejectsRunGranularity() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => ImpactBackfill.Create([Project], [Suite], _ => [], ImpactGranularity.Run));
+        (() => ImpactBackfill.Create([Project], [Suite], _ => [], ImpactGranularity.Run)).ShouldThrowExactly<ArgumentOutOfRangeException>();
 
     [Fact]
     public void Create_PlansLegacyUnitsAfterMissingAndOutdatedUnits()
@@ -159,7 +159,7 @@ public sealed class ImpactBackfillTests
             Recorded("A.Tests.Outer", current: true, false, "A.Tests.Outer.Inner"),
         ], ImpactGranularity.Class);
 
-        Assert.Equal(["A.Tests.New", "A.Tests.Foo", "A.Tests.Outer"], plan.Units.Select(u => u.Key));
+        (plan.Units.Select(u => u.Key)).ShouldBe(["A.Tests.New", "A.Tests.Foo", "A.Tests.Outer"]);
     }
 
     [Fact]
@@ -190,8 +190,6 @@ public sealed class ImpactBackfillTests
                 Recorded("B.Tests.Legacy", current: true, false, "B.Tests.Legacy.Test"),
             ], ImpactGranularity.Class);
 
-        Assert.Equal(
-            ["A.Tests.New1", "B.Tests.New1", "A.Tests.New2", "A.Tests.Old", "B.Tests.Old", "A.Tests.Legacy", "B.Tests.Legacy"],
-            plan.Units.Select(unit => unit.Key));
+        (plan.Units.Select(unit => unit.Key)).ShouldBe(["A.Tests.New1", "B.Tests.New1", "A.Tests.New2", "A.Tests.Old", "B.Tests.Old", "A.Tests.Legacy", "B.Tests.Legacy"]);
     }
 }

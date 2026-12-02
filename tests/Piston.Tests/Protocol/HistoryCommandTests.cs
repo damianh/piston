@@ -26,8 +26,8 @@ public sealed class HistoryCommandTests
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRuns, null, _ct);
 
-        Assert.False(result!["enabled"]!.GetValue<bool>());
-        Assert.Empty(result["runs"]!.AsArray());
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
+        (result["runs"]!.AsArray()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -38,13 +38,13 @@ public sealed class HistoryCommandTests
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRuns, null, _ct);
 
-        Assert.True(result!["enabled"]!.GetValue<bool>());
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeTrue();
         var runs = result["runs"]!.AsArray();
-        Assert.Equal(["r2", "r1"], runs.Select(r => r!["runId"]!.GetValue<string>()));
-        Assert.Equal("FileChange", runs[0]!["trigger"]!.GetValue<string>());
-        Assert.Equal("Selective", runs[0]!["scope"]!.GetValue<string>());
-        Assert.Equal("Current", runs[0]!["freshness"]!.GetValue<string>());
-        Assert.Equal("abc123", runs[0]!["source"]!.GetValue<string>());
+        (runs.Select(r => r!["runId"]!.GetValue<string>())).ShouldBe(["r2", "r1"]);
+        (runs[0]!["trigger"]!.GetValue<string>()).ShouldBe("FileChange");
+        (runs[0]!["scope"]!.GetValue<string>()).ShouldBe("Selective");
+        (runs[0]!["freshness"]!.GetValue<string>()).ShouldBe("Current");
+        (runs[0]!["source"]!.GetValue<string>()).ShouldBe("abc123");
     }
 
     [Fact]
@@ -60,12 +60,12 @@ public sealed class HistoryCommandTests
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRun, new JsonObject { ["runId"] = "r1" }, _ct);
 
-        Assert.Equal("r1", result!["summary"]!["runId"]!.GetValue<string>());
+        (result!["summary"]!["runId"]!.GetValue<string>()).ShouldBe("r1");
         var results = result["results"]!.AsArray();
-        Assert.Equal(2, results.Count);
-        Assert.Equal("Failed", results[1]!["status"]!.GetValue<string>());
-        Assert.Equal("boom", results[1]!["errorMessage"]!.GetValue<string>());
-        Assert.Equal(30, results[1]!["durationMs"]!.GetValue<double>());
+        (results.Count).ShouldBe(2);
+        (results[1]!["status"]!.GetValue<string>()).ShouldBe("Failed");
+        (results[1]!["errorMessage"]!.GetValue<string>()).ShouldBe("boom");
+        (results[1]!["durationMs"]!.GetValue<double>()).ShouldBe(30);
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public sealed class HistoryCommandTests
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRunPair,
             new JsonObject { ["runId"] = "r2", ["baselineId"] = "r1" }, _ct);
 
-        Assert.Equal("r2", result!["run"]!["summary"]!["runId"]!.GetValue<string>());
-        Assert.Equal("A.Current", result["run"]!["results"]![0]!["test"]!.GetValue<string>());
-        Assert.Equal("r1", result["baseline"]!["summary"]!["runId"]!.GetValue<string>());
-        Assert.Equal("boom", result["baseline"]!["results"]![0]!["errorMessage"]!.GetValue<string>());
+        (result!["run"]!["summary"]!["runId"]!.GetValue<string>()).ShouldBe("r2");
+        (result["run"]!["results"]![0]!["test"]!.GetValue<string>()).ShouldBe("A.Current");
+        (result["baseline"]!["summary"]!["runId"]!.GetValue<string>()).ShouldBe("r1");
+        (result["baseline"]!["results"]![0]!["errorMessage"]!.GetValue<string>()).ShouldBe("boom");
     }
 
     [Fact]
@@ -112,13 +112,13 @@ public sealed class HistoryCommandTests
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetTestMarks, null, _ct);
 
-        Assert.True(result!["enabled"]!.GetValue<bool>());
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeTrue();
         var marks = result["tests"]!.AsArray().ToDictionary(m => m!["test"]!.GetValue<string>());
-        Assert.Equal(["A.Broke", "A.Wobbles", "A.WobblesButPassing"], marks.Keys);
-        Assert.Equal("New", marks["A.Broke"]!["failureKind"]!.GetValue<string>());
-        Assert.False(marks["A.Broke"]!["flaky"]!.GetValue<bool>());
-        Assert.True(marks["A.Wobbles"]!["flaky"]!.GetValue<bool>());
-        Assert.Null(marks["A.WobblesButPassing"]!["failureKind"]);
+        (marks.Keys).ShouldBe(["A.Broke", "A.Wobbles", "A.WobblesButPassing"]);
+        (marks["A.Broke"]!["failureKind"]!.GetValue<string>()).ShouldBe("New");
+        (marks["A.Broke"]!["flaky"]!.GetValue<bool>()).ShouldBeFalse();
+        (marks["A.Wobbles"]!["flaky"]!.GetValue<bool>()).ShouldBeTrue();
+        (marks["A.WobblesButPassing"]!["failureKind"]).ShouldBeNull();
     }
 
     [Fact]
@@ -146,17 +146,17 @@ public sealed class HistoryCommandTests
         var result = await new EngineCommandDispatcher(engine).HandleCommandAsync(ProtocolMethods.HistoryGetTestMarks, null, _ct);
 
         var marks = result!["tests"]!.AsArray().ToDictionary(m => m!["projectId"]!.GetValue<string>());
-        Assert.Equal(2, marks.Count);
+        (marks.Count).ShouldBe(2);
         var failing = marks["One/A.Tests.csproj"]!["flakiness"]!;
-        Assert.Null(failing["source"]);
-        Assert.Equal(1, failing["retryOutcomes"]!.GetValue<int>());
-        Assert.Equal(1, failing["outcomes"]![1]!["attempt"]!.GetValue<int>());
-        Assert.StartsWith("Passed 1 and failed 1 time(s) within run r2", failing["summary"]!.GetValue<string>());
-        Assert.Null(marks["Two/A.Tests.csproj"]!["failureKind"]);
+        (failing["source"]).ShouldBeNull();
+        (failing["retryOutcomes"]!.GetValue<int>()).ShouldBe(1);
+        (failing["outcomes"]![1]!["attempt"]!.GetValue<int>()).ShouldBe(1);
+        (failing["summary"]!.GetValue<string>()).ShouldStartsWith("Passed 1 and failed 1 time(s) within run r2");
+        (marks["Two/A.Tests.csproj"]!["failureKind"]).ShouldBeNull();
         var passing = marks["Two/A.Tests.csproj"]!["flakiness"]!;
-        Assert.Equal("abcdef", passing["source"]!.GetValue<string>());
-        Assert.Equal(["feature-x"], passing["otherWorktrees"]!.AsArray().Select(w => w!.GetValue<string>()));
-        Assert.Equal("feature-x", passing["outcomes"]![0]!["worktree"]!.GetValue<string>());
+        (passing["source"]!.GetValue<string>()).ShouldBe("abcdef");
+        (passing["otherWorktrees"]!.AsArray().Select(w => w!.GetValue<string>())).ShouldBe(["feature-x"]);
+        (passing["outcomes"]![0]!["worktree"]!.GetValue<string>()).ShouldBe("feature-x");
     }
 
     [Fact]
@@ -169,12 +169,12 @@ public sealed class HistoryCommandTests
 
         var result = await new EngineCommandDispatcher(engine).HandleCommandAsync(ProtocolMethods.HistoryGetRun, new JsonObject { ["runId"] = "r1" }, _ct);
 
-        Assert.Equal(1, result!["summary"]!["retried"]!.GetValue<int>());
-        Assert.Equal(1, result["summary"]!["passedOnRetry"]!.GetValue<int>());
-        Assert.Equal("One/A.Tests.csproj", result["results"]![0]!["projectId"]!.GetValue<string>());
-        var attempt = Assert.Single(result["results"]![0]!["attempts"]!.AsArray())!;
-        Assert.Equal("Failed", attempt["status"]!.GetValue<string>());
-        Assert.Equal("first", attempt["errorMessage"]!.GetValue<string>());
+        (result!["summary"]!["retried"]!.GetValue<int>()).ShouldBe(1);
+        (result["summary"]!["passedOnRetry"]!.GetValue<int>()).ShouldBe(1);
+        (result["results"]![0]!["projectId"]!.GetValue<string>()).ShouldBe("One/A.Tests.csproj");
+        var attempt = (result["results"]![0]!["attempts"]!.AsArray()).ShouldHaveSingleItem()!;
+        (attempt["status"]!.GetValue<string>()).ShouldBe("Failed");
+        (attempt["errorMessage"]!.GetValue<string>()).ShouldBe("first");
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class HistoryCommandTests
     {
         var result = await new EngineCommandDispatcher(new StubEngine()).HandleCommandAsync(ProtocolMethods.HistoryGetTestMarks, null, _ct);
 
-        Assert.False(result!["enabled"]!.GetValue<bool>());
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
     }
 
     [Fact]
@@ -203,10 +203,10 @@ public sealed class HistoryCommandTests
         var result = await dispatcher.HandleCommandAsync(
             ProtocolMethods.HistoryGetTestHistory, new JsonObject { ["test"] = "A.One", ["projectId"] = "tests/A.Tests/A.Tests.csproj" }, _ct);
 
-        Assert.True(result!["enabled"]!.GetValue<bool>());
-        var test = Assert.Single(result["tests"]!.AsArray())!;
-        Assert.Equal(["Passed", "Failed"], test["runs"]!.AsArray().Select(r => r!["status"]!.GetValue<string>()));
-        Assert.Equal("tests/A.Tests/A.Tests.csproj", engine.LastHistoryProject);
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeTrue();
+        var test = (result["tests"]!.AsArray()).ShouldHaveSingleItem()!;
+        (test["runs"]!.AsArray().Select(r => r!["status"]!.GetValue<string>())).ShouldBe(["Passed", "Failed"]);
+        (engine.LastHistoryProject).ShouldBe("tests/A.Tests/A.Tests.csproj");
     }
 
     [Fact]
@@ -215,11 +215,11 @@ public sealed class HistoryCommandTests
         var engine = new StubEngine { GetTestHistoryError = new ArgumentException("'Unknown/Tests.csproj' is not a test project ID in this solution.") };
         var dispatcher = new EngineCommandDispatcher(engine);
 
-        var error = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.HistoryGetTestHistory, new JsonObject { ["test"] = "A.One", ["projectId"] = "Unknown/Tests.csproj" }, _ct));
+        var error = await (() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.HistoryGetTestHistory, new JsonObject { ["test"] = "A.One", ["projectId"] = "Unknown/Tests.csproj" }, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
 
-        Assert.Equal(JsonRpcErrorCodes.InvalidParams, error.Code);
-        Assert.Equal(engine.GetTestHistoryError.Message, error.Message);
+        (error.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        (error.Message).ShouldBe(engine.GetTestHistoryError.Message);
     }
 
     [Fact]
@@ -228,8 +228,8 @@ public sealed class HistoryCommandTests
         var result = await new EngineCommandDispatcher(new StubEngine()).HandleCommandAsync(
             ProtocolMethods.HistoryGetTestHistory, new JsonObject { ["test"] = "A.One" }, _ct);
 
-        Assert.False(result!["enabled"]!.GetValue<bool>());
-        Assert.Empty(result["tests"]!.AsArray());
+        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
+        (result["tests"]!.AsArray()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class HistoryCommandTests
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine { StoredRuns = [Run("r1")] });
 
-        Assert.Null(await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRun, new JsonObject { ["runId"] = "nope" }, _ct));
-        Assert.Null(await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRun, null, _ct));
+        (await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRun, new JsonObject { ["runId"] = "nope" }, _ct)).ShouldBeNull();
+        (await dispatcher.HandleCommandAsync(ProtocolMethods.HistoryGetRun, null, _ct)).ShouldBeNull();
     }
 }

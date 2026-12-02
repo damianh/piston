@@ -117,33 +117,33 @@ public sealed class ImpactAnalyzerTests : IDisposable
         _graph.EvaluatedBeforeRestore = true;
 
         await analyzer.InitializeAsync(solution, _ct);
-        _ = Assert.Single(raised);
+        _ = (raised).ShouldHaveSingleItem();
 
         _graph.SourceScope = SourceInputScope.ForProjects(solution, [_libCsproj], []);
-        Assert.True(analyzer.RefreshGraphIfEvaluatedBeforeRestore());
-        _ = Assert.Single(raised);
+        (analyzer.RefreshGraphIfEvaluatedBeforeRestore()).ShouldBeTrue();
+        _ = (raised).ShouldHaveSingleItem();
 
         var widened = SourceInputScope.ForProjects(solution, [_libCsproj, _appCsproj], []);
         _graph.SourceScope = widened;
-        Assert.True(analyzer.RefreshGraphIfEvaluatedBeforeRestore());
-        Assert.Equal(2, raised.Count);
-        Assert.Same(widened, analyzer.SourceScope);
+        (analyzer.RefreshGraphIfEvaluatedBeforeRestore()).ShouldBeTrue();
+        (raised.Count).ShouldBe(2);
+        (analyzer.SourceScope).ShouldBeSameAs(widened);
     }
 
     [Fact]
     public async Task RestoredTestProjectListIsUnavailableUntilTheGraphIsComplete()
     {
         var analyzer = new ImpactAnalyzer(_factory);
-        Assert.Null(analyzer.GetRestoredTestProjectPaths());
+        (analyzer.GetRestoredTestProjectPaths()).ShouldBeNull();
         _graph.EvaluatedBeforeRestore = true;
         await analyzer.InitializeAsync("solution.slnx", _ct);
-        Assert.Null(analyzer.GetRestoredTestProjectPaths());
-        Assert.Equal([_testsCsproj], analyzer.GetAllTestProjectPaths());
+        (analyzer.GetRestoredTestProjectPaths()).ShouldBeNull();
+        (analyzer.GetAllTestProjectPaths()).ShouldBe([_testsCsproj]);
 
         _graph.EvaluatedBeforeRestore = false;
-        Assert.Equal([_testsCsproj], analyzer.GetRestoredTestProjectPaths());
+        (analyzer.GetRestoredTestProjectPaths()).ShouldBe([_testsCsproj]);
         analyzer.InvalidateGraph();
-        Assert.Null(analyzer.GetRestoredTestProjectPaths());
+        (analyzer.GetRestoredTestProjectPaths()).ShouldBeNull();
     }
 
     [Fact]
@@ -154,10 +154,10 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.False(result.IsFullRun);
-        Assert.Contains(_libCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.DoesNotContain(_testsCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.IsFullRun).ShouldBeFalse();
+        (result.AffectedProjectPaths).ShouldContain(_libCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedProjectPaths).ShouldNotContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -171,13 +171,13 @@ public sealed class ImpactAnalyzerTests : IDisposable
         await analyzer.InitializeAsync("solution.slnx", _ct);
 
         _ = analyzer.Preview([Change(_libCode)]);
-        Assert.Equal(0, state.ResultsVersion);
-        Assert.Empty(store.MarkedStaleFiles);
+        (state.ResultsVersion).ShouldBe(0);
+        (store.MarkedStaleFiles).ShouldBeEmpty();
 
         _ = analyzer.Analyze([Change(_libCode)]);
-        Assert.Equal(2, state.ResultsVersion);
-        Assert.False(state.IsPublishingResults);
-        Assert.Equal([_libCode], store.MarkedStaleFiles);
+        (state.ResultsVersion).ShouldBe(2);
+        (state.IsPublishingResults).ShouldBeFalse();
+        (store.MarkedStaleFiles).ShouldBe([_libCode]);
     }
 
     [Fact]
@@ -188,9 +188,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_testsFile)]);
 
-        Assert.False(result.IsFullRun);
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.Empty(result.AffectedProjectPaths);
+        (result.IsFullRun).ShouldBeFalse();
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedProjectPaths).ShouldBeEmpty();
     }
 
     [Fact]
@@ -205,14 +205,12 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode), Change(libCode2)]);
 
-        Assert.False(result.IsFullRun);
+        (result.IsFullRun).ShouldBeFalse();
         // Both files are in Lib — the owning project deduplicates to one unique source project
         // (App.csproj also appears because it's a transitive dependent of Lib.csproj)
-        Assert.Contains(_libCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedProjectPaths).ShouldContain(_libCsproj, StringComparer.OrdinalIgnoreCase);
         // Only one entry for Lib.csproj — no duplicates
-        Assert.Equal(
-            result.AffectedProjectPaths.Count,
-            result.AffectedProjectPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        (result.AffectedProjectPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count()).ShouldBe(result.AffectedProjectPaths.Count);
     }
 
     [Fact]
@@ -224,12 +222,12 @@ public sealed class ImpactAnalyzerTests : IDisposable
         // Change both Lib/Code.cs and App/Program.cs
         var result = analyzer.Analyze([Change(_libCode), Change(_appProgram)]);
 
-        Assert.False(result.IsFullRun);
+        (result.IsFullRun).ShouldBeFalse();
         // Both source projects should be in the build list
-        Assert.Contains(_libCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains(_appCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedProjectPaths).ShouldContain(_libCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedProjectPaths).ShouldContain(_appCsproj, StringComparer.OrdinalIgnoreCase);
         // App.Tests depends on both
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -240,12 +238,12 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCsproj)]);
 
-        Assert.False(result.RequiresGraphRebuild);
-        Assert.Contains(_libCsproj, result.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.RequiresGraphRebuild).ShouldBeFalse();
+        (result.AffectedProjectPaths).ShouldContain(_libCsproj, StringComparer.OrdinalIgnoreCase);
 
         var sourceResult = analyzer.Analyze([Change(_libCode)]);
-        Assert.False(sourceResult.IsFullRun);
-        Assert.Contains(_libCsproj, sourceResult.AffectedProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (sourceResult.IsFullRun).ShouldBeFalse();
+        (sourceResult.AffectedProjectPaths).ShouldContain(_libCsproj, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -256,8 +254,8 @@ public sealed class ImpactAnalyzerTests : IDisposable
         File.Delete(_libCsproj);
 
         // Alone, and as carried forward into the run of a later, unrelated edit.
-        Assert.True(analyzer.Analyze([Change(_libCsproj)]).IsFullRun);
-        Assert.True(analyzer.Analyze([Change(_libCsproj), Change(_testsFile)]).IsFullRun);
+        (analyzer.Analyze([Change(_libCsproj)]).IsFullRun).ShouldBeTrue();
+        (analyzer.Analyze([Change(_libCsproj), Change(_testsFile)]).IsFullRun).ShouldBeTrue();
     }
 
     [Fact]
@@ -270,9 +268,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
         File.WriteAllText(propsPath, "<Project />");
         var result = analyzer.Analyze([Change(propsPath)]);
 
-        Assert.True(result.IsFullRun);
-        Assert.False(result.RequiresGraphRebuild);
-        Assert.False(analyzer.Analyze([Change(_libCode)]).IsFullRun);
+        (result.IsFullRun).ShouldBeTrue();
+        (result.RequiresGraphRebuild).ShouldBeFalse();
+        (analyzer.Analyze([Change(_libCode)]).IsFullRun).ShouldBeFalse();
     }
 
     [Fact]
@@ -290,7 +288,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
         try
         {
             var result = analyzer.Analyze([Change(looseFile)]);
-            Assert.True(result.IsFullRun);
+            (result.IsFullRun).ShouldBeTrue();
         }
         finally
         {
@@ -306,7 +304,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.True(result.IsFullRun);
+        (result.IsFullRun).ShouldBeTrue();
     }
 
     [Fact]
@@ -317,7 +315,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.AnalyzeFullRun();
 
-        Assert.True(result.IsFullRun);
+        (result.IsFullRun).ShouldBeTrue();
     }
 
     [Fact]
@@ -329,7 +327,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
         analyzer.InvalidateGraph();
 
         var result = analyzer.Analyze([Change(_libCode)]);
-        Assert.True(result.IsFullRun);
+        (result.IsFullRun).ShouldBeTrue();
     }
 
     [Fact]
@@ -341,8 +339,8 @@ public sealed class ImpactAnalyzerTests : IDisposable
         analyzer.InvalidateGraph();
         graph = new StubSolutionGraph([_appCsproj, _testsCsproj], [_appCsproj, _testsCsproj]);
 
-        Assert.True(analyzer.AnalyzeFullRun().IsFullRun);
-        Assert.Equal([_appCsproj, _testsCsproj], analyzer.GetAllTestProjectPaths());
+        (analyzer.AnalyzeFullRun().IsFullRun).ShouldBeTrue();
+        (analyzer.GetAllTestProjectPaths()).ShouldBe([_appCsproj, _testsCsproj]);
     }
 
     [Fact]
@@ -353,8 +351,8 @@ public sealed class ImpactAnalyzerTests : IDisposable
         await analyzer.InitializeAsync("solution.slnx", CancellationToken.None);
         fail = true;
 
-        Assert.True(analyzer.AnalyzeFullRun().IsFullRun);
-        Assert.Empty(analyzer.GetAllTestProjectPaths());
+        (analyzer.AnalyzeFullRun().IsFullRun).ShouldBeTrue();
+        (analyzer.GetAllTestProjectPaths()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -368,7 +366,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(slnxPath)]);
 
-        Assert.True(result.IsFullRun);
+        (result.IsFullRun).ShouldBeTrue();
     }
 
     // ── Tier 3 tests ───────────────────────────────────────────────────────────
@@ -388,9 +386,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.False(result.IsFullRun);
-        Assert.NotNull(result.AffectedTestFqns);
-        Assert.Contains("Lib.Tests.LibTests.Test1", result.AffectedTestFqns!);
+        (result.IsFullRun).ShouldBeFalse();
+        (result.AffectedTestFqns).ShouldNotBeNull();
+        (result.AffectedTestFqns!).ShouldContain("Lib.Tests.LibTests.Test1");
     }
 
     [Fact]
@@ -410,9 +408,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
         // Change both files — one lacks coverage
         var result = analyzer.Analyze([Change(_libCode), Change(_appProgram)]);
 
-        Assert.False(result.IsFullRun);
+        (result.IsFullRun).ShouldBeFalse();
         // Falls back to Tier 2: AffectedTestFqns should be null
-        Assert.Null(result.AffectedTestFqns);
+        (result.AffectedTestFqns).ShouldBeNull();
     }
 
     [Fact]
@@ -424,9 +422,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.False(result.IsFullRun);
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
+        (result.IsFullRun).ShouldBeFalse();
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -446,7 +444,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
         // Allow any pending async MarkFileStaleAsync to complete
         await Task.Delay(50, _ct);
 
-        Assert.Contains(libCodeFull, coverageStore.MarkedStaleFiles, StringComparer.OrdinalIgnoreCase);
+        (coverageStore.MarkedStaleFiles).ShouldContain(libCodeFull, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -464,9 +462,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.False(result.IsFullRun);
+        (result.IsFullRun).ShouldBeFalse();
         // Empty FQN set → falls back to Tier 2 (null)
-        Assert.Null(result.AffectedTestFqns);
+        (result.AffectedTestFqns).ShouldBeNull();
     }
 
     [Fact]
@@ -482,10 +480,10 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Preview([Change(_libCode)]);
 
-        Assert.False(result.IsFullRun);
-        Assert.Equal([_testsCsproj, otherTests], result.AffectedTestProjectPaths.Order(StringComparer.Ordinal));
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains("Other.Tests.csproj", result.Explanation, StringComparison.Ordinal);
+        (result.IsFullRun).ShouldBeFalse();
+        (result.AffectedTestProjectPaths.Order(StringComparer.Ordinal)).ShouldBe([_testsCsproj, otherTests]);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.Explanation).Contains("Other.Tests.csproj", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -499,9 +497,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal([_testsCsproj], result.AffectedTestProjectPaths);
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains("database locked", result.Explanation, StringComparison.Ordinal);
+        (result.AffectedTestProjectPaths).ShouldBe([_testsCsproj]);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.Explanation).Contains("database locked", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Theory]
@@ -532,18 +530,18 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = record ? analyzer.Analyze([Change(_libCode)]) : analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal([_testsCsproj], result.AffectedTestProjectPaths);
+        (result.AffectedTestProjectPaths).ShouldBe([_testsCsproj]);
         if (concurrentPublication)
         {
-            Assert.Null(result.AffectedTestFqns);
-            Assert.Contains("changed during analysis", result.Explanation, StringComparison.Ordinal);
+            (result.AffectedTestFqns).ShouldBeNull();
+            (result.Explanation).Contains("changed during analysis", StringComparison.Ordinal).ShouldBeTrue();
         }
         else
         {
-            Assert.Equal(["T.A.One"], result.AffectedTestFqns);
+            (result.AffectedTestFqns).ShouldBe(["T.A.One"]);
         }
 
-        Assert.False(state.IsPublishingResults);
+        (state.IsPublishingResults).ShouldBeFalse();
     }
 
     [Fact]
@@ -567,9 +565,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
         {
             var result = analyzer.Analyze([Change(_libCode)]);
 
-            Assert.Null(result.AffectedTestFqns);
-            Assert.Contains("being updated", result.Explanation, StringComparison.Ordinal);
-            Assert.True(state.IsPublishingResults);
+            (result.AffectedTestFqns).ShouldBeNull();
+            (result.Explanation).Contains("being updated", StringComparison.Ordinal).ShouldBeTrue();
+            (state.IsPublishingResults).ShouldBeTrue();
         }
         finally
         {
@@ -595,24 +593,24 @@ public sealed class ImpactAnalyzerTests : IDisposable
         await store.RecordImpactAsync(new ImpactRecording(
             otherTests, ImpactGranularity.Test, "T.B.One", store.CreateRunId(), ["T.B.One"],
             [new ImpactFile(_libCode, [new(3, 3)], LibSource)], Merge: false));
-        Assert.Equal(1, processed.Reports[reportA].FileCount);
-        Assert.Equal(1, processed.Reports[reportB].FileCount);
-        Assert.True(store.HasProjectFileCoverage(_testsCsproj, _libCode));
-        Assert.False(store.HasProjectFileCoverage(otherTests, _libCode));
-        Assert.True(store.HasCoverageData(_libCode));
+        (processed.Reports[reportA].FileCount).ShouldBe(1);
+        (processed.Reports[reportB].FileCount).ShouldBe(1);
+        (store.HasProjectFileCoverage(_testsCsproj, _libCode)).ShouldBeTrue();
+        (store.HasProjectFileCoverage(otherTests, _libCode)).ShouldBeFalse();
+        (store.HasCoverageData(_libCode)).ShouldBeTrue();
         var analyzer = new ImpactAnalyzer(_ => MixedGraph(otherTests), store, _ => true);
         await analyzer.InitializeAsync("solution.slnx", _ct);
         EditLibLine(3);
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.Equal([_testsCsproj, otherTests], result.AffectedTestProjectPaths.Order(StringComparer.Ordinal));
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains("Other.Tests.csproj", result.Explanation, StringComparison.Ordinal);
-        Assert.Contains("Code.cs", result.Explanation, StringComparison.Ordinal);
-        Assert.False(store.HasCoverageData(_libCode));
-        Assert.False(Assert.Single(store.GetUnits(_testsCsproj, ImpactGranularity.Class)).IsCurrent);
-        Assert.False(Assert.Single(store.GetUnits(otherTests, ImpactGranularity.Test)).IsCurrent);
+        (result.AffectedTestProjectPaths.Order(StringComparer.Ordinal)).ShouldBe([_testsCsproj, otherTests]);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.Explanation).Contains("Other.Tests.csproj", StringComparison.Ordinal).ShouldBeTrue();
+        (result.Explanation).Contains("Code.cs", StringComparison.Ordinal).ShouldBeTrue();
+        (store.HasCoverageData(_libCode)).ShouldBeFalse();
+        ((store.GetUnits(_testsCsproj, ImpactGranularity.Class)).ShouldHaveSingleItem().IsCurrent).ShouldBeFalse();
+        ((store.GetUnits(otherTests, ImpactGranularity.Test)).ShouldHaveSingleItem().IsCurrent).ShouldBeFalse();
     }
 
     [Fact]
@@ -627,17 +625,17 @@ public sealed class ImpactAnalyzerTests : IDisposable
         var processed = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [reportA, reportB], ["T.A.One", "T.B.One"], store,
             impact: RunImpact(otherTests, reportA, reportB));
-        Assert.Equal(1, processed.Reports[reportB].FileCount);
-        Assert.True(store.HasProjectFileCoverage(otherTests, _libCode));
+        (processed.Reports[reportB].FileCount).ShouldBe(1);
+        (store.HasProjectFileCoverage(otherTests, _libCode)).ShouldBeTrue();
         var analyzer = new ImpactAnalyzer(_ => MixedGraph(otherTests), store, _ => true);
         await analyzer.InitializeAsync("solution.slnx", _ct);
         EditLibLine(3);
 
         var result = analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal(["T.A.One"], result.AffectedTestFqns);
-        Assert.Equal([_testsCsproj, otherTests], result.AffectedTestProjectPaths.Order(StringComparer.Ordinal));
-        Assert.DoesNotContain("T.B.One", result.AffectedTestFqns!);
+        (result.AffectedTestFqns).ShouldBe(["T.A.One"]);
+        (result.AffectedTestProjectPaths.Order(StringComparer.Ordinal)).ShouldBe([_testsCsproj, otherTests]);
+        (result.AffectedTestFqns!).ShouldNotContain("T.B.One");
     }
 
     [Fact]
@@ -656,15 +654,15 @@ public sealed class ImpactAnalyzerTests : IDisposable
         await store.RecordImpactAsync(new ImpactRecording(
             _testsCsproj, ImpactGranularity.Test, "T.A.Ran", store.CreateRunId(), ["T.A.Ran"],
             [new ImpactFile(_libCode, [new(10, 12)], LibSource)], Merge: false));
-        Assert.Equal(1, processed.Reports[report].FileCount);
+        (processed.Reports[report].FileCount).ShouldBe(1);
         var analyzer = new ImpactAnalyzer(_factory, store, _ => true);
         await analyzer.InitializeAsync("solution.slnx", _ct);
         EditLibLine(3);
 
         var result = analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal(["T.A.Skipped"], result.AffectedTestFqns);
-        Assert.Equal("run", Assert.Single(result.SelectionReasons!["T.A.Skipped"]).Granularity);
+        (result.AffectedTestFqns).ShouldBe(["T.A.Skipped"]);
+        ((result.SelectionReasons!["T.A.Skipped"]).ShouldHaveSingleItem().Granularity).ShouldBe("run");
     }
 
     [Fact]
@@ -679,9 +677,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal([_testsCsproj, otherTests], result.AffectedTestProjectPaths.Order(StringComparer.Ordinal));
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains("Other.Tests.csproj", result.Explanation, StringComparison.Ordinal);
+        (result.AffectedTestProjectPaths.Order(StringComparer.Ordinal)).ShouldBe([_testsCsproj, otherTests]);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.Explanation).Contains("Other.Tests.csproj", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     private StubSolutionGraph MixedGraph(string otherTests) => new(
@@ -751,11 +749,11 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.Equal(["T.B.One"], result.AffectedTestFqns);
-        var reason = Assert.Single(result.SelectionReasons!["T.B.One"]);
-        Assert.Equal(("11", "10-12", "class"), (reason.ChangedLines, reason.ExecutedLines, reason.Granularity));
-        Assert.Equal(_testsCsproj, reason.ProjectPath);
-        Assert.Equal([new BranchEvidence(11, 1, 2)], reason.Branches);
+        (result.AffectedTestFqns).ShouldBe(["T.B.One"]);
+        var reason = (result.SelectionReasons!["T.B.One"]).ShouldHaveSingleItem();
+        ((reason.ChangedLines, reason.ExecutedLines, reason.Granularity)).ShouldBe(("11", "10-12", "class"));
+        (reason.ProjectPath).ShouldBe(_testsCsproj);
+        (reason.Branches).ShouldBe([new BranchEvidence(11, 1, 2)]);
     }
 
     [Fact]
@@ -768,12 +766,18 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var preview = analyzer.Preview([Change(_libCode)]);
 
-        Assert.Equal(["T.A.One"], preview.AffectedTestFqns);
-        Assert.All(store.GetUnits(_testsCsproj, ImpactGranularity.Class), u => Assert.True(u.IsCurrent));
+        (preview.AffectedTestFqns).ShouldBe(["T.A.One"]);
+        foreach (var u in store.GetUnits(_testsCsproj, ImpactGranularity.Class))
+{
+    (u.IsCurrent).ShouldBeTrue();
+};
 
         _ = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.All(store.GetUnits(_testsCsproj, ImpactGranularity.Class), u => Assert.False(u.IsCurrent));
+        foreach (var u in store.GetUnits(_testsCsproj, ImpactGranularity.Class))
+{
+    (u.IsCurrent).ShouldBeFalse();
+};
     }
 
     [Fact]
@@ -787,10 +791,13 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode)]);
 
-        Assert.Empty(result.AffectedTestProjectPaths);
-        Assert.Empty(result.AffectedTestFqns!);
-        Assert.Contains("Only comments or whitespace", result.Explanation, StringComparison.Ordinal);
-        Assert.All(store.GetUnits(_testsCsproj, ImpactGranularity.Class), unit => Assert.True(unit.IsCurrent));
+        (result.AffectedTestProjectPaths).ShouldBeEmpty();
+        (result.AffectedTestFqns!).ShouldBeEmpty();
+        (result.Explanation).Contains("Only comments or whitespace", StringComparison.Ordinal).ShouldBeTrue();
+        foreach (var unit in store.GetUnits(_testsCsproj, ImpactGranularity.Class))
+{
+    (unit.IsCurrent).ShouldBeTrue();
+};
     }
 
     [Fact]
@@ -813,9 +820,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_testsFile)]);
 
-        Assert.Empty(result.AffectedTestProjectPaths);
-        Assert.Empty(result.AffectedTestFqns!);
-        Assert.Contains("Only comments or whitespace", result.Explanation, StringComparison.Ordinal);
+        (result.AffectedTestProjectPaths).ShouldBeEmpty();
+        (result.AffectedTestFqns!).ShouldBeEmpty();
+        (result.Explanation).Contains("Only comments or whitespace", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -828,9 +835,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode), Change(_appProgram)]);
 
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("Program.cs", result.Explanation, StringComparison.Ordinal);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.Explanation).Contains("Program.cs", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -843,9 +850,9 @@ public sealed class ImpactAnalyzerTests : IDisposable
 
         var result = analyzer.Analyze([Change(_libCode), Change(_testsFile)]);
 
-        Assert.Null(result.AffectedTestFqns);
-        Assert.Contains(_testsCsproj, result.AffectedTestProjectPaths, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains("test file changed", result.Explanation, StringComparison.Ordinal);
+        (result.AffectedTestFqns).ShouldBeNull();
+        (result.AffectedTestProjectPaths).ShouldContain(_testsCsproj, StringComparer.OrdinalIgnoreCase);
+        (result.Explanation).Contains("test file changed", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -853,9 +860,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
     {
         var analyzer = CreateInitialized();
 
-        Assert.Equal(
-            new[] { _libCsproj, _appCsproj, _testsCsproj }.Order(),
-            analyzer.GetBuildProjectPaths(null).Order());
+        (analyzer.GetBuildProjectPaths(null).Order()).ShouldBe(new[] { _libCsproj, _appCsproj, _testsCsproj }.Order());
     }
 
     [Fact]
@@ -863,9 +868,7 @@ public sealed class ImpactAnalyzerTests : IDisposable
     {
         var analyzer = CreateInitialized();
 
-        Assert.Equal(
-            new[] { _libCsproj, _appCsproj }.Order(),
-            analyzer.GetBuildProjectPaths([_appCsproj]).Order());
+        (analyzer.GetBuildProjectPaths([_appCsproj]).Order()).ShouldBe(new[] { _libCsproj, _appCsproj }.Order());
     }
 
     [Fact]
@@ -877,11 +880,11 @@ public sealed class ImpactAnalyzerTests : IDisposable
         await analyzer.InitializeAsync("solution.slnx", _ct);
 
         var expectedCount = OperatingSystem.IsWindows() ? 1 : 2;
-        Assert.Equal(expectedCount, analyzer.GetBuildProjectPaths(null).Count);
-        Assert.Equal(expectedCount, analyzer.GetBuildProjectPaths([_libCsproj, alternateCase]).Count);
+        (analyzer.GetBuildProjectPaths(null).Count).ShouldBe(expectedCount);
+        (analyzer.GetBuildProjectPaths([_libCsproj, alternateCase]).Count).ShouldBe(expectedCount);
     }
 
     [Fact]
     public void BuildProjectPaths_WithoutGraph_AreEmpty() =>
-        Assert.Empty(new ImpactAnalyzer(_factory).GetBuildProjectPaths(null));
+        (new ImpactAnalyzer(_factory).GetBuildProjectPaths(null)).ShouldBeEmpty();
 }

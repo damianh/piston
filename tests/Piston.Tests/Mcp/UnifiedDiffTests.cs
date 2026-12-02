@@ -42,25 +42,23 @@ public sealed class UnifiedDiffTests : IDisposable
 
             """;
 
-        var file = Assert.Single(UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n")));
+        var file = (UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n"))).ShouldHaveSingleItem();
 
-        Assert.Equal("src/A.cs", file.Key);
-        Assert.Equal(DiffFileStatus.Modified, file.Value.Status);
-        Assert.Equal(2, file.Value.Hunks.Count);
-        Assert.Equal(
-            [
+        (file.Key).ShouldBe("src/A.cs");
+        (file.Value.Status).ShouldBe(DiffFileStatus.Modified);
+        (file.Value.Hunks.Count).ShouldBe(2);
+        (file.Value.Hunks[0].Lines).ShouldBe([
                 new DiffLine(DiffLineKind.Context, 1, 1, "one"),
                 new DiffLine(DiffLineKind.Removed, 2, null, "two"),
                 new DiffLine(DiffLineKind.Added, null, 2, "TWO"),
                 new DiffLine(DiffLineKind.Added, null, 3, "2.5"),
                 new DiffLine(DiffLineKind.Context, 3, 4, "three"),
                 new DiffLine(DiffLineKind.Context, 4, 5, "four"),
-            ],
-            file.Value.Hunks[0].Lines);
+            ]);
         var removal = file.Value.Hunks[1];
-        Assert.Equal((10, 2, 11, 0), (removal.OldStart, removal.OldCount, removal.NewStart, removal.NewCount));
-        Assert.Equal([new DiffLine(DiffLineKind.Removed, 10, null, "ten"), new DiffLine(DiffLineKind.Removed, 11, null, "eleven")], removal.Lines);
-        Assert.Equal([2, 3], file.Value.AddedLines);
+        ((removal.OldStart, removal.OldCount, removal.NewStart, removal.NewCount)).ShouldBe((10, 2, 11, 0));
+        (removal.Lines).ShouldBe([new DiffLine(DiffLineKind.Removed, 10, null, "ten"), new DiffLine(DiffLineKind.Removed, 11, null, "eleven")]);
+        (file.Value.AddedLines).ShouldBe([2, 3]);
     }
 
     [Fact]
@@ -78,15 +76,13 @@ public sealed class UnifiedDiffTests : IDisposable
 
             """;
 
-        var file = Assert.Single(UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n"))).Value;
+        var file = (UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n"))).ShouldHaveSingleItem().Value;
 
-        Assert.Equal(
-            [
+        ((file.Hunks).ShouldHaveSingleItem().Lines).ShouldBe([
                 new DiffLine(DiffLineKind.Removed, 1, null, "-- not a header"),
                 new DiffLine(DiffLineKind.Added, null, 1, "++ also not a header"),
                 new DiffLine(DiffLineKind.Context, 2, 2, "diff --git a/x b/x"),
-            ],
-            Assert.Single(file.Hunks).Lines);
+            ]);
     }
 
     [Fact]
@@ -94,9 +90,9 @@ public sealed class UnifiedDiffTests : IDisposable
     {
         const string Diff = "diff --git a/A b/A\n--- a/A\n+++ b/A\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n";
 
-        var lines = Assert.Single(Assert.Single(UnifiedDiff.Parse(Diff)).Value.Hunks).Lines;
+        var lines = ((UnifiedDiff.Parse(Diff)).ShouldHaveSingleItem().Value.Hunks).ShouldHaveSingleItem().Lines;
 
-        Assert.Equal([new DiffLine(DiffLineKind.Removed, 1, null, "old"), new DiffLine(DiffLineKind.Added, null, 1, "new")], lines);
+        (lines).ShouldBe([new DiffLine(DiffLineKind.Removed, 1, null, "old"), new DiffLine(DiffLineKind.Added, null, 1, "new")]);
     }
 
     [Fact]
@@ -104,10 +100,10 @@ public sealed class UnifiedDiffTests : IDisposable
     {
         const string Diff = "diff --git a/A b/A\r\n--- a/A\r\n+++ b/A\r\n@@ -1 +1,2 @@\r\n a\r\n+b\r\n";
 
-        var (path, file) = Assert.Single(UnifiedDiff.Parse(Diff));
+        var (path, file) = (UnifiedDiff.Parse(Diff)).ShouldHaveSingleItem();
 
-        Assert.Equal("A", path);
-        Assert.Equal([new DiffLine(DiffLineKind.Context, 1, 1, "a"), new DiffLine(DiffLineKind.Added, null, 2, "b")], Assert.Single(file.Hunks).Lines);
+        (path).ShouldBe("A");
+        ((file.Hunks).ShouldHaveSingleItem().Lines).ShouldBe([new DiffLine(DiffLineKind.Context, 1, 1, "a"), new DiffLine(DiffLineKind.Added, null, 2, "b")]);
     }
 
     [Fact]
@@ -135,12 +131,12 @@ public sealed class UnifiedDiffTests : IDisposable
 
         var files = UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n"));
 
-        Assert.Equal(DiffFileStatus.Added, files["New.cs"].Status);
-        Assert.Equal([1, 2], files["New.cs"].AddedLines);
-        Assert.Equal(DiffFileStatus.Deleted, files["Gone.cs"].Status);
-        Assert.Equal([new DiffLine(DiffLineKind.Removed, 1, null, "x")], Assert.Single(files["Gone.cs"].Hunks).Lines);
-        Assert.Equal(DiffFileStatus.Binary, files["img.png"].Status);
-        Assert.Empty(files["img.png"].Hunks);
+        (files["New.cs"].Status).ShouldBe(DiffFileStatus.Added);
+        (files["New.cs"].AddedLines).ShouldBe([1, 2]);
+        (files["Gone.cs"].Status).ShouldBe(DiffFileStatus.Deleted);
+        ((files["Gone.cs"].Hunks).ShouldHaveSingleItem().Lines).ShouldBe([new DiffLine(DiffLineKind.Removed, 1, null, "x")]);
+        (files["img.png"].Status).ShouldBe(DiffFileStatus.Binary);
+        (files["img.png"].Hunks).ShouldBeEmpty();
     }
 
     [Fact]
@@ -159,8 +155,8 @@ public sealed class UnifiedDiffTests : IDisposable
 
         var files = UnifiedDiff.Parse(Diff.ReplaceLineEndings("\n"));
 
-        Assert.Contains("café \"x\".cs", files.Keys);
-        Assert.Contains("tab\there.png", files.Keys);
+        (files.Keys).ShouldContain("café \"x\".cs");
+        (files.Keys).ShouldContain("tab\there.png");
     }
 
     [Fact]
@@ -168,11 +164,11 @@ public sealed class UnifiedDiffTests : IDisposable
     {
         var file = UnifiedDiff.Added(["a", "b"]);
 
-        Assert.Equal(DiffFileStatus.Added, file.Status);
-        var hunk = Assert.Single(file.Hunks);
-        Assert.Equal((0, 0, 1, 2), (hunk.OldStart, hunk.OldCount, hunk.NewStart, hunk.NewCount));
-        Assert.Equal([1, 2], file.AddedLines);
-        Assert.Empty(UnifiedDiff.Added([]).Hunks);
+        (file.Status).ShouldBe(DiffFileStatus.Added);
+        var hunk = (file.Hunks).ShouldHaveSingleItem();
+        ((hunk.OldStart, hunk.OldCount, hunk.NewStart, hunk.NewCount)).ShouldBe((0, 0, 1, 2));
+        (file.AddedLines).ShouldBe([1, 2]);
+        (UnifiedDiff.Added([]).Hunks).ShouldBeEmpty();
     }
 
     [Fact]
@@ -198,23 +194,23 @@ public sealed class UnifiedDiffTests : IDisposable
         var plain = await ChangedLines.GetAsync(_root, ChangeBase.Working, null, _ct);
         var withContext = await ChangedLines.GetAsync(_root, ChangeBase.Working, null, contextLines: 3, _ct);
 
-        Assert.Empty(plain.Diff);
-        Assert.Equal(plain.Files.Keys.Order(), withContext.Files.Keys.Order());
+        (plain.Diff).ShouldBeEmpty();
+        (withContext.Files.Keys.Order()).ShouldBe(plain.Files.Keys.Order());
         foreach (var (path, lines) in plain.Files)
         {
-            Assert.Equal(lines, withContext.Files[path]);
-            Assert.Equal(lines, withContext.Diff[path].AddedLines.Order());
+            (withContext.Files[path]).ShouldBe(lines);
+            (withContext.Diff[path].AddedLines.Order()).ShouldBe(lines);
         }
 
         var top = Path.GetDirectoryName(withContext.Diff.Keys.Single(k => k.EndsWith("A.cs", StringComparison.Ordinal)))!;
         var file = withContext.Diff[Path.Combine(top, "A.cs")];
-        Assert.Equal(DiffFileStatus.Modified, file.Status);
-        Assert.Contains(file.Hunks.SelectMany(h => h.Lines), l => l is { Kind: DiffLineKind.Context, Text: "line 1" });
-        Assert.Contains(file.Hunks.SelectMany(h => h.Lines), l => l is { Kind: DiffLineKind.Removed, Text: "line 3" });
+        (file.Status).ShouldBe(DiffFileStatus.Modified);
+        (file.Hunks.SelectMany(h => h.Lines)).Any(l => l is { Kind: DiffLineKind.Context, Text: "line 1" }).ShouldBeTrue();
+        (file.Hunks.SelectMany(h => h.Lines)).Any(l => l is { Kind: DiffLineKind.Removed, Text: "line 3" }).ShouldBeTrue();
         var root = Path.GetDirectoryName(top)!;
-        Assert.Equal(DiffFileStatus.Deleted, withContext.Diff[Path.Combine(root, "Gone.cs")].Status);
-        Assert.Equal(DiffFileStatus.Added, withContext.Diff[Path.Combine(root, "New.cs")].Status);
-        Assert.Equal([1, 2], withContext.Diff[Path.Combine(root, "New.cs")].AddedLines);
+        (withContext.Diff[Path.Combine(root, "Gone.cs")].Status).ShouldBe(DiffFileStatus.Deleted);
+        (withContext.Diff[Path.Combine(root, "New.cs")].Status).ShouldBe(DiffFileStatus.Added);
+        (withContext.Diff[Path.Combine(root, "New.cs")].AddedLines).ShouldBe([1, 2]);
     }
 
     [Fact]
@@ -242,8 +238,8 @@ public sealed class UnifiedDiffTests : IDisposable
 
             var link = changes.Diff.Single(kv => kv.Key.EndsWith("Link.cs", StringComparison.Ordinal)).Value;
             var lines = link.Hunks.SelectMany(h => h.Lines).ToList();
-            Assert.Equal([secret], lines.Select(l => l.Text));
-            Assert.DoesNotContain(lines, l => l.Text.Contains("do not show", StringComparison.Ordinal));
+            (lines.Select(l => l.Text)).ShouldBe([secret]);
+            (lines).Any(l => l.Text.Contains("do not show", StringComparison.Ordinal)).ShouldBeFalse();
         }
         finally
         {
@@ -266,8 +262,8 @@ public sealed class UnifiedDiffTests : IDisposable
         var changes = await ChangedLines.GetAsync(_root, ChangeBase.Range, "HEAD~1..HEAD", contextLines: 3, _ct);
 
         var path = changes.Diff.Keys.Single(k => k.EndsWith("R.cs", StringComparison.Ordinal));
-        Assert.Empty(changes.Files);
-        Assert.Contains(path, changes.DivergedFiles);
+        (changes.Files).ShouldBeEmpty();
+        (changes.DivergedFiles).ShouldContain(path);
     }
 
     private void Git(params string[] args)
@@ -287,6 +283,6 @@ public sealed class UnifiedDiffTests : IDisposable
         process.StandardInput.Close();
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        Assert.True(process.ExitCode == 0, error);
+        (process.ExitCode == 0).ShouldBeTrue(error);
     }
 }

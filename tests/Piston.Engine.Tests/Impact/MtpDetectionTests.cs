@@ -84,7 +84,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<EnableMSTestRunner>true</EnableMSTestRunner>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<EnableNUnitRunner>true</EnableNUnitRunner>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent(null, packageRef: "Microsoft.Testing.Platform");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.False(sut.IsMtpProject(_vsTestCsproj));
+        (sut.IsMtpProject(_vsTestCsproj)).ShouldBeFalse();
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.False(sut.IsMtpProject(_libCsproj));
+        (sut.IsMtpProject(_libCsproj)).ShouldBeFalse();
     }
 
     [Fact]
@@ -141,8 +141,8 @@ public sealed class MtpDetectionTests : IAsyncLifetime
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
         var path = sut.GetMtpOutputPath(_mtpCsproj);
-        Assert.NotNull(path);
-        Assert.EndsWith(".dll", path, StringComparison.OrdinalIgnoreCase);
+        (path).ShouldNotBeNull();
+        (path).EndsWith(".dll", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class MtpDetectionTests : IAsyncLifetime
     {
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
-        Assert.Null(sut.GetMtpOutputPath(_vsTestCsproj));
+        (sut.GetMtpOutputPath(_vsTestCsproj)).ShouldBeNull();
     }
 
     [Fact]
@@ -159,23 +159,23 @@ public sealed class MtpDetectionTests : IAsyncLifetime
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
         var sut = new MsBuildSolutionGraph(_slnPath);
         var path = sut.GetMtpOutputPath(_mtpCsproj);
-        Assert.NotNull(path);
-        Assert.True(Path.IsPathRooted(path), "MTP output path should be a full (rooted) path");
+        (path).ShouldNotBeNull();
+        (Path.IsPathRooted(path)).ShouldBeTrue("MTP output path should be a full (rooted) path");
     }
 
     [Fact]
     public async Task IsMultiTargeted_ReflectsTargetFrameworks()
     {
         await SetMtpProjectContent("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>");
-        Assert.False(new MsBuildSolutionGraph(_slnPath).IsMultiTargeted(_mtpCsproj));
+        (new MsBuildSolutionGraph(_slnPath).IsMultiTargeted(_mtpCsproj)).ShouldBeFalse();
 
         await File.WriteAllTextAsync(_mtpCsproj, BuildMtpCsproj("<IsTestingPlatformApplication>true</IsTestingPlatformApplication>")
             .Replace("<TargetFramework>net10.0</TargetFramework>", "<TargetFrameworks>net10.0;net9.0</TargetFrameworks>", StringComparison.Ordinal), _ct);
         var sut = new MsBuildSolutionGraph(_slnPath);
 
-        Assert.True(sut.IsMultiTargeted(_mtpCsproj));
-        Assert.True(sut.IsMtpProject(_mtpCsproj));
-        Assert.False(sut.IsMultiTargeted(_libCsproj));
+        (sut.IsMultiTargeted(_mtpCsproj)).ShouldBeTrue();
+        (sut.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
+        (sut.IsMultiTargeted(_libCsproj)).ShouldBeFalse();
     }
 
     [Fact]
@@ -188,16 +188,14 @@ public sealed class MtpDetectionTests : IAsyncLifetime
         var graph = new MsBuildSolutionGraph(_slnPath);
         var outputRoot = Path.Combine(Path.GetDirectoryName(_mtpCsproj)!, "bin", "Debug");
 
-        Assert.True(graph.IsMultiTargeted(_mtpCsproj));
-        Assert.Equal(3, graph.GetTargetFrameworkCount(_mtpCsproj));
-        Assert.Equal(1, graph.GetTargetFrameworkCount(_vsTestCsproj));
-        Assert.Equal(0, graph.GetTargetFrameworkCount(Path.Combine(_root, "Unknown.csproj")));
-        _ = Assert.Single(graph.AllProjectPaths, path => path == _mtpCsproj);
-        _ = Assert.Single(graph.TestProjectPaths, path => path == _mtpCsproj);
-        Assert.Equal(
-            new[] { "net8.0", "net9.0", "net10.0" }
-                .Select(framework => (framework, Path.Combine(outputRoot, framework, "MtpProject.dll"))),
-            graph.GetMtpTargetOutputs(_mtpCsproj));
+        (graph.IsMultiTargeted(_mtpCsproj)).ShouldBeTrue();
+        (graph.GetTargetFrameworkCount(_mtpCsproj)).ShouldBe(3);
+        (graph.GetTargetFrameworkCount(_vsTestCsproj)).ShouldBe(1);
+        (graph.GetTargetFrameworkCount(Path.Combine(_root, "Unknown.csproj"))).ShouldBe(0);
+        _ = (graph.AllProjectPaths).Where(path => path == _mtpCsproj).ShouldHaveSingleItem();
+        _ = (graph.TestProjectPaths).Where(path => path == _mtpCsproj).ShouldHaveSingleItem();
+        (graph.GetMtpTargetOutputs(_mtpCsproj)).ShouldBe(new[] { "net8.0", "net9.0", "net10.0" }
+                .Select(framework => (framework, Path.Combine(outputRoot, framework, "MtpProject.dll"))));
     }
 
     [Fact]
@@ -215,10 +213,8 @@ public sealed class MtpDetectionTests : IAsyncLifetime
         var graph = new MsBuildSolutionGraph(_slnPath);
         var projectDirectory = Path.GetDirectoryName(_mtpCsproj)!;
 
-        Assert.Equal(
-            [("net9.0", Path.Combine(projectDirectory, "custom", "older", "MtpProject.dll")),
-                ("net10.0", Path.Combine(projectDirectory, "custom", "newer", "MtpProject.dll"))],
-            graph.GetMtpTargetOutputs(_mtpCsproj));
+        (graph.GetMtpTargetOutputs(_mtpCsproj)).ShouldBe([("net9.0", Path.Combine(projectDirectory, "custom", "older", "MtpProject.dll")),
+                ("net10.0", Path.Combine(projectDirectory, "custom", "newer", "MtpProject.dll"))]);
     }
 
     [Theory]
@@ -234,10 +230,10 @@ public sealed class MtpDetectionTests : IAsyncLifetime
                 "<TargetFrameworks>net9.0;net10.0</TargetFrameworks>", StringComparison.Ordinal), _ct);
         var graph = new MsBuildSolutionGraph(_slnPath);
 
-        Assert.True(graph.IsMtpProject(_mtpCsproj));
-        Assert.True(graph.IsMultiTargeted(_mtpCsproj));
-        Assert.Equal(2, graph.GetTargetFrameworkCount(_mtpCsproj));
-        Assert.Empty(graph.GetMtpTargetOutputs(_mtpCsproj));
+        (graph.IsMtpProject(_mtpCsproj)).ShouldBeTrue();
+        (graph.IsMultiTargeted(_mtpCsproj)).ShouldBeTrue();
+        (graph.GetTargetFrameworkCount(_mtpCsproj)).ShouldBe(2);
+        (graph.GetMtpTargetOutputs(_mtpCsproj)).ShouldBeEmpty();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

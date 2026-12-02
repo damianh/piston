@@ -43,7 +43,7 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
     {
         await _orchestrator.StartAsync(Solution);
         _ = await WaitForRunAsync(TestRunTrigger.Startup);
-        Assert.Equal([FirstProject], _state.LastRun!.Context!.TestProjects);
+        (_state.LastRun!.Context!.TestProjects).ShouldBe([FirstProject]);
     }
 
     public async ValueTask DisposeAsync()
@@ -89,7 +89,7 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
         {
             WriteSolution(true);
             _ = await _orchestrator.RequestRunAsync();
-            Assert.Equal([FirstProject], _state.LastRun!.Context!.TestProjects);
+            (_state.LastRun!.Context!.TestProjects).ShouldBe([FirstProject]);
             WriteProject(SecondProject, true);
         }
         else
@@ -109,9 +109,9 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
             run = (await _orchestrator.RequestRunAsync())!;
         }
 
-        Assert.Contains(SecondProject, run.Context!.TestProjects!);
-        Assert.Contains(run.Projects, p => p.ProjectPath == SecondProject);
-        Assert.Equal(TestRunStatus.Completed, run.Status);
+        (run.Context!.TestProjects!).ShouldContain(SecondProject);
+        (run.Projects).Any(p => p.ProjectPath == SecondProject).ShouldBeTrue();
+        (run.Status).ShouldBe(TestRunStatus.Completed);
     }
 
     [Theory]
@@ -130,11 +130,11 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
         var first = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
         var second = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, first.Verdict);
-        Assert.Equal(VerificationSource.Forced, first.Source);
-        Assert.Equal([FirstProject, SecondProject], first.Run!.Context!.TestProjects!.Order());
-        Assert.Equal(VerificationSource.Reused, second.Source);
-        Assert.Equal(first.Run.RunId, second.Run!.RunId);
+        (first.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (first.Source).ShouldBe(VerificationSource.Forced);
+        (first.Run!.Context!.TestProjects!.Order()).ShouldBe([FirstProject, SecondProject]);
+        (second.Source).ShouldBe(VerificationSource.Reused);
+        (second.Run!.RunId).ShouldBe(first.Run.RunId);
     }
 
     [Theory]
@@ -164,10 +164,10 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Forced, result.Source);
-        Assert.NotEqual(candidate.RunId, result.Run!.RunId);
-        Assert.Equal([FirstProject, SecondProject], result.Run.Context!.TestProjects!.Order());
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Forced);
+        (result.Run!.RunId).ShouldNotBe(candidate.RunId);
+        (result.Run.Context!.TestProjects!.Order()).ShouldBe([FirstProject, SecondProject]);
     }
 
     [Theory]
@@ -187,10 +187,10 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Faulted, result.Verdict);
-        Assert.Contains("Restart the daemon", result.Reason);
-        Assert.Equal(duringRun ? 1 : 0, result.Attempts);
-        Assert.Equal(duringRun ? VerificationSource.Forced : VerificationSource.None, result.Source);
+        (result.Verdict).ShouldBe(VerificationVerdict.Faulted);
+        (result.Reason).ShouldContain("Restart the daemon");
+        (result.Attempts).ShouldBe(duringRun ? 1 : 0);
+        (result.Source).ShouldBe(duringRun ? VerificationSource.Forced : VerificationSource.None);
     }
 
     [Fact]
@@ -201,10 +201,10 @@ public sealed class OrchestratorGraphRefreshTests : IAsyncLifetime
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Faulted, result.Verdict);
-        Assert.Contains("Restart the daemon", result.Reason);
-        Assert.Equal(0, result.Attempts);
-        Assert.Same(startup, _state.LastRun);
+        (result.Verdict).ShouldBe(VerificationVerdict.Faulted);
+        (result.Reason).ShouldContain("Restart the daemon");
+        (result.Attempts).ShouldBe(0);
+        (_state.LastRun).ShouldBeSameAs(startup);
     }
 
     private sealed class GraphWatcher : IFileWatcherService

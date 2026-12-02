@@ -46,14 +46,14 @@ public sealed class ProcessTerminationTests
         var child = await output.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         try
         {
-            Assert.True(process.WaitForExit(5_000));
+            (process.WaitForExit(5_000)).ShouldBeTrue();
 
             var messages = new List<string>();
             var stopwatch = Stopwatch.StartNew();
             await ProcessTermination.KillAndWaitAsync(process, TimeSpan.FromMilliseconds(200), messages.Add);
 
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(2));
-            Assert.Contains(messages, message => message.Contains("finish draining redirected output", StringComparison.Ordinal));
+            (stopwatch.Elapsed < TimeSpan.FromSeconds(2)).ShouldBeTrue();
+            (messages).Any(message => message.Contains("finish draining redirected output", StringComparison.Ordinal)).ShouldBeTrue();
         }
         finally
         {

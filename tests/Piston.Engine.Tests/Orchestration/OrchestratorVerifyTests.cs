@@ -45,7 +45,7 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (_state.LastRun is not { Trigger: TestRunTrigger.Startup })
         {
-            Assert.True(DateTime.UtcNow < deadline, "Startup run did not finish.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("Startup run did not finish.");
             await Task.Delay(10);
         }
     }
@@ -73,7 +73,7 @@ public sealed class OrchestratorVerifyTests : IDisposable
     public async Task NotStarted_IsFaulted()
     {
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
-        Assert.Equal(VerificationVerdict.Faulted, result.Verdict);
+        (result.Verdict).ShouldBe(VerificationVerdict.Faulted);
     }
 
     [Fact]
@@ -84,11 +84,11 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var first = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
         var second = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, first.Verdict);
-        Assert.Equal(VerificationSource.Reused, first.Source); // the startup run already qualifies
-        Assert.Equal(VerificationSource.Reused, second.Source);
-        Assert.Equal(first.Run!.RunId, second.Run!.RunId);
-        Assert.Equal(_state.LastRun!.RunId, second.Run.RunId);
+        (first.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (first.Source).ShouldBe(VerificationSource.Reused); // the startup run already qualifies
+        (second.Source).ShouldBe(VerificationSource.Reused);
+        (second.Run!.RunId).ShouldBe(first.Run!.RunId);
+        (second.Run.RunId).ShouldBe(_state.LastRun!.RunId);
     }
 
     [Theory]
@@ -125,8 +125,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
             await orchestrator.StartAsync(solution);
             await entered.Task.WaitAsync(Timeout, _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            startupItem = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null).Id;
+            startupItem = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan
+                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null).ShouldHaveSingleItem().Id;
             var startupRun = state.CurrentRun!.RunId;
             var first = orchestrator.VerifyAsync(Timeout, firstCancellation.Token);
             var second = cancelAll ? null : orchestrator.VerifyAsync(Timeout, _ct);
@@ -135,11 +135,11 @@ public sealed class OrchestratorVerifyTests : IDisposable
             orchestrator.Pause();
             await scheduler.SettledAsync().WaitAsync(_ct);
             firstCancellation.Cancel();
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            _ = await (() => first).ShouldThrowAsync<OperationCanceledException>();
             await scheduler.SettledAsync().WaitAsync(_ct);
             if (!cancelAll)
             {
-                Assert.Contains(scheduler.Snapshot.Items, item => item.Id == startupItem && item.State == WorkState.Running);
+                (scheduler.Snapshot.Items).Any(item => item.Id == startupItem && item.State == WorkState.Running).ShouldBeTrue();
             }
 
             _ = release.TrySetResult();
@@ -148,19 +148,19 @@ public sealed class OrchestratorVerifyTests : IDisposable
                 await held.Task.WaitAsync(Timeout, _ct);
                 orchestrator.Resume();
                 await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-                Assert.Contains(state.RecentRuns, run => run.RunId == startupRun && run.Status == TestRunStatus.Cancelled);
-                Assert.Contains(state.RecentRuns, run => run.Trigger == TestRunTrigger.Startup
-                    && run.RunId != startupRun && run.Status == TestRunStatus.Completed);
-                Assert.Equal(2, calls);
+                (state.RecentRuns).Any(run => run.RunId == startupRun && run.Status == TestRunStatus.Cancelled).ShouldBeTrue();
+                (state.RecentRuns).Any(run => run.Trigger == TestRunTrigger.Startup
+                    && run.RunId != startupRun && run.Status == TestRunStatus.Completed).ShouldBeTrue();
+                (calls).ShouldBe(2);
             }
             else
             {
                 var result = await second!.WaitAsync(Timeout, _ct);
-                Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-                Assert.Equal(VerificationSource.AwaitedActive, result.Source);
-                Assert.Equal(startupRun, result.Run!.RunId);
-                Assert.True(state.IsPaused);
-                Assert.Equal(1, calls);
+                (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+                (result.Source).ShouldBe(VerificationSource.AwaitedActive);
+                (result.Run!.RunId).ShouldBe(startupRun);
+                (state.IsPaused).ShouldBeTrue();
+                (calls).ShouldBe(1);
             }
         }
         finally
@@ -210,8 +210,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.NotEqual(startup.RunId, result.Run!.RunId);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Run!.RunId).ShouldNotBe(startup.RunId);
     }
 
     [Theory]
@@ -232,23 +232,23 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (_state.LastRun is not { Trigger: TestRunTrigger.FileChange })
         {
-            Assert.True(DateTime.UtcNow < deadline, "Selective run did not finish.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("Selective run did not finish.");
             await Task.Delay(10, _ct);
         }
 
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
         var selective = _state.LastRun!;
-        Assert.True(selective.InputCoverageVerified);
-        Assert.Equal(TestRunScope.Selective, selective.Scope);
+        (selective.InputCoverageVerified).ShouldBeTrue();
+        (selective.Scope).ShouldBe(TestRunScope.Selective);
 
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(verdict, result.Verdict);
-        Assert.Equal(VerificationSource.Composed, result.Source);
-        Assert.Null(result.Run);
-        Assert.Equal(selective.RunId, Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[0]).Run.RunId);
-        Assert.Equal(startup.RunId, Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[1]).Run.RunId);
-        Assert.Equal(selective.RunId, _state.LastRun!.RunId);
+        (result.Verdict).ShouldBe(verdict);
+        (result.Source).ShouldBe(VerificationSource.Composed);
+        (result.Run).ShouldBeNull();
+        ((result.ComposedProjects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem().Run.RunId).ShouldBe(selective.RunId);
+        ((result.ComposedProjects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem().Run.RunId).ShouldBe(startup.RunId);
+        (_state.LastRun!.RunId).ShouldBe(selective.RunId);
     }
 
     [Fact]
@@ -263,12 +263,12 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(VerificationVerdict.BuildFailed, result.Verdict);
-        Assert.Equal(VerificationSource.Forced, result.Source);
-        Assert.NotEqual(startup.RunId, result.Run!.RunId);
-        Assert.Null(result.Run.Context!.BuildTargets);
-        Assert.Contains("CS0001: boom", result.Run.Build!.Errors);
-        Assert.Empty(result.ComposedProjects);
+        (result.Verdict).ShouldBe(VerificationVerdict.BuildFailed);
+        (result.Source).ShouldBe(VerificationSource.Forced);
+        (result.Run!.RunId).ShouldNotBe(startup.RunId);
+        (result.Run.Context!.BuildTargets).ShouldBeNull();
+        (result.Run.Build!.Errors).ShouldContain("CS0001: boom");
+        (result.ComposedProjects).ShouldBeEmpty();
     }
 
     [Fact]
@@ -282,14 +282,14 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Composed, result.Source);
-        var rerun = Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[0]).Run;
-        Assert.NotEqual(startup.RunId, rerun.RunId);
-        Assert.Null(rerun.Context!.BuildTargets);
-        Assert.Equal([Projects[0]], rerun.Context.TestProjects);
-        Assert.Equal(startup.RunId, Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[1]).Run.RunId);
-        Assert.Equal([Projects[0]], _runner.Calls[^1].Targets);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Composed);
+        var rerun = (result.ComposedProjects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem().Run;
+        (rerun.RunId).ShouldNotBe(startup.RunId);
+        (rerun.Context!.BuildTargets).ShouldBeNull();
+        (rerun.Context.TestProjects).ShouldBe([Projects[0]]);
+        ((result.ComposedProjects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem().Run.RunId).ShouldBe(startup.RunId);
+        (_runner.Calls[^1].Targets).ShouldBe([Projects[0]]);
     }
 
     [Fact]
@@ -305,17 +305,17 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (_state.LastRun is not { Trigger: TestRunTrigger.FileChange })
         {
-            Assert.True(DateTime.UtcNow < deadline, "Selective run did not finish.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("Selective run did not finish.");
             await Task.Delay(10, _ct);
         }
 
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Composed, result.Source);
-        Assert.NotEqual(startup.RunId, Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[1]).Run.RunId);
-        Assert.Equal([Projects[1]], _runner.Calls[^1].Targets);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Composed);
+        ((result.ComposedProjects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem().Run.RunId).ShouldNotBe(startup.RunId);
+        (_runner.Calls[^1].Targets).ShouldBe([Projects[1]]);
     }
 
     [Fact]
@@ -335,24 +335,24 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var interrupted = await _orchestrator.RequestRunAsync();
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
-        Assert.Equal(ResultFreshness.Stale, interrupted!.Freshness);
-        Assert.Equal(ResultFreshness.Stale, Assert.Single(interrupted.Projects, p => p.ProjectPath == Projects[0]).Freshness);
-        Assert.Equal(ResultFreshness.Current, Assert.Single(interrupted.Projects, p => p.ProjectPath == Projects[1]).Freshness);
+        (interrupted!.Freshness).ShouldBe(ResultFreshness.Stale);
+        ((interrupted.Projects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem().Freshness).ShouldBe(ResultFreshness.Stale);
+        ((interrupted.Projects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem().Freshness).ShouldBe(ResultFreshness.Current);
         _orchestrator.Resume();
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (_state.LastRun is not { Trigger: TestRunTrigger.FileChange })
         {
-            Assert.True(DateTime.UtcNow < deadline, "Selective run did not finish.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("Selective run did not finish.");
             await Task.Delay(10, _ct);
         }
 
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Composed, result.Source);
-        Assert.Equal(interrupted.RunId, Assert.Single(result.ComposedProjects, p => p.ProjectPath == Projects[1]).Run.RunId);
-        Assert.DoesNotContain(Projects[1], _runner.Calls[^1].Targets!);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Composed);
+        ((result.ComposedProjects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem().Run.RunId).ShouldBe(interrupted.RunId);
+        (_runner.Calls[^1].Targets!).ShouldNotContain(Projects[1]);
     }
 
     [Fact]
@@ -382,10 +382,10 @@ public sealed class OrchestratorVerifyTests : IDisposable
         try
         {
             await entered.Task.WaitAsync(Timeout, _ct);
-            Assert.Contains(scheduler.Snapshot.Items, item =>
+            (scheduler.Snapshot.Items).Any(item =>
                 item.Kind == WorkKind.Plan && item.Project == Projects[0]
                 && item.Lane == WorkLane.Bulk && item.State == WorkState.Running
-                && item.Origin.Trigger == "Verify");
+                && item.Origin.Trigger == "Verify").ShouldBeTrue();
         }
         finally
         {
@@ -393,8 +393,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
         }
 
         var result = await verify;
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Composed, result.Source);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Composed);
     }
 
     [Theory]
@@ -417,18 +417,17 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, _ct);
 
-        Assert.Equal(verdict, result.Verdict);
-        Assert.Equal([Projects[0]], _runner.Calls[^1].Targets);
+        (result.Verdict).ShouldBe(verdict);
+        (_runner.Calls[^1].Targets).ShouldBe([Projects[0]]);
         if (noResults)
         {
-            Assert.Equal(VerificationSource.Forced, result.Source);
-            Assert.Equal(TestRunStatus.Incomplete, result.Run!.Status);
+            (result.Source).ShouldBe(VerificationSource.Forced);
+            (result.Run!.Status).ShouldBe(TestRunStatus.Incomplete);
         }
         else
         {
-            Assert.Equal(VerificationSource.Composed, result.Source);
-            Assert.Contains(result.ComposedProjects.SelectMany(p => p.Suites).SelectMany(s => s.Tests),
-                test => test.Status == TestStatus.Failed);
+            (result.Source).ShouldBe(VerificationSource.Composed);
+            (result.ComposedProjects.SelectMany(p => p.Suites).SelectMany(s => s.Tests)).Any(test => test.Status == TestStatus.Failed).ShouldBeTrue();
         }
     }
 
@@ -441,10 +440,10 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.NotFullScope, result.Verdict);
-        Assert.Equal(0, result.Attempts);
-        Assert.Null(result.Run);
-        Assert.Same(startup, _state.LastRun);
+        (result.Verdict).ShouldBe(VerificationVerdict.NotFullScope);
+        (result.Attempts).ShouldBe(0);
+        (result.Run).ShouldBeNull();
+        (_state.LastRun).ShouldBeSameAs(startup);
     }
 
     [Fact]
@@ -454,17 +453,17 @@ public sealed class OrchestratorVerifyTests : IDisposable
         _impact.VerificationCoverage = () => "Ancestor .editorconfig is outside the source fingerprint.";
         await StartAsync();
         var startup = _state.LastRun!;
-        Assert.False(startup.InputCoverageVerified);
+        (startup.InputCoverageVerified).ShouldBeFalse();
 
         // The external input is deleted: the fingerprint is unchanged but coverage now succeeds.
         _impact.VerificationCoverage = () => null;
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Forced, result.Source);
-        Assert.NotEqual(startup.RunId, result.Run!.RunId);
-        Assert.Equal(startup.SourceAfter, result.Run.SourceAfter);
-        Assert.True(result.Run.InputCoverageVerified);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Forced);
+        (result.Run!.RunId).ShouldNotBe(startup.RunId);
+        (result.Run.SourceAfter).ShouldBe(startup.SourceAfter);
+        (result.Run.InputCoverageVerified).ShouldBeTrue();
     }
 
     [Fact]
@@ -484,10 +483,10 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.NotEqual(startup.RunId, result.Run!.RunId);
-        Assert.Equal(2, result.Attempts);
-        Assert.Equal(SourceFingerprinter.Compute(_root), result.SourceFingerprint);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Run!.RunId).ShouldNotBe(startup.RunId);
+        (result.Attempts).ShouldBe(2);
+        (result.SourceFingerprint).ShouldBe(SourceFingerprinter.Compute(_root));
     }
 
     [Fact]
@@ -499,11 +498,11 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(VerificationSource.Forced, result.Source);
-        Assert.NotEqual(startup.RunId, result.Run!.RunId);
-        Assert.Equal(SourceFingerprinter.Compute(_root), result.SourceFingerprint);
-        Assert.Equal(result.SourceFingerprint, result.Run.SourceAfter);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Source).ShouldBe(VerificationSource.Forced);
+        (result.Run!.RunId).ShouldNotBe(startup.RunId);
+        (result.SourceFingerprint).ShouldBe(SourceFingerprinter.Compute(_root));
+        (result.Run.SourceAfter).ShouldBe(result.SourceFingerprint);
     }
 
     [Fact]
@@ -527,11 +526,11 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.NotFullScope, result.Verdict);
-        Assert.Equal(1, result.Attempts);
-        Assert.Null(result.Run);
+        (result.Verdict).ShouldBe(VerificationVerdict.NotFullScope);
+        (result.Attempts).ShouldBe(1);
+        (result.Run).ShouldBeNull();
         // Verification re-evaluates once; the watcher-triggered full run may also capture its own coverage.
-        Assert.True(coverageChecks >= 2, $"coverage checks: {coverageChecks}");
+        (coverageChecks >= 2).ShouldBeTrue($"coverage checks: {coverageChecks}");
     }
 
     [Fact]
@@ -543,8 +542,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.TestsFailed, result.Verdict);
-        Assert.True(result.Run!.IsCurrentFullResult);
+        (result.Verdict).ShouldBe(VerificationVerdict.TestsFailed);
+        (result.Run!.IsCurrentFullResult).ShouldBeTrue();
     }
 
     [Fact]
@@ -557,10 +556,10 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var first = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
         var second = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.BuildFailed, first.Verdict);
-        Assert.Contains("CS0001: boom", first.Run!.Build!.Errors);
-        Assert.Equal(VerificationSource.Reused, second.Source);
-        Assert.Equal(first.Run.RunId, second.Run!.RunId);
+        (first.Verdict).ShouldBe(VerificationVerdict.BuildFailed);
+        (first.Run!.Build!.Errors).ShouldContain("CS0001: boom");
+        (second.Source).ShouldBe(VerificationSource.Reused);
+        (second.Run!.RunId).ShouldBe(first.Run.RunId);
     }
 
     [Fact]
@@ -579,9 +578,9 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.Equal(2, result.Attempts);
-        Assert.Equal(SourceFingerprinter.Compute(_root), result.Run!.SourceAfter);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Attempts).ShouldBe(2);
+        (result.Run!.SourceAfter).ShouldBe(SourceFingerprinter.Compute(_root));
     }
 
     [Fact]
@@ -595,9 +594,9 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Stale, result.Verdict);
-        Assert.Equal(2, result.Attempts);
-        Assert.Contains("Gave up", result.Reason);
+        (result.Verdict).ShouldBe(VerificationVerdict.Stale);
+        (result.Attempts).ShouldBe(2);
+        (result.Reason).ShouldContain("Gave up");
     }
 
     [Fact]
@@ -610,8 +609,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Stale, result.Verdict);
-        Assert.Equal(3, result.Attempts);
+        (result.Verdict).ShouldBe(VerificationVerdict.Stale);
+        (result.Attempts).ShouldBe(3);
     }
 
     [Fact]
@@ -623,10 +622,10 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.Stale, result.Verdict);
-        Assert.Equal(3, result.Attempts);
-        Assert.Contains("Gave up", result.Reason);
-        Assert.Equal(TestRunStatus.Cancelled, result.Run!.Status);
+        (result.Verdict).ShouldBe(VerificationVerdict.Stale);
+        (result.Attempts).ShouldBe(3);
+        (result.Reason).ShouldContain("Gave up");
+        (result.Run!.Status).ShouldBe(TestRunStatus.Cancelled);
     }
 
     [Fact]
@@ -653,9 +652,9 @@ public sealed class OrchestratorVerifyTests : IDisposable
         release.SetResult();
         var result = await verify;
 
-        Assert.Equal(VerificationVerdict.Passed, result.Verdict);
-        Assert.True(result.Attempts >= 2);
-        Assert.True(result.Run!.IsCurrentFullResult);
+        (result.Verdict).ShouldBe(VerificationVerdict.Passed);
+        (result.Attempts >= 2).ShouldBeTrue();
+        (result.Run!.IsCurrentFullResult).ShouldBeTrue();
     }
 
     [Fact]
@@ -666,8 +665,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
 
         var result = await _orchestrator.VerifyAsync(Timeout, CancellationToken.None);
 
-        Assert.Equal(VerificationVerdict.NotFullScope, result.Verdict);
-        Assert.Null(result.Run);
+        (result.Verdict).ShouldBe(VerificationVerdict.NotFullScope);
+        (result.Run).ShouldBeNull();
     }
 
     [Fact]
@@ -682,8 +681,8 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var result = await Task.Run(() => _orchestrator.VerifyAsync(TimeSpan.FromMilliseconds(200), CancellationToken.None));
         release.SetResult();
 
-        Assert.Equal(VerificationVerdict.TimedOut, result.Verdict);
-        Assert.NotNull(result.Run);
+        (result.Verdict).ShouldBe(VerificationVerdict.TimedOut);
+        (result.Run).ShouldNotBeNull();
     }
 
     [Fact]
@@ -702,7 +701,7 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (Volatile.Read(ref runs) == 0)
         {
-            Assert.True(DateTime.UtcNow < deadline);
+            (DateTime.UtcNow < deadline).ShouldBeTrue();
             await Task.Delay(10, _ct);
         }
 
@@ -712,9 +711,9 @@ public sealed class OrchestratorVerifyTests : IDisposable
         var run = await forced;
         var result = await verify;
 
-        Assert.Equal(VerificationSource.AwaitedActive, result.Source);
-        Assert.Equal(run!.RunId, result.Run!.RunId);
-        Assert.Equal(1, runs);
+        (result.Source).ShouldBe(VerificationSource.AwaitedActive);
+        (result.Run!.RunId).ShouldBe(run!.RunId);
+        (runs).ShouldBe(1);
     }
 
     [Theory]
@@ -754,22 +753,22 @@ public sealed class OrchestratorVerifyTests : IDisposable
         try
         {
             await entered.Task.WaitAsync(Timeout, _ct);
-            var selectiveId = Assert.IsType<TestRunRecord>(state.CurrentRun).RunId;
+            var selectiveId = (state.CurrentRun).ShouldBeOfType<TestRunRecord>().RunId;
             var verify = Task.Run(() => orchestrator.VerifyAsync(Timeout, _ct), _ct);
             try
             {
                 var id = await queued.Task.WaitAsync(Timeout, _ct);
-                Assert.Equal(selectiveId, state.CurrentRun?.RunId);
+                (state.CurrentRun?.RunId).ShouldBe(selectiveId);
                 if (cancelVerification)
                 {
-                    Assert.True(await scheduler.TryCancelAsync(id, "Cancelled by user.", WorkCancellationOrigin.User));
+                    (await scheduler.TryCancelAsync(id, "Cancelled by user.", WorkCancellationOrigin.User)).ShouldBeTrue();
                     var cancelled = await verify.WaitAsync(Timeout, _ct);
-                    Assert.Equal(VerificationVerdict.Cancelled, cancelled.Verdict);
-                    Assert.Equal(selectiveId, state.CurrentRun?.RunId);
+                    (cancelled.Verdict).ShouldBe(VerificationVerdict.Cancelled);
+                    (state.CurrentRun?.RunId).ShouldBe(selectiveId);
                 }
                 else if (runNext)
                 {
-                    Assert.True(await scheduler.TryRunNextAsync(id));
+                    (await scheduler.TryRunNextAsync(id)).ShouldBeTrue();
                 }
             }
             finally
@@ -778,16 +777,16 @@ public sealed class OrchestratorVerifyTests : IDisposable
             }
 
             var result = await verify.WaitAsync(Timeout, _ct);
-            Assert.Equal(cancelVerification ? VerificationVerdict.Cancelled : VerificationVerdict.Passed, result.Verdict);
+            (result.Verdict).ShouldBe(cancelVerification ? VerificationVerdict.Cancelled : VerificationVerdict.Passed);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct);
-            var selective = Assert.Single(state.RecentRuns, run => run.RunId == selectiveId);
-            Assert.Equal(TestRunStatus.Completed, selective.Status);
-            Assert.Equal(cancelVerification ? 1 : 2, calls);
+            var selective = (state.RecentRuns).Where(run => run.RunId == selectiveId).ShouldHaveSingleItem();
+            (selective.Status).ShouldBe(TestRunStatus.Completed);
+            (calls).ShouldBe(cancelVerification ? 1 : 2);
             if (runNext)
             {
                 await scheduler.SettledAsync().WaitAsync(_ct);
-                Assert.Contains(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-                    && item.Origin.RunId == result.Run!.RunId && item.Lane == WorkLane.Interactive);
+                (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.Plan
+                    && item.Origin.RunId == result.Run!.RunId && item.Lane == WorkLane.Interactive).ShouldBeTrue();
             }
         }
         finally
@@ -833,19 +832,18 @@ public sealed class OrchestratorVerifyTests : IDisposable
         {
             await innerBuild.SecondStarted.Task.WaitAsync(Timeout, _ct);
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            var buildItem = Assert.Single(scheduler.Snapshot.Items,
-                item => item.Kind == WorkKind.Build && item.State == WorkState.Running);
+            var buildItem = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Build && item.State == WorkState.Running).ShouldHaveSingleItem();
 
             var reason = origin == WorkCancellationOrigin.User ? "Cancelled by user." : "Superseded by newer input.";
-            Assert.True(await scheduler.TryCancelAsync(buildItem.Id, reason, origin));
+            (await scheduler.TryCancelAsync(buildItem.Id, reason, origin)).ShouldBeTrue();
             var result = await verify.WaitAsync(Timeout, _ct);
 
-            Assert.Equal(expectedVerdict, result.Verdict);
-            Assert.Equal(expectedBuildCalls, innerBuild.Calls);
+            (result.Verdict).ShouldBe(expectedVerdict);
+            (innerBuild.Calls).ShouldBe(expectedBuildCalls);
             if (origin == WorkCancellationOrigin.User)
             {
-                Assert.Equal(1, result.Attempts);
-                Assert.True(result.Run?.CancelledByUser);
+                (result.Attempts).ShouldBe(1);
+                (result.Run?.CancelledByUser).ShouldBeTrue();
             }
         }
         finally

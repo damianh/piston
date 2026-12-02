@@ -18,11 +18,11 @@ public sealed class ExecutionLogTests
         log.Append("stdout", "one");
         log.Write("Runner", "two");
 
-        Assert.Equal(["one", "two"], log.Entries.Select(e => e.Message));
-        Assert.Equal(["stdout", "Runner"], log.Entries.Select(e => e.Category));
-        Assert.Equal(0, log.OmittedEntries);
-        Assert.Equal("/sln/A.Tests.csproj", log.ProjectPath);
-        Assert.Equal(Start, log.StartedAt);
+        (log.Entries.Select(e => e.Message)).ShouldBe(["one", "two"]);
+        (log.Entries.Select(e => e.Category)).ShouldBe(["stdout", "Runner"]);
+        (log.OmittedEntries).ShouldBe(0);
+        (log.ProjectPath).ShouldBe("/sln/A.Tests.csproj");
+        (log.StartedAt).ShouldBe(Start);
     }
 
     [Fact]
@@ -38,17 +38,17 @@ public sealed class ExecutionLogTests
         }
 
         var entries = log.Entries;
-        Assert.Equal(extra, log.OmittedEntries);
-        Assert.Equal(ExecutionLog.HeadCapacity + 1 + ExecutionLog.TailCapacity, entries.Count);
-        Assert.Equal("0", entries[0].Message);
-        Assert.Equal((ExecutionLog.HeadCapacity - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), entries[ExecutionLog.HeadCapacity - 1].Message);
+        (log.OmittedEntries).ShouldBe(extra);
+        (entries.Count).ShouldBe(ExecutionLog.HeadCapacity + 1 + ExecutionLog.TailCapacity);
+        (entries[0].Message).ShouldBe("0");
+        (entries[ExecutionLog.HeadCapacity - 1].Message).ShouldBe((ExecutionLog.HeadCapacity - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         var marker = entries[ExecutionLog.HeadCapacity];
-        Assert.Equal(ExecutionLog.OmittedCategory, marker.Category);
-        Assert.Contains($"{extra} line(s) omitted", marker.Message, StringComparison.Ordinal);
+        (marker.Category).ShouldBe(ExecutionLog.OmittedCategory);
+        (marker.Message).Contains($"{extra} line(s) omitted", StringComparison.Ordinal).ShouldBeTrue();
 
-        Assert.Equal((ExecutionLog.HeadCapacity + extra).ToString(System.Globalization.CultureInfo.InvariantCulture), entries[ExecutionLog.HeadCapacity + 1].Message);
-        Assert.Equal((total - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), entries[^1].Message);
+        (entries[ExecutionLog.HeadCapacity + 1].Message).ShouldBe((ExecutionLog.HeadCapacity + extra).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        (entries[^1].Message).ShouldBe((total - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -58,9 +58,9 @@ public sealed class ExecutionLogTests
 
         log.Append("stdout", new string('x', ExecutionLog.MaxMessageLength + 100));
 
-        var message = Assert.Single(log.Entries).Message;
-        Assert.Equal(ExecutionLog.MaxMessageLength + 2, message.Length);
-        Assert.EndsWith(" …", message, StringComparison.Ordinal);
+        var message = (log.Entries).ShouldHaveSingleItem().Message;
+        (message.Length).ShouldBe(ExecutionLog.MaxMessageLength + 2);
+        (message).EndsWith(" …", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -68,14 +68,14 @@ public sealed class ExecutionLogTests
     {
         var now = Start;
         var log = new ExecutionLog("p", () => now);
-        Assert.Null(log.CompletedAt);
+        (log.CompletedAt).ShouldBeNull();
 
         now = Start.AddSeconds(3);
         log.Complete();
         now = Start.AddSeconds(9);
         log.Complete();
 
-        Assert.Equal(Start.AddSeconds(3), log.CompletedAt);
+        (log.CompletedAt).ShouldBe(Start.AddSeconds(3));
     }
 
     [Fact]
@@ -90,9 +90,12 @@ public sealed class ExecutionLogTests
 
         var attached = log.AttachTo(suites);
 
-        Assert.All(attached, s => Assert.Same(log, s.ExecutionLog));
-        Assert.Equal("r1", attached[1].RunId);
-        Assert.Empty(log.AttachTo([]));
+        foreach (var s in attached)
+{
+    (s.ExecutionLog).ShouldBeSameAs(log);
+};
+        (attached[1].RunId).ShouldBe("r1");
+        (log.AttachTo([])).ShouldBeEmpty();
     }
 
     [Fact]
@@ -108,6 +111,6 @@ public sealed class ExecutionLogTests
             }
         }, TestContext.Current.CancellationToken)));
 
-        Assert.Equal(8000 - ExecutionLog.HeadCapacity - ExecutionLog.TailCapacity, log.OmittedEntries);
+        (log.OmittedEntries).ShouldBe(8000 - ExecutionLog.HeadCapacity - ExecutionLog.TailCapacity);
     }
 }

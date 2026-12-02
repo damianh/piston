@@ -26,16 +26,16 @@ public sealed class TestArtifactStoreTests
                 new TestAttachment(source, "report.txt"),
                 new TestAttachment(Path.GetFileName(source), "relative report.txt"),
             ]);
-            var attachments = Assert.Single(retained).Tests[0].Attachments;
+            var attachments = (retained).ShouldHaveSingleItem().Tests[0].Attachments;
             var attachment = attachments[0];
 
-            Assert.True(attachment.Retained);
-            Assert.Equal(RunId, attachment.RunId);
-            Assert.Equal(0, attachment.Index);
-            Assert.Equal("test artifact", File.ReadAllText(store.Resolve(attachment)!));
-            Assert.Null(store.Resolve(attachment with { Path = "../source.txt" }));
-            Assert.True(attachments[1].Retained);
-            Assert.Equal("test artifact", File.ReadAllText(store.Resolve(attachments[1])!));
+            (attachment.Retained).ShouldBeTrue();
+            (attachment.RunId).ShouldBe(RunId);
+            (attachment.Index).ShouldBe(0);
+            (File.ReadAllText(store.Resolve(attachment)!)).ShouldBe("test artifact");
+            (store.Resolve(attachment with { Path = "../source.txt" })).ShouldBeNull();
+            (attachments[1].Retained).ShouldBeTrue();
+            (File.ReadAllText(store.Resolve(attachments[1])!)).ShouldBe("test artifact");
         }
         finally
         {
@@ -69,14 +69,14 @@ public sealed class TestArtifactStoreTests
                 }));
 
             var retained = Retain(new TestArtifactStore(root), RunId, attachments);
-            var results = Assert.Single(retained).Tests[0].Attachments;
+            var results = (retained).ShouldHaveSingleItem().Tests[0].Attachments;
 
-            Assert.False(results[0].Retained);
-            Assert.Contains("missing", results[0].NotRetainedReason, StringComparison.OrdinalIgnoreCase);
-            Assert.False(results[1].Retained);
-            Assert.Contains("per-file limit", results[1].NotRetainedReason, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(TestArtifactStore.MaxAttachmentsPerTest, results.Count(attachment => attachment.Retained));
-            Assert.Contains("Per-test limit", results[^1].NotRetainedReason, StringComparison.Ordinal);
+            (results[0].Retained).ShouldBeFalse();
+            (results[0].NotRetainedReason).Contains("missing", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+            (results[1].Retained).ShouldBeFalse();
+            (results[1].NotRetainedReason).Contains("per-file limit", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+            (results.Count(attachment => attachment.Retained)).ShouldBe(TestArtifactStore.MaxAttachmentsPerTest);
+            (results[^1].NotRetainedReason).Contains("Per-test limit", StringComparison.Ordinal).ShouldBeTrue();
         }
         finally
         {
@@ -94,7 +94,7 @@ public sealed class TestArtifactStoreTests
             File.WriteAllText(source, "keep");
             var store = new TestArtifactStore(root);
             var retained = Retain(store, RunId, [new TestAttachment(source)]);
-            var attachment = Assert.Single(Assert.Single(retained).Tests[0].Attachments);
+            var attachment = ((retained).ShouldHaveSingleItem().Tests[0].Attachments).ShouldHaveSingleItem();
             var runDirectory = Path.Combine(root, ".piston", "artifacts", RunId);
             var unreferenced = Path.Combine(runDirectory, "9999-unreferenced.txt");
             File.WriteAllText(unreferenced, "remove");
@@ -104,13 +104,13 @@ public sealed class TestArtifactStoreTests
 
             store.Prune([], retained);
 
-            Assert.True(File.Exists(store.Resolve(attachment)!));
-            Assert.False(File.Exists(unreferenced));
-            Assert.False(Directory.Exists(obsoleteRun));
+            (File.Exists(store.Resolve(attachment)!)).ShouldBeTrue();
+            (File.Exists(unreferenced)).ShouldBeFalse();
+            (Directory.Exists(obsoleteRun)).ShouldBeFalse();
 
             store.Clear();
 
-            Assert.False(Directory.Exists(Path.Combine(root, ".piston", "artifacts")));
+            (Directory.Exists(Path.Combine(root, ".piston", "artifacts"))).ShouldBeFalse();
         }
         finally
         {
@@ -142,13 +142,12 @@ public sealed class TestArtifactStoreTests
 
             var retained = Retain(store, RunId, [new TestAttachment(source, "hang.dmp") { MoveOnRetain = true }]);
 
-            var attachment = Assert.Single(Assert.Single(retained).Tests[0].Attachments);
-            Assert.True(attachment.Retained);
-            Assert.False(File.Exists(source));
-            Assert.True(File.Exists(store.Resolve(attachment)));
-            Assert.False(File.Exists(oldest));
-            Assert.Equal(TestArtifactStore.MaxHangDumps,
-                Directory.GetFiles(Path.Combine(root, ".piston", "artifacts"), "*.dmp", SearchOption.AllDirectories).Length);
+            var attachment = ((retained).ShouldHaveSingleItem().Tests[0].Attachments).ShouldHaveSingleItem();
+            (attachment.Retained).ShouldBeTrue();
+            (File.Exists(source)).ShouldBeFalse();
+            (File.Exists(store.Resolve(attachment))).ShouldBeTrue();
+            (File.Exists(oldest)).ShouldBeFalse();
+            (Directory.GetFiles(Path.Combine(root, ".piston", "artifacts"), "*.dmp", SearchOption.AllDirectories).Length).ShouldBe(TestArtifactStore.MaxHangDumps);
         }
         finally
         {

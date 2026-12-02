@@ -45,16 +45,13 @@ public sealed class SessionTimelineTests
             Entry(2, "aaa"),
         ]);
 
-        Assert.Collection(timeline.Items,
-            i => Assert.Equal("r1", Assert.IsType<SessionTimelineRun>(i).Entry.RunId),
-            i => Assert.Equal("r2", Assert.IsType<SessionTimelineRun>(i).Entry.RunId),
-            i =>
-            {
-                var edit = Assert.IsType<SessionTimelineEdit>(i);
-                Assert.Equal(("aaa", "bbb", "r3"), (edit.FromSource, edit.ToSource, edit.NextRunId));
-                Assert.Equal(["/src/B.cs"], edit.Files);
-            },
-            i => Assert.Equal(3, Assert.IsType<SessionTimelineRun>(i).Number));
+        timeline.Items.Count.ShouldBe(4);
+        timeline.Items[0].ShouldBeOfType<SessionTimelineRun>().Entry.RunId.ShouldBe("r1");
+        timeline.Items[1].ShouldBeOfType<SessionTimelineRun>().Entry.RunId.ShouldBe("r2");
+        var edit = timeline.Items[2].ShouldBeOfType<SessionTimelineEdit>();
+        (edit.FromSource, edit.ToSource, edit.NextRunId).ShouldBe(("aaa", "bbb", "r3"));
+        edit.Files.ShouldBe(["/src/B.cs"]);
+        timeline.Items[3].ShouldBeOfType<SessionTimelineRun>().Number.ShouldBe(3);
     }
 
     [Fact]
@@ -67,11 +64,11 @@ public sealed class SessionTimelineTests
             Entry(3, "ccc", files: ["/src/B.cs", "/src/A.cs"]),
         ]);
 
-        var edit = Assert.Single(timeline.Items.OfType<SessionTimelineEdit>());
-        Assert.Equal(["/src/A.cs", "/src/B.cs"], edit.Files);
-        Assert.Equal(2, edit.FileCount);
-        Assert.Equal(DateTimeOffset.UnixEpoch.AddMinutes(2), edit.At);
-        Assert.False(timeline.Runs.Single(r => r.Entry.RunId == "r2").Started);
+        var edit = (timeline.Items.OfType<SessionTimelineEdit>()).ShouldHaveSingleItem();
+        (edit.Files).ShouldBe(["/src/A.cs", "/src/B.cs"]);
+        (edit.FileCount).ShouldBe(2);
+        (edit.At).ShouldBe(DateTimeOffset.UnixEpoch.AddMinutes(2));
+        (timeline.Runs.Single(r => r.Entry.RunId == "r2").Started).ShouldBeFalse();
     }
 
     [Fact]
@@ -79,10 +76,10 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(1, "aaa", after: "bbb", freshness: "Stale"), Entry(2, "bbb", files: ["/src/A.cs"])]);
 
-        Assert.True(timeline.Runs.First().EditedDuringRun);
-        Assert.False(timeline.Runs.Last().EditedDuringRun);
-        var edit = Assert.Single(timeline.Items.OfType<SessionTimelineEdit>());
-        Assert.Equal(("aaa", "bbb"), (edit.FromSource, edit.ToSource));
+        (timeline.Runs.First().EditedDuringRun).ShouldBeTrue();
+        (timeline.Runs.Last().EditedDuringRun).ShouldBeFalse();
+        var edit = (timeline.Items.OfType<SessionTimelineEdit>()).ShouldHaveSingleItem();
+        ((edit.FromSource, edit.ToSource)).ShouldBe(("aaa", "bbb"));
     }
 
     [Fact]
@@ -98,13 +95,13 @@ public sealed class SessionTimelineTests
             Entry(5, "ddd", files: ["/src/Other.cs"]),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Run, trace.Origin);
-        Assert.Equal("r4", trace.IntroducedBy!.Entry.RunId);
-        Assert.Equal(["/src/Break.cs"], trace.Edit!.Files);
-        Assert.Equal("r3", trace.Edit.NextRunId);
-        Assert.Equal(newKind, trace.Classification);
+        (trace.Origin).ShouldBe(FailureOrigin.Run);
+        (trace.IntroducedBy!.Entry.RunId).ShouldBe("r4");
+        (trace.Edit!.Files).ShouldBe(["/src/Break.cs"]);
+        (trace.Edit.NextRunId).ShouldBe("r3");
+        (trace.Classification).ShouldBe(newKind);
     }
 
     [Fact]
@@ -112,7 +109,7 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(501, "aaa"), Entry(502, "bbb", files: ["/src/A.cs"])], earlierRunsDropped: 500);
 
-        Assert.Equal([501L, 502L], timeline.Runs.Select(r => r.Number));
+        (timeline.Runs.Select(r => r.Number)).ShouldBe([501L, 502L]);
     }
 
     [Fact]
@@ -122,8 +119,8 @@ public sealed class SessionTimelineTests
         var whileR1Stops = SessionTimeline.Build([Entry(2, null, files: ["/src/A.cs"], status: "Cancelled", freshness: "Unknown")]);
         var afterR1 = SessionTimeline.Build([Entry(2, null, files: ["/src/A.cs"], status: "Cancelled", freshness: "Unknown"), Entry(1, "aaa")]);
 
-        Assert.Equal([2L], whileR1Stops.Runs.Select(r => r.Number));
-        Assert.Equal([1L, 2L], afterR1.Runs.Select(r => r.Number));
+        (whileR1Stops.Runs.Select(r => r.Number)).ShouldBe([2L]);
+        (afterR1.Runs.Select(r => r.Number)).ShouldBe([1L, 2L]);
     }
 
     [Fact]
@@ -134,8 +131,8 @@ public sealed class SessionTimelineTests
 
         var traces = timeline.TraceFailures([new TestReference("src/A/A.Tests.csproj", "A.Broken"), new TestReference("A.Tests", "A.Broken")]);
 
-        Assert.Equal("r2", traces[0].IntroducedBy?.Entry.RunId);
-        Assert.Null(traces[1].IntroducedBy);
+        (traces[0].IntroducedBy?.Entry.RunId).ShouldBe("r2");
+        (traces[1].IntroducedBy).ShouldBeNull();
     }
 
     [Fact]
@@ -149,10 +146,10 @@ public sealed class SessionTimelineTests
             Entry(3, "ccc", files: ["/src/Break.cs"], newlyFailing: [Broken]),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal("r3", trace.IntroducedBy!.Entry.RunId);
-        Assert.Null(trace.Classification);
+        (trace.IntroducedBy!.Entry.RunId).ShouldBe("r3");
+        (trace.Classification).ShouldBeNull();
     }
 
     [Fact]
@@ -160,11 +157,11 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(1, "aaa"), Entry(2, "aaa", newlyFailing: [Broken])]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal("r2", trace.IntroducedBy!.Entry.RunId);
-        Assert.Null(trace.Edit);
-        Assert.True(trace.SourceUnchanged);
+        (trace.IntroducedBy!.Entry.RunId).ShouldBe("r2");
+        (trace.Edit).ShouldBeNull();
+        (trace.SourceUnchanged).ShouldBeTrue();
     }
 
     [Fact]
@@ -172,11 +169,11 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(1, "aaa"), Entry(2, null, newlyFailing: [Broken])]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal("r2", trace.IntroducedBy!.Entry.RunId);
-        Assert.Null(trace.Edit);
-        Assert.False(trace.SourceUnchanged);
+        (trace.IntroducedBy!.Entry.RunId).ShouldBe("r2");
+        (trace.Edit).ShouldBeNull();
+        (trace.SourceUnchanged).ShouldBeFalse();
     }
 
     [Fact]
@@ -188,9 +185,9 @@ public sealed class SessionTimelineTests
             Entry(2, "bbb", files: ["/src/Break.cs"], noEarlierResults: true),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
     }
 
     [Fact]
@@ -204,10 +201,10 @@ public sealed class SessionTimelineTests
             Entry(3, "bbb", noEarlierResults: true),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
-        Assert.Null(trace.IntroducedBy);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
+        (trace.IntroducedBy).ShouldBeNull();
     }
 
     [Fact]
@@ -222,10 +219,10 @@ public sealed class SessionTimelineTests
             Entry(4, "ddd", files: ["/src/Again.cs"], unlistedNewlyFailing: 1),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
-        Assert.Null(trace.IntroducedBy);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
+        (trace.IntroducedBy).ShouldBeNull();
     }
 
     [Fact]
@@ -233,7 +230,7 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(1, "aaa", noEarlierResults: true), Entry(2, "bbb", files: ["/src/A.cs"])]);
 
-        Assert.Equal(FailureOrigin.SessionStart, Assert.Single(timeline.TraceFailures([Broken])).Origin);
+        ((timeline.TraceFailures([Broken])).ShouldHaveSingleItem().Origin).ShouldBe(FailureOrigin.SessionStart);
     }
 
     [Fact]
@@ -242,12 +239,12 @@ public sealed class SessionTimelineTests
         var preExisting = new FailureClassificationDto("A.Tests", "A.Broken", "PreExisting", "Also failed in 3 earlier run(s).");
         var timeline = SessionTimeline.Build([Entry(1, "aaa", classifications: [preExisting]), Entry(2, "bbb", files: ["/src/A.cs"])]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.SessionStart, trace.Origin);
-        Assert.Null(trace.IntroducedBy);
-        Assert.Null(trace.Edit);
-        Assert.Equal(preExisting, trace.Classification);
+        (trace.Origin).ShouldBe(FailureOrigin.SessionStart);
+        (trace.IntroducedBy).ShouldBeNull();
+        (trace.Edit).ShouldBeNull();
+        (trace.Classification).ShouldBe(preExisting);
     }
 
     [Fact]
@@ -255,10 +252,10 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(501, "aaa"), Entry(502, "bbb", files: ["/src/A.cs"])], earlierRunsDropped: 500);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
-        Assert.Null(trace.IntroducedBy);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
+        (trace.IntroducedBy).ShouldBeNull();
     }
 
     [Fact]
@@ -266,9 +263,9 @@ public sealed class SessionTimelineTests
     {
         var timeline = SessionTimeline.Build([Entry(1, "aaa"), Entry(2, "bbb", files: ["/src/A.cs"], unlistedNewlyFailing: 300)]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
     }
 
     [Fact]
@@ -282,11 +279,11 @@ public sealed class SessionTimelineTests
             Entry(4, "ddd", files: ["/src/MassBreak.cs"], unlistedNewlyFailing: 300),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Unknown, trace.Origin);
-        Assert.Null(trace.IntroducedBy);
-        Assert.Null(trace.Edit);
+        (trace.Origin).ShouldBe(FailureOrigin.Unknown);
+        (trace.IntroducedBy).ShouldBeNull();
+        (trace.Edit).ShouldBeNull();
     }
 
     [Fact]
@@ -301,10 +298,10 @@ public sealed class SessionTimelineTests
             Entry(4, "ddd", files: ["/src/Other.cs"]),
         ]);
 
-        var trace = Assert.Single(timeline.TraceFailures([Broken]));
+        var trace = (timeline.TraceFailures([Broken])).ShouldHaveSingleItem();
 
-        Assert.Equal(FailureOrigin.Run, trace.Origin);
-        Assert.Equal("r2", trace.IntroducedBy!.Entry.RunId);
+        (trace.Origin).ShouldBe(FailureOrigin.Run);
+        (trace.IntroducedBy!.Entry.RunId).ShouldBe("r2");
     }
 
     [Fact]
@@ -320,7 +317,7 @@ public sealed class SessionTimelineTests
 
         var (runs, edits) = timeline.Related(Broken);
 
-        Assert.Equal(["r2", "r4"], runs.Order(StringComparer.Ordinal));
-        Assert.Equal(["r2", "r4"], edits.Select(e => e.NextRunId).Order(StringComparer.Ordinal));
+        (runs.Order(StringComparer.Ordinal)).ShouldBe(["r2", "r4"]);
+        (edits.Select(e => e.NextRunId).Order(StringComparer.Ordinal)).ShouldBe(["r2", "r4"]);
     }
 }

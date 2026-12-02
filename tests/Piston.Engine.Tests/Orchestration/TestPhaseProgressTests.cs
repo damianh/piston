@@ -28,15 +28,18 @@ public sealed class TestPhaseProgressTests
 
         using var progress = Start([ProjA, ProjB]);
 
-        Assert.Equal(2, _state.TotalTestProjects);
-        Assert.Equal(0, _state.CompletedTestProjects);
-        Assert.Equal(ProjectRunStatus.Pending, _state.ProjectStatuses[ProjA]);
-        Assert.Equal(ProjectRunStatus.Pending, _state.ProjectStatuses[ProjB]);
-        Assert.True(notifications > 0);
+        (_state.TotalTestProjects).ShouldBe(2);
+        (_state.CompletedTestProjects).ShouldBe(0);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.Pending);
+        (_state.ProjectStatuses[ProjB]).ShouldBe(ProjectRunStatus.Pending);
+        (notifications > 0).ShouldBeTrue();
         var (outcomes, hanging) = progress.Outcomes();
-        Assert.Equal([IdA, IdB], outcomes.Select(o => o.ProjectId).Order(StringComparer.Ordinal));
-        Assert.All(outcomes, o => Assert.Equal(ProjectRunStatus.Pending, o.Status));
-        Assert.Empty(hanging);
+        (outcomes.Select(o => o.ProjectId).Order(StringComparer.Ordinal)).ShouldBe([IdA, IdB]);
+        foreach (var o in outcomes)
+{
+    (o.Status).ShouldBe(ProjectRunStatus.Pending);
+};
+        (hanging).ShouldBeEmpty();
     }
 
     [Fact]
@@ -50,11 +53,14 @@ public sealed class TestPhaseProgressTests
 
         using var progress = Start([ProjA]);
 
-        var suite = Assert.Single(_state.InProgressSuites);
-        Assert.Equal(IdA, suite.ProjectId);
-        Assert.All(suite.Tests, t => Assert.Equal(TestStatus.NotRun, t.Status));
-        Assert.Equal(2, _state.TotalExpectedTests);
-        Assert.Equal(0, _state.CompletedTests);
+        var suite = (_state.InProgressSuites).ShouldHaveSingleItem();
+        (suite.ProjectId).ShouldBe(IdA);
+        foreach (var t in suite.Tests)
+{
+    (t.Status).ShouldBe(TestStatus.NotRun);
+};
+        (_state.TotalExpectedTests).ShouldBe(2);
+        (_state.CompletedTests).ShouldBe(0);
     }
 
     [Fact]
@@ -64,17 +70,17 @@ public sealed class TestPhaseProgressTests
         var wait = Wait();
 
         progress.Callbacks.OnProjectWaiting!(ProjA, wait);
-        Assert.Equal(ProjectRunStatus.WaitingForResources, _state.ProjectStatuses[ProjA]);
-        Assert.Same(wait, _state.ProjectResourceWaits[ProjA]);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.WaitingForResources);
+        (_state.ProjectResourceWaits[ProjA]).ShouldBeSameAs(wait);
 
         progress.Callbacks.OnProjectResourcesAcquired!(ProjA);
-        Assert.Equal(ProjectRunStatus.Pending, _state.ProjectStatuses[ProjA]);
-        Assert.Empty(_state.ProjectResourceWaits);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.Pending);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
 
         progress.Callbacks.OnProjectWaiting!(ProjA, wait);
         progress.Callbacks.OnProjectStarted!(ProjA);
-        Assert.Equal(ProjectRunStatus.Running, _state.ProjectStatuses[ProjA]);
-        Assert.Empty(_state.ProjectResourceWaits);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.Running);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
     }
 
     [Fact]
@@ -89,15 +95,15 @@ public sealed class TestPhaseProgressTests
         progress.Callbacks.OnProjectStarted!(ProjA);
         progress.Callbacks.OnProjectProgress!(ProjA, [Suite("A.Tests", Test("A.Slow", TestStatus.Running))]);
         time.Advance(TimeSpan.FromSeconds(1));
-        Assert.NotNull(_state.LongestRunningTest);
+        (_state.LongestRunningTest).ShouldNotBeNull();
 
         progress.Callbacks.OnProjectInterrupted!(ProjA);
 
-        Assert.Equal(ProjectRunStatus.Pending, _state.ProjectStatuses[ProjA]);
-        Assert.Null(_state.LongestRunningTest);
-        Assert.DoesNotContain(_state.InProgressSuites, suite =>
-            suite.Tests.Any(test => test.Status == TestStatus.Running));
-        Assert.Equal(0, _state.CompletedTestProjects);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.Pending);
+        (_state.LongestRunningTest).ShouldBeNull();
+        (_state.InProgressSuites).Any(suite =>
+            suite.Tests.Any(test => test.Status == TestStatus.Running)).ShouldBeFalse();
+        (_state.CompletedTestProjects).ShouldBe(0);
     }
 
     [Fact]
@@ -111,9 +117,9 @@ public sealed class TestPhaseProgressTests
 
         _ = await progress.CompleteAsync();
 
-        var snapshot = Assert.Single(observed);
-        Assert.Empty(snapshot.ProjectResourceWaits);
-        Assert.Null(snapshot.LongestRunningTest);
+        var snapshot = (observed).ShouldHaveSingleItem();
+        (snapshot.ProjectResourceWaits).ShouldBeEmpty();
+        (snapshot.LongestRunningTest).ShouldBeNull();
     }
 
     [Fact]
@@ -141,15 +147,15 @@ public sealed class TestPhaseProgressTests
         time.Advance(TimeSpan.FromSeconds(1));
         older.Callbacks.OnProjectStarted!(ProjA);
 
-        Assert.Equal(ProjectRunStatus.WaitingForResources, _state.ProjectStatuses[ProjB]);
-        Assert.DoesNotContain(ProjA, _state.ProjectStatuses.Keys);
-        Assert.Equal("B.Slow", _state.LongestRunningTest!.Name);
+        (_state.ProjectStatuses[ProjB]).ShouldBe(ProjectRunStatus.WaitingForResources);
+        (_state.ProjectStatuses.Keys).ShouldNotContain(ProjA);
+        (_state.LongestRunningTest!.Name).ShouldBe("B.Slow");
 
         _ = await older.CompleteAsync();
 
-        Assert.Contains(ProjB, _state.ProjectResourceWaits.Keys);
-        Assert.Equal("B.Slow", _state.LongestRunningTest!.Name);
-        Assert.Equal(ProjectRunStatus.WaitingForResources, _state.ProjectStatuses[ProjB]);
+        (_state.ProjectResourceWaits.Keys).ShouldContain(ProjB);
+        (_state.LongestRunningTest!.Name).ShouldBe("B.Slow");
+        (_state.ProjectStatuses[ProjB]).ShouldBe(ProjectRunStatus.WaitingForResources);
     }
 
     [Fact]
@@ -167,18 +173,18 @@ public sealed class TestPhaseProgressTests
         progress.Callbacks.OnProjectCompleted!(Completed(
             ProjA, Suite("A.Tests", Test("A.One", TestStatus.Passed), Test("A.Two", TestStatus.Failed))));
 
-        Assert.Equal([ProjA], settled);
-        Assert.Equal([ProjA], finished);
-        Assert.Equal(ProjectRunStatus.Completed, _state.ProjectStatuses[ProjA]);
-        Assert.Equal(ProjectRunStatus.Pending, _state.ProjectStatuses[ProjB]);
-        Assert.Equal(1, _state.CompletedTestProjects);
-        Assert.Equal(2, _state.TotalExpectedTests);
-        Assert.Equal(2, _state.CompletedTests);
-        var outcome = Assert.Single(progress.Outcomes().Projects, o => o.ProjectPath == ProjA);
-        Assert.Equal(ProjectRunStatus.Completed, outcome.Status);
-        Assert.Equal(2, outcome.TestCount);
-        Assert.Null(outcome.NoTestsReason);
-        Assert.Equal(IdA, Assert.Single(progress.Interrupted().Settled).ProjectId);
+        (settled).ShouldBe([ProjA]);
+        (finished).ShouldBe([ProjA]);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(ProjectRunStatus.Completed);
+        (_state.ProjectStatuses[ProjB]).ShouldBe(ProjectRunStatus.Pending);
+        (_state.CompletedTestProjects).ShouldBe(1);
+        (_state.TotalExpectedTests).ShouldBe(2);
+        (_state.CompletedTests).ShouldBe(2);
+        var outcome = (progress.Outcomes().Projects).Where(o => o.ProjectPath == ProjA).ShouldHaveSingleItem();
+        (outcome.Status).ShouldBe(ProjectRunStatus.Completed);
+        (outcome.TestCount).ShouldBe(2);
+        (outcome.NoTestsReason).ShouldBeNull();
+        ((progress.Interrupted().Settled).ShouldHaveSingleItem().ProjectId).ShouldBe(IdA);
     }
 
     [Theory]
@@ -203,11 +209,11 @@ public sealed class TestPhaseProgressTests
             TimedOut = timedOut ? new TestTimeout("A.One", TimeSpan.FromMinutes(1)) : null,
         });
 
-        Assert.Equal(expected, _state.ProjectStatuses[ProjA]);
-        Assert.Equal(expected, Assert.Single(progress.Outcomes().Projects).Status);
-        Assert.Equal(1, _state.CompletedTestProjects);
-        Assert.Equal([ProjA], finished);
-        Assert.Empty(settled);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(expected);
+        ((progress.Outcomes().Projects).ShouldHaveSingleItem().Status).ShouldBe(expected);
+        (_state.CompletedTestProjects).ShouldBe(1);
+        (finished).ShouldBe([ProjA]);
+        (settled).ShouldBeEmpty();
     }
 
     [Theory]
@@ -231,16 +237,16 @@ public sealed class TestPhaseProgressTests
         runner.Report(ProjA, Test("A.LateDiscovery"));
         progress.Callbacks.OnProjectProgress!(ProjA, [Suite("A.Tests", Test("A.Late", TestStatus.Passed))]);
 
-        Assert.Equal(expected, _state.ProjectStatuses[ProjA]);
-        var outcome = Assert.Single(progress.Outcomes().Projects, item => item.ProjectPath == ProjA);
-        Assert.Equal(expected, outcome.Status);
-        Assert.Null(outcome.NoTestsReason);
-        Assert.Equal([ProjB], settled);
+        (_state.ProjectStatuses[ProjA]).ShouldBe(expected);
+        var outcome = (progress.Outcomes().Projects).Where(item => item.ProjectPath == ProjA).ShouldHaveSingleItem();
+        (outcome.Status).ShouldBe(expected);
+        (outcome.NoTestsReason).ShouldBeNull();
+        (settled).ShouldBe([ProjB]);
         var (results, discovered) = progress.Interrupted();
-        Assert.Equal("B.Complete", Assert.Single(Assert.Single(results).Tests).FullyQualifiedName);
-        Assert.DoesNotContain(ProjA, discovered.Keys);
-        Assert.DoesNotContain(_state.InProgressSuites, suite =>
-            suite.Tests.Any(test => test.FullyQualifiedName.StartsWith("A.", StringComparison.Ordinal)));
+        (((results).ShouldHaveSingleItem().Tests).ShouldHaveSingleItem().FullyQualifiedName).ShouldBe("B.Complete");
+        (discovered.Keys).ShouldNotContain(ProjA);
+        (_state.InProgressSuites).Any(suite =>
+            suite.Tests.Any(test => test.FullyQualifiedName.StartsWith("A.", StringComparison.Ordinal))).ShouldBeFalse();
         _ = await progress.CompleteAsync();
     }
 
@@ -255,10 +261,10 @@ public sealed class TestPhaseProgressTests
 
         progress.Callbacks.OnProjectCompleted!(Completed(ProjA));
 
-        var outcome = Assert.Single(progress.Outcomes().Projects);
-        Assert.Equal(ProjectRunStatus.Completed, outcome.Status);
-        Assert.Equal(explained, outcome.NoTestsReason is not null);
-        Assert.Equal(settled, settledProjects.Count == 1);
+        var outcome = (progress.Outcomes().Projects).ShouldHaveSingleItem();
+        (outcome.Status).ShouldBe(ProjectRunStatus.Completed);
+        (outcome.NoTestsReason is not null).ShouldBe(explained);
+        (settledProjects.Count == 1).ShouldBe(settled);
     }
 
     [Fact]
@@ -275,13 +281,13 @@ public sealed class TestPhaseProgressTests
 
         time.Advance(TimeSpan.FromSeconds(3));
 
-        Assert.Equal(new RunningTest("A.Slow", ProjA, DateTimeOffset.UnixEpoch, false), _state.LongestRunningTest);
-        Assert.Empty(progress.Outcomes().PossiblyHanging);
+        (_state.LongestRunningTest).ShouldBe(new RunningTest("A.Slow", ProjA, DateTimeOffset.UnixEpoch, false));
+        (progress.Outcomes().PossiblyHanging).ShouldBeEmpty();
 
         time.Advance(TimeSpan.FromSeconds(3));
 
-        Assert.Equal(new RunningTest("A.Slow", ProjA, DateTimeOffset.UnixEpoch, true), _state.LongestRunningTest);
-        Assert.Equal(["A.Slow"], progress.Outcomes().PossiblyHanging);
+        (_state.LongestRunningTest).ShouldBe(new RunningTest("A.Slow", ProjA, DateTimeOffset.UnixEpoch, true));
+        (progress.Outcomes().PossiblyHanging).ShouldBe(["A.Slow"]);
     }
 
     [Theory]
@@ -296,14 +302,14 @@ public sealed class TestPhaseProgressTests
 
         progress.StartDiscovery(runner);
 
-        var call = Assert.Single(runner.Calls);
+        var call = (runner.Calls).ShouldHaveSingleItem();
         string[] expected = filtered ? [ProjA, ProjB] : [ProjB];
-        Assert.Equal(expected, call.Projects);
-        Assert.Equal(filter, call.Filter);
+        (call.Projects).ShouldBe(expected);
+        (call.Filter).ShouldBe(filter);
 
         _ = await progress.CompleteAsync();
 
-        Assert.True(runner.DiscoveryToken.IsCancellationRequested);
+        (runner.DiscoveryToken.IsCancellationRequested).ShouldBeTrue();
     }
 
     [Fact]
@@ -315,10 +321,10 @@ public sealed class TestPhaseProgressTests
 
         runner.Report(ProjA, Test("A.Listed"));
 
-        var queued = Assert.Single(_state.InProgressSuites);
-        Assert.Equal("A.Listed", Assert.Single(queued.Tests).FullyQualifiedName);
-        Assert.Equal(TestStatus.NotRun, Assert.Single(queued.Tests).Status);
-        Assert.Equal(1, _state.TotalExpectedTests);
+        var queued = (_state.InProgressSuites).ShouldHaveSingleItem();
+        ((queued.Tests).ShouldHaveSingleItem().FullyQualifiedName).ShouldBe("A.Listed");
+        ((queued.Tests).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.NotRun);
+        (_state.TotalExpectedTests).ShouldBe(1);
 
         runner.Report(ProjB, Test("B.Listed"));
         progress.Callbacks.OnProjectCompleted!(Completed(ProjA, Suite("A.Tests", Test("A.Final", TestStatus.Passed))));
@@ -326,13 +332,13 @@ public sealed class TestPhaseProgressTests
 
         // A's final results replace what discovery listed for it; B is only discovered.
         var overlay = _state.InProgressSuites.ToDictionary(s => s.ProjectId!, s => s.Tests.Select(t => t.FullyQualifiedName).ToList());
-        Assert.Equal(["A.Final"], overlay[IdA]);
-        Assert.Equal(["B.Listed"], overlay[IdB]);
-        Assert.Equal(2, _state.TotalExpectedTests);
-        Assert.Equal(1, _state.CompletedTests);
+        (overlay[IdA]).ShouldBe(["A.Final"]);
+        (overlay[IdB]).ShouldBe(["B.Listed"]);
+        (_state.TotalExpectedTests).ShouldBe(2);
+        (_state.CompletedTests).ShouldBe(1);
         var (settled, discovered) = progress.Interrupted();
-        Assert.Equal(["A.Final"], Assert.Single(settled).Tests.Select(t => t.FullyQualifiedName));
-        Assert.Equal([ProjB], discovered.Keys);
+        ((settled).ShouldHaveSingleItem().Tests.Select(t => t.FullyQualifiedName)).ShouldBe(["A.Final"]);
+        (discovered.Keys).ShouldBe([ProjB]);
     }
 
     [Fact]
@@ -343,21 +349,21 @@ public sealed class TestPhaseProgressTests
         progress.Callbacks.OnProjectWaiting!(ProjA, Wait());
         progress.Callbacks.OnProjectProgress!(ProjA, [Suite("A.Tests", Test("A.Slow", TestStatus.Running))]);
         time.Advance(TimeSpan.FromSeconds(1));
-        Assert.NotEmpty(_state.ProjectResourceWaits);
-        Assert.NotNull(_state.LongestRunningTest);
+        (_state.ProjectResourceWaits).ShouldNotBeEmpty();
+        (_state.LongestRunningTest).ShouldNotBeNull();
 
         _ = await progress.CompleteAsync();
 
-        Assert.Empty(_state.ProjectResourceWaits);
-        Assert.Null(_state.LongestRunningTest);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
+        (_state.LongestRunningTest).ShouldBeNull();
 
         progress.Callbacks.OnProjectStarted!(ProjA);
         progress.Callbacks.OnProjectCompleted!(Completed(ProjA, Suite("A.Tests", Test("A.Slow", TestStatus.Passed))));
         time.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(0, _state.CompletedTestProjects);
-        Assert.Null(_state.LongestRunningTest);
-        Assert.Equal(ProjectRunStatus.Pending, Assert.Single(progress.Outcomes().Projects).Status);
+        (_state.CompletedTestProjects).ShouldBe(0);
+        (_state.LongestRunningTest).ShouldBeNull();
+        ((progress.Outcomes().Projects).ShouldHaveSingleItem().Status).ShouldBe(ProjectRunStatus.Pending);
     }
 
     private static TestResult Test(string fqn, TestStatus status = TestStatus.NotRun) =>

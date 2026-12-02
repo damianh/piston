@@ -64,8 +64,8 @@ public sealed class EngineClientServiceTests
         await client.StartAsync(address.Replace("http://", "ws://", StringComparison.Ordinal) + "/ws");
         await received.Task.WaitAsync(_ct);
 
-        Assert.Equal([2L, 3L], versions);
-        Assert.Equal(3, client.CurrentQueue?.Version);
+        (versions).ShouldBe([2L, 3L]);
+        (client.CurrentQueue?.Version).ShouldBe(3);
     }
 
     [Fact]
@@ -127,14 +127,14 @@ public sealed class EngineClientServiceTests
         await client.StartAsync(address.Replace("http://", "ws://", StringComparison.Ordinal) + "/ws");
         await connected.Task.WaitAsync(_ct);
 
-        Assert.Equal((true, (string?)null), await client.CancelQueueItemAsync(1));
-        Assert.Equal((false, (string?)null), await client.RunQueueItemNextAsync(2));
-        Assert.Equal((false, "Unavailable"), await client.CancelQueueItemAsync(3));
-        Assert.Equal([
+        (await client.CancelQueueItemAsync(1)).ShouldBe((true, (string?)null));
+        (await client.RunQueueItemNextAsync(2)).ShouldBe((false, (string?)null));
+        (await client.CancelQueueItemAsync(3)).ShouldBe((false, "Unavailable"));
+        (requests).ShouldBe([
             (ProtocolMethods.EngineCancelQueueItem, 1L),
             (ProtocolMethods.EngineRunQueueItemNext, 2L),
             (ProtocolMethods.EngineCancelQueueItem, 3L),
-        ], requests);
+        ]);
     }
 
     [Fact]
@@ -152,8 +152,8 @@ public sealed class EngineClientServiceTests
         var singleBytes = JsonSerializer.SerializeToUtf8Bytes(run, JsonRpcSerializer.Options);
         var pairNode = JsonSerializer.SerializeToNode(pair, JsonRpcSerializer.Options);
         var pairBytes = JsonRpcSerializer.Serialize(new JsonRpcResponse("1", pairNode));
-        Assert.True(singleBytes.Length < 16 * 1024 * 1024);
-        Assert.True(pairBytes.Length > 16 * 1024 * 1024);
+        (singleBytes.Length < 16 * 1024 * 1024).ShouldBeTrue();
+        (pairBytes.Length > 16 * 1024 * 1024).ShouldBeTrue();
 
         var builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -201,9 +201,9 @@ public sealed class EngineClientServiceTests
 
         var loaded = await client.GetStoredRunPairAsync("r2", "r1");
 
-        Assert.Equal("r2", loaded?.Run?.Summary.RunId);
-        Assert.Equal("r1", loaded?.Baseline?.Summary.RunId);
-        Assert.Equal(results.Length, loaded?.Run?.Results.Count);
-        Assert.Equal(results.Length, loaded?.Baseline?.Results.Count);
+        (loaded?.Run?.Summary.RunId).ShouldBe("r2");
+        (loaded?.Baseline?.Summary.RunId).ShouldBe("r1");
+        (loaded?.Run?.Results.Count).ShouldBe(results.Length);
+        (loaded?.Baseline?.Results.Count).ShouldBe(results.Length);
     }
 }

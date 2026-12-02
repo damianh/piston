@@ -31,15 +31,16 @@ public sealed class TestDiscoveryParsingTests
 
         var tests = TestProcessRunner.ParseListTestsOutput(lines);
 
-        Assert.Equal(
-            ["A.Tests.FooTests.Adds", "A.Tests.FooTests.Parses(input: \"a.b\", expected: 1)", "B.Tests.BarTests.Works"],
-            tests.Select(t => t.FullyQualifiedName));
-        Assert.All(tests, t => Assert.Equal(TestStatus.NotRun, t.Status));
-        Assert.Equal("Parses(input: \"a.b\", expected: 1)", tests[1].DisplayName);
+        (tests.Select(t => t.FullyQualifiedName)).ShouldBe(["A.Tests.FooTests.Adds", "A.Tests.FooTests.Parses(input: \"a.b\", expected: 1)", "B.Tests.BarTests.Works"]);
+        foreach (var t in tests)
+{
+    (t.Status).ShouldBe(TestStatus.NotRun);
+};
+        (tests[1].DisplayName).ShouldBe("Parses(input: \"a.b\", expected: 1)");
     }
 
     [Fact]
-    public void ParseListTestsOutput_NoHeader_ReturnsEmpty() => Assert.Empty(TestProcessRunner.ParseListTestsOutput(["Build FAILED.", "    error CS1002"]));
+    public void ParseListTestsOutput_NoHeader_ReturnsEmpty() => (TestProcessRunner.ParseListTestsOutput(["Build FAILED.", "    error CS1002"])).ShouldBeEmpty();
 
     [Fact]
     public void MtpParseListTestsOutput_ReadsNamesUnderEachAssemblyHeader()
@@ -65,40 +66,41 @@ public sealed class TestDiscoveryParsingTests
 
         var tests = MtpTestProcessRunner.ParseListTestsOutput(lines);
 
-        Assert.Equal(
-            [
+        (tests.Select(t => t.FullyQualifiedName)).ShouldBe([
                 "Probe.Deep.SampleTests.Passing",
                 "Probe.Deep.SampleTests.Theory(s: \"a.b\", n: 1)",
                 "custom display name",
                 "Probe.Deep.SampleTests+Nested.Inner",
                 "Probe.Deep.SampleTests.OnlyOnNet9",
-            ],
-            tests.Select(t => t.FullyQualifiedName));
-        Assert.All(tests, t => Assert.Equal(TestStatus.NotRun, t.Status));
-        Assert.Equal("Theory(s: \"a.b\", n: 1)", tests[1].DisplayName);
+            ]);
+        foreach (var t in tests)
+{
+    (t.Status).ShouldBe(TestStatus.NotRun);
+};
+        (tests[1].DisplayName).ShouldBe("Theory(s: \"a.b\", n: 1)");
     }
 
     [Fact]
     public void MtpParseListTestsOutput_FailedDiscovery_ReturnsEmpty() =>
-        Assert.Empty(MtpTestProcessRunner.ParseListTestsOutput(
-            ["The following exception occurred when running the test module", "", "Discovered 0 tests."]));
+        (MtpTestProcessRunner.ParseListTestsOutput(
+            ["The following exception occurred when running the test module", "", "Discovered 0 tests."])).ShouldBeEmpty();
 
     [Fact]
     public void TestListParser_ReportsEachNewTestAsItsLineArrives()
     {
         var parser = new TestListParser(line => line == "The following Tests are available:");
 
-        Assert.False(parser.ProcessLine("Build succeeded."));
-        Assert.False(parser.ProcessLine("The following Tests are available:"));
-        Assert.True(parser.ProcessLine("    A.B.One"));
-        _ = Assert.Single(parser.Results);
-        Assert.False(parser.ProcessLine("    A.B.One"));
-        Assert.False(parser.ProcessLine("   "));
-        Assert.True(parser.ProcessLine("    A.B.Two"));
-        Assert.False(parser.ProcessLine("Done."));
-        Assert.False(parser.ProcessLine("    Not.A.Test"));
+        (parser.ProcessLine("Build succeeded.")).ShouldBeFalse();
+        (parser.ProcessLine("The following Tests are available:")).ShouldBeFalse();
+        (parser.ProcessLine("    A.B.One")).ShouldBeTrue();
+        _ = (parser.Results).ShouldHaveSingleItem();
+        (parser.ProcessLine("    A.B.One")).ShouldBeFalse();
+        (parser.ProcessLine("   ")).ShouldBeFalse();
+        (parser.ProcessLine("    A.B.Two")).ShouldBeTrue();
+        (parser.ProcessLine("Done.")).ShouldBeFalse();
+        (parser.ProcessLine("    Not.A.Test")).ShouldBeFalse();
 
-        Assert.Equal(["A.B.One", "A.B.Two"], parser.Results.Select(t => t.FullyQualifiedName));
+        (parser.Results.Select(t => t.FullyQualifiedName)).ShouldBe(["A.B.One", "A.B.Two"]);
     }
 
     [Fact]
@@ -133,9 +135,9 @@ public sealed class TestDiscoveryParsingTests
             var error = await stderr;
             TestContext.Current.TestOutputHelper?.WriteLine(error);
 
-            Assert.Equal(0, process.ExitCode);
-            Assert.Equal("0", output.Trim());
-            Assert.Empty(error);
+            (process.ExitCode).ShouldBe(0);
+            (output.Trim()).ShouldBe("0");
+            (error).ShouldBeEmpty();
         }
         finally
         {
@@ -171,7 +173,7 @@ public sealed class TestDiscoveryParsingTests
                 $"msbuild \"{project}\" -nologo -tl:off -v:m", root, project, "Test",
                 new TestListParser(line => line.Trim() == "PISTON-HEADER"), null, cts.Token);
 
-            Assert.Equal(["Sample.Test"], tests.Select(t => t.FullyQualifiedName));
+            (tests.Select(t => t.FullyQualifiedName)).ShouldBe(["Sample.Test"]);
         }
         finally
         {
@@ -183,5 +185,5 @@ public sealed class TestDiscoveryParsingTests
     [InlineData("Ns.Class.Method", "Method")]
     [InlineData("Method", "Method")]
     [InlineData("Ns.Class.Method(path: \"x.y\")", "Method(path: \"x.y\")")]
-    public void DisplayNameOf_ReturnsLastSegmentIgnoringArguments(string fqn, string expected) => Assert.Equal(expected, TestProcessRunner.DisplayNameOf(fqn));
+    public void DisplayNameOf_ReturnsLastSegmentIgnoringArguments(string fqn, string expected) => (TestProcessRunner.DisplayNameOf(fqn)).ShouldBe(expected);
 }

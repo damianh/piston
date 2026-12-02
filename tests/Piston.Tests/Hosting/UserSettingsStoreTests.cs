@@ -30,8 +30,8 @@ public sealed class UserSettingsStoreTests : IDisposable
     {
         var store = new UserSettingsStore(SettingsPath);
 
-        Assert.Equal(new UserSettings(), store.Get());
-        Assert.False(File.Exists(SettingsPath));
+        (store.Get()).ShouldBe(new UserSettings());
+        (File.Exists(SettingsPath)).ShouldBeFalse();
     }
 
     [Fact]
@@ -41,10 +41,10 @@ public sealed class UserSettingsStoreTests : IDisposable
 
         var merged = store.Update(new UserSettings(new DashboardSettings(DetailPanePosition.Bottom)));
 
-        Assert.Equal(DetailPanePosition.Bottom, merged.Dashboard?.DetailPane);
-        Assert.Equal(DetailPanePosition.Bottom, new UserSettingsStore(SettingsPath).Get().Dashboard?.DetailPane);
+        (merged.Dashboard?.DetailPane).ShouldBe(DetailPanePosition.Bottom);
+        (new UserSettingsStore(SettingsPath).Get().Dashboard?.DetailPane).ShouldBe(DetailPanePosition.Bottom);
         var json = JsonNode.Parse(File.ReadAllText(SettingsPath))!;
-        Assert.Equal("bottom", json["dashboard"]?["detailPane"]?.GetValue<string>());
+        (json["dashboard"]?["detailPane"]?.GetValue<string>()).ShouldBe("bottom");
     }
 
     [Fact]
@@ -63,9 +63,9 @@ public sealed class UserSettingsStoreTests : IDisposable
         _ = store.Update(new UserSettings());
 
         var json = JsonNode.Parse(File.ReadAllText(SettingsPath))!;
-        Assert.True(json["future"]?["keep"]?.GetValue<bool>());
-        Assert.Equal("dark", json["dashboard"]?["theme"]?.GetValue<string>());
-        Assert.Equal("right", json["dashboard"]?["detailPane"]?.GetValue<string>());
+        (json["future"]?["keep"]?.GetValue<bool>()).ShouldBeTrue();
+        (json["dashboard"]?["theme"]?.GetValue<string>()).ShouldBe("dark");
+        (json["dashboard"]?["detailPane"]?.GetValue<string>()).ShouldBe("right");
     }
 
     [Fact]
@@ -74,10 +74,10 @@ public sealed class UserSettingsStoreTests : IDisposable
         var store = new UserSettingsStore(SettingsPath);
 
         Write("{ not json");
-        Assert.Equal(new UserSettings(), store.Get());
+        (store.Get()).ShouldBe(new UserSettings());
 
         Write("""{ "dashboard": { "detailPane": "left" } }""");
-        Assert.Equal(new UserSettings(), store.Get());
+        (store.Get()).ShouldBe(new UserSettings());
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class UserSettingsStoreTests : IDisposable
 
         var settings = store.Get();
 
-        Assert.Null(settings.Dashboard?.DetailPane);
+        (settings.Dashboard?.DetailPane).ShouldBeNull();
     }
 
     [Fact]
@@ -97,10 +97,10 @@ public sealed class UserSettingsStoreTests : IDisposable
         Write("""{ "dashboard": { "detailPane": "bottom" } }""");
         var store = new UserSettingsStore(SettingsPath);
 
-        _ = Assert.Throws<ArgumentException>(() =>
-            store.Update(new UserSettings(new DashboardSettings((DetailPanePosition)99))));
+        _ = (() =>
+            store.Update(new UserSettings(new DashboardSettings((DetailPanePosition)99)))).ShouldThrowExactly<ArgumentException>();
 
-        Assert.Equal(DetailPanePosition.Bottom, store.Get().Dashboard?.DetailPane);
+        (store.Get().Dashboard?.DetailPane).ShouldBe(DetailPanePosition.Bottom);
     }
 
     [Fact]
@@ -109,9 +109,9 @@ public sealed class UserSettingsStoreTests : IDisposable
         Write("{ not json");
         var store = new UserSettingsStore(SettingsPath);
 
-        _ = Assert.Throws<InvalidOperationException>(() =>
-            store.Update(new UserSettings(new DashboardSettings(DetailPanePosition.Bottom))));
-        Assert.Equal("{ not json", File.ReadAllText(SettingsPath));
+        _ = (() =>
+            store.Update(new UserSettings(new DashboardSettings(DetailPanePosition.Bottom)))).ShouldThrowExactly<InvalidOperationException>();
+        (File.ReadAllText(SettingsPath)).ShouldBe("{ not json");
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class UserSettingsStoreTests : IDisposable
 
         var merged = store.Update(new UserSettings(new DashboardSettings(DetailPanePosition.Bottom)));
 
-        Assert.Equal(DetailPanePosition.Bottom, merged.Dashboard?.DetailPane);
+        (merged.Dashboard?.DetailPane).ShouldBe(DetailPanePosition.Bottom);
     }
 
     [Fact]
@@ -134,11 +134,11 @@ public sealed class UserSettingsStoreTests : IDisposable
         _ = store.Update(new UserSettings(Tests: new TestSettings(0)));
 
         var settings = new UserSettingsStore(SettingsPath).Get();
-        Assert.Equal(DetailPanePosition.Bottom, settings.Dashboard?.DetailPane);
-        Assert.Equal(0, settings.Tests?.TimeoutSeconds);
-        Assert.Null(TestSettings.ResolveTimeout(settings.Tests));
-        Assert.Equal(TimeSpan.FromSeconds(TestSettings.DefaultTimeoutSeconds), TestSettings.ResolveTimeout(null));
-        Assert.Equal(TimeSpan.FromSeconds(90), TestSettings.ResolveTimeout(new TestSettings(90)));
+        (settings.Dashboard?.DetailPane).ShouldBe(DetailPanePosition.Bottom);
+        (settings.Tests?.TimeoutSeconds).ShouldBe(0);
+        (TestSettings.ResolveTimeout(settings.Tests)).ShouldBeNull();
+        (TestSettings.ResolveTimeout(null)).ShouldBe(TimeSpan.FromSeconds(TestSettings.DefaultTimeoutSeconds));
+        (TestSettings.ResolveTimeout(new TestSettings(90))).ShouldBe(TimeSpan.FromSeconds(90));
     }
 
     [Theory]
@@ -149,15 +149,15 @@ public sealed class UserSettingsStoreTests : IDisposable
     {
         var store = new UserSettingsStore(SettingsPath);
 
-        _ = Assert.Throws<ArgumentException>(() => store.Update(new UserSettings(Tests: new TestSettings(seconds))));
+        _ = (() => store.Update(new UserSettings(Tests: new TestSettings(seconds)))).ShouldThrowExactly<ArgumentException>();
 
         Write($$"""{ "tests": { "timeoutSeconds": {{(double.IsNaN(seconds) ? "-5" : seconds.ToString(System.Globalization.CultureInfo.InvariantCulture))}} } }""");
-        Assert.Null(store.Get().Tests?.TimeoutSeconds);
+        (store.Get().Tests?.TimeoutSeconds).ShouldBeNull();
     }
 
     [Fact]
     public void Constructor_RelativePath_Throws() =>
-        Assert.Throws<ArgumentException>(() => new UserSettingsStore("settings.json"));
+        (() => new UserSettingsStore("settings.json")).ShouldThrowExactly<ArgumentException>();
 
     [Fact]
     public void ResolveDefaultPath_UsesEnvironmentOverride()
@@ -168,14 +168,14 @@ public sealed class UserSettingsStoreTests : IDisposable
             name => name == UserSettingsStore.EnvironmentVariable ? overridePath : null,
             _ => throw new InvalidOperationException("Folder lookup should not be used."));
 
-        Assert.Equal(overridePath, path);
+        (path).ShouldBe(overridePath);
     }
 
     [Fact]
     public void ResolveDefaultPath_RelativeOverride_Throws() =>
-        Assert.Throws<InvalidOperationException>(() => UserSettingsStore.ResolveDefaultPath(
+        (() => UserSettingsStore.ResolveDefaultPath(
             _ => "relative/settings.json",
-            _ => _directory));
+            _ => _directory)).ShouldThrowExactly<InvalidOperationException>();
 
     [Fact]
     public void ResolveDefaultPath_FallsBackToApplicationData()
@@ -188,9 +188,9 @@ public sealed class UserSettingsStoreTests : IDisposable
             return _directory;
         });
 
-        Assert.Equal(Environment.SpecialFolder.ApplicationData, requested);
-        Assert.Equal(Path.Combine(_directory, "Piston", "settings.json"), path);
-        Assert.Null(UserSettingsStore.ResolveDefaultPath(_ => null, _ => string.Empty));
+        (requested).ShouldBe(Environment.SpecialFolder.ApplicationData);
+        (path).ShouldBe(Path.Combine(_directory, "Piston", "settings.json"));
+        (UserSettingsStore.ResolveDefaultPath(_ => null, _ => string.Empty)).ShouldBeNull();
     }
 
     [Fact]
@@ -205,9 +205,9 @@ public sealed class UserSettingsStoreTests : IDisposable
             JsonNode.Parse("""{ "dashboard": { "detailPane": "bottom" } }"""),
             _ct);
 
-        Assert.Equal("{}", initial?["settings"]?.ToJsonString());
-        Assert.Equal(SettingsPath, initial?["filePath"]?.GetValue<string>());
-        Assert.Equal("bottom", updated?["settings"]?["dashboard"]?["detailPane"]?.GetValue<string>());
+        (initial?["settings"]?.ToJsonString()).ShouldBe("{}");
+        (initial?["filePath"]?.GetValue<string>()).ShouldBe(SettingsPath);
+        (updated?["settings"]?["dashboard"]?["detailPane"]?.GetValue<string>()).ShouldBe("bottom");
     }
 
     [Fact]
@@ -216,13 +216,13 @@ public sealed class UserSettingsStoreTests : IDisposable
         var dispatcher = new EngineCommandDispatcher(null!);
         dispatcher.SetUserSettingsStore(new UserSettingsStore(SettingsPath));
 
-        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+        var ex = await (() => dispatcher.HandleCommandAsync(
             ProtocolMethods.SettingsUpdate,
             JsonNode.Parse("""{ "dashboard": { "detailPane": "left" } }"""),
-            _ct));
+            _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
 
-        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
-        Assert.False(File.Exists(SettingsPath));
+        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        (File.Exists(SettingsPath)).ShouldBeFalse();
     }
 
     [Fact]
@@ -231,13 +231,13 @@ public sealed class UserSettingsStoreTests : IDisposable
         var dispatcher = new EngineCommandDispatcher(null!);
         dispatcher.SetUserSettingsStore(new UserSettingsStore(SettingsPath));
 
-        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+        var ex = await (() => dispatcher.HandleCommandAsync(
             ProtocolMethods.SettingsUpdate,
             JsonNode.Parse("""{ "dashboard": { "detailPane": 99 } }"""),
-            _ct));
+            _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
 
-        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
-        Assert.False(File.Exists(SettingsPath));
+        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        (File.Exists(SettingsPath)).ShouldBeFalse();
     }
 
     [Fact]
@@ -245,10 +245,10 @@ public sealed class UserSettingsStoreTests : IDisposable
     {
         var dispatcher = new EngineCommandDispatcher(null!);
 
-        var ex = await Assert.ThrowsAsync<JsonRpcException>(() =>
-            dispatcher.HandleCommandAsync(ProtocolMethods.SettingsGet, null, _ct));
+        var ex = await (() =>
+            dispatcher.HandleCommandAsync(ProtocolMethods.SettingsGet, null, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
 
-        Assert.Equal(JsonRpcErrorCodes.MethodNotFound, ex.Code);
+        (ex.Code).ShouldBe(JsonRpcErrorCodes.MethodNotFound);
     }
 
     private void Write(string content)

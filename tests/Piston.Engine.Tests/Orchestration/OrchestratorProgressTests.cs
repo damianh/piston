@@ -30,22 +30,22 @@ public sealed class OrchestratorProgressTests
         await orchestrator.StartAsync("/fake/solution.slnx");
         await sink.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
 
-        var build = Assert.Single(sink.Events.OfType<BuildCompletedActivityEvent>());
-        Assert.True(build.Succeeded);
-        Assert.Empty(build.Errors);
-        Assert.Equal("/fake/solution.slnx", build.SolutionPath);
-        var tests = Assert.Single(sink.Events.OfType<TestRunCompletedActivityEvent>());
-        Assert.Equal(1, tests.Passed);
-        Assert.Equal(0, tests.Failed);
-        Assert.Empty(tests.Failures);
+        var build = (sink.Events.OfType<BuildCompletedActivityEvent>()).ShouldHaveSingleItem();
+        (build.Succeeded).ShouldBeTrue();
+        (build.Errors).ShouldBeEmpty();
+        (build.SolutionPath).ShouldBe("/fake/solution.slnx");
+        var tests = (sink.Events.OfType<TestRunCompletedActivityEvent>()).ShouldHaveSingleItem();
+        (tests.Passed).ShouldBe(1);
+        (tests.Failed).ShouldBe(0);
+        (tests.Failures).ShouldBeEmpty();
 
         watcher.TriggerChange(new FileChangeBatch(
             [new FileChangeEvent("/fake/A.cs", WatcherChangeTypes.Changed, DateTimeOffset.UtcNow)],
             DateTimeOffset.UtcNow));
 
-        var changed = Assert.Single(sink.Events.OfType<FileChangesDetectedActivityEvent>());
-        Assert.Equal(new[] { "/fake/A.cs" }, changed.ChangedFiles);
-        Assert.Equal("/fake/solution.slnx", changed.SolutionPath);
+        var changed = (sink.Events.OfType<FileChangesDetectedActivityEvent>()).ShouldHaveSingleItem();
+        (changed.ChangedFiles).ShouldBe(new[] { "/fake/A.cs" });
+        (changed.SolutionPath).ShouldBe("/fake/solution.slnx");
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class OrchestratorProgressTests
 
         await older.WaitAsync(_ct);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct);
-        Assert.Equal(2, sink.Events.OfType<BuildCompletedActivityEvent>().Count());
-        Assert.Equal(["/fake/B.cs"], state.LastChangedFiles);
+        (sink.Events.OfType<BuildCompletedActivityEvent>().Count()).ShouldBe(2);
+        (state.LastChangedFiles).ShouldBe(["/fake/B.cs"]);
     }
 
     [Fact]
@@ -106,10 +106,10 @@ public sealed class OrchestratorProgressTests
             watcher.TriggerChange(new FileChangeBatch(
                 [new FileChangeEvent("/fake/A.cs", WatcherChangeTypes.Deleted, DateTimeOffset.UtcNow)],
                 DateTimeOffset.UtcNow));
-            Assert.Equal(1, state.PausedChangeCount);
+            (state.PausedChangeCount).ShouldBe(1);
             var run = await orchestrator.RequestRunAsync().WaitAsync(_ct);
-            Assert.Equal(TestRunStatus.Completed, run!.Status);
-            Assert.Equal(0, state.PausedChangeCount);
+            (run!.Status).ShouldBe(TestRunStatus.Completed);
+            (state.PausedChangeCount).ShouldBe(0);
         }
         finally
         {
@@ -117,7 +117,7 @@ public sealed class OrchestratorProgressTests
         }
 
         await older.WaitAsync(_ct);
-        Assert.Equal(0, state.PausedChangeCount);
+        (state.PausedChangeCount).ShouldBe(0);
     }
 
     [Fact]
@@ -136,14 +136,16 @@ public sealed class OrchestratorProgressTests
         await orchestrator.StartAsync("/fake/solution.slnx");
         await sink.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
 
-        var activity = Assert.Single(sink.Events.OfType<TestRunCompletedActivityEvent>());
-        Assert.Equal(RetentionLimits.MaxActivityFailures + 7, activity.Failed);
-        Assert.Equal(RetentionLimits.MaxActivityFailures, activity.Failures.Count);
-        Assert.All(activity.Failures, f =>
-        {
-            Assert.InRange(f.Message!.Length, 1, RetentionLimits.MaxActivityMessageLength);
-            Assert.Contains("characters truncated", f.Message, StringComparison.Ordinal);
-        });
+        var activity = (sink.Events.OfType<TestRunCompletedActivityEvent>()).ShouldHaveSingleItem();
+        (activity.Failed).ShouldBe(RetentionLimits.MaxActivityFailures + 7);
+        (activity.Failures.Count).ShouldBe(RetentionLimits.MaxActivityFailures);
+        foreach (var f in activity.Failures)
+{
+    {
+            (f.Message!.Length).ShouldBeInRange(1, RetentionLimits.MaxActivityMessageLength);
+            (f.Message).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        }
+};
     }
 
     [Fact]
@@ -164,8 +166,8 @@ public sealed class OrchestratorProgressTests
             DateTimeOffset.UtcNow));
         await sink.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
 
-        var completed = Assert.Single(sink.Events.OfType<BuildCompletedActivityEvent>());
-        Assert.True(completed.Succeeded);
+        var completed = (sink.Events.OfType<BuildCompletedActivityEvent>()).ShouldHaveSingleItem();
+        (completed.Succeeded).ShouldBeTrue();
     }
 
     [Fact]
@@ -191,9 +193,7 @@ public sealed class OrchestratorProgressTests
         await orchestrator.StartAsync("/fake/solution.slnx");
         await sink.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
 
-        Assert.Equal(
-            new (int, int, string?)[] { (0, 2, null), (1, 2, "Lib"), (1, 2, "Unexpected"), (2, 2, "App.Tests") },
-            progress.Distinct().ToArray());
+        (progress.Distinct().ToArray()).ShouldBe(new (int, int, string?)[] { (0, 2, null), (1, 2, "Lib"), (1, 2, "Unexpected"), (2, 2, "App.Tests") });
     }
 
     private sealed class ReportingBuildService(IReadOnlyList<string> builtProjects) : IBuildService
@@ -341,7 +341,7 @@ public sealed class OrchestratorProgressTests
         await testRunnerStub.WaitForCompletionAsync();
 
         // At some point ProjectStatuses should have been set with 3 projects
-        Assert.Contains(statuses, s => s.Count == 3);
+        (statuses).Any(s => s.Count == 3).ShouldBeTrue();
         orchestrator.Dispose();
     }
 
@@ -373,7 +373,7 @@ public sealed class OrchestratorProgressTests
         await testRunnerStub.WaitForCompletionAsync();
 
         // CompletedTestProjects should have gone from 0 up
-        Assert.Contains(0, completedCounts);
+        (completedCounts).ShouldContain(0);
         orchestrator.Dispose();
     }
 
@@ -404,7 +404,7 @@ public sealed class OrchestratorProgressTests
         await orchestrator.StartAsync("/fake/solution.slnx");
         await testRunnerStub.WaitForCompletionAsync();
 
-        Assert.Contains(2, totalCounts);
+        (totalCounts).ShouldContain(2);
         orchestrator.Dispose();
     }
 }

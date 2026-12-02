@@ -118,8 +118,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
         File.Delete(Path.Combine(_root, "Lib", "obj", "project.assets.json"));
         var unrestored = new MsBuildSolutionGraph(_slnPath);
 
-        Assert.False(restored.EvaluatedBeforeRestore);
-        Assert.True(unrestored.EvaluatedBeforeRestore);
+        (restored.EvaluatedBeforeRestore).ShouldBeFalse();
+        (unrestored.EvaluatedBeforeRestore).ShouldBeTrue();
     }
 
     [Fact]
@@ -127,10 +127,10 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
     {
         var sut = new MsBuildSolutionGraph(_slnPath);
 
-        Assert.Equal(3, sut.AllProjectPaths.Count);
-        Assert.Contains(sut.AllProjectPaths, p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(sut.AllProjectPaths, p => p.EndsWith("App.csproj", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(sut.AllProjectPaths, p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase));
+        (sut.AllProjectPaths.Count).ShouldBe(3);
+        (sut.AllProjectPaths).Any(p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        (sut.AllProjectPaths).Any(p => p.EndsWith("App.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        (sut.AllProjectPaths).Any(p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
     {
         var sut = new MsBuildSolutionGraph(_slnPath);
 
-        _ = Assert.Single(sut.TestProjectPaths);
-        Assert.Contains(sut.TestProjectPaths, p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase));
+        _ = (sut.TestProjectPaths).ShouldHaveSingleItem();
+        (sut.TestProjectPaths).Any(p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
     }
 
     [Fact]
@@ -147,9 +147,9 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
     {
         var sut = new MsBuildSolutionGraph(_slnPath);
 
-        Assert.True(sut.IsTestProject(_testsCsproj));
-        Assert.False(sut.IsTestProject(_libCsproj));
-        Assert.False(sut.IsTestProject(_appCsproj));
+        (sut.IsTestProject(_testsCsproj)).ShouldBeTrue();
+        (sut.IsTestProject(_libCsproj)).ShouldBeFalse();
+        (sut.IsTestProject(_appCsproj)).ShouldBeFalse();
     }
 
     [Fact]
@@ -160,9 +160,9 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
         var otherCaseSource = Path.Combine(_root, "lib", "Code.cs");
         var windows = OperatingSystem.IsWindows();
 
-        Assert.Equal(windows, sut.IsTestProject(otherCaseTest));
-        Assert.Equal(windows ? _libCsproj : null, sut.FindOwningProject(otherCaseSource));
-        Assert.Equal(windows, sut.GetTransitiveDependencies(otherCaseTest).Contains(_appCsproj));
+        (sut.IsTestProject(otherCaseTest)).ShouldBe(windows);
+        (sut.FindOwningProject(otherCaseSource)).ShouldBe(windows ? _libCsproj : null);
+        (sut.GetTransitiveDependencies(otherCaseTest).Contains(_appCsproj)).ShouldBe(windows);
     }
 
     [Fact]
@@ -172,8 +172,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var owner = sut.FindOwningProject(_libCode);
 
-        Assert.NotNull(owner);
-        Assert.EndsWith("Lib.csproj", owner, StringComparison.OrdinalIgnoreCase);
+        (owner).ShouldNotBeNull();
+        (owner).EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var graph = new MsBuildSolutionGraph(project);
 
-        Assert.Contains(source, graph.GetSourceFiles(project));
-        Assert.Equal(project, graph.FindOwningProject(source));
+        (graph.GetSourceFiles(project)).ShouldContain(source);
+        (graph.FindOwningProject(source)).ShouldBe(project);
     }
 
     [Fact]
@@ -203,8 +203,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var dependents = sut.GetTransitiveDependents(_libCsproj);
 
-        Assert.Contains(dependents, p => p.EndsWith("App.csproj", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(dependents, p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase));
+        (dependents).Any(p => p.EndsWith("App.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        (dependents).Any(p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
     }
 
     [Fact]
@@ -220,38 +220,38 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
         var graph = new MsBuildSolutionGraph(_slnPath);
         var (libScope, libIssue) = graph.GetProjectClosureScope(_libCsproj);
         var (appScope, appIssue) = graph.GetProjectClosureScope(_appCsproj);
-        Assert.Null(libIssue);
-        Assert.Null(appIssue);
-        Assert.NotNull(libScope);
-        Assert.NotNull(appScope);
+        (libIssue).ShouldBeNull();
+        (appIssue).ShouldBeNull();
+        (libScope).ShouldNotBeNull();
+        (appScope).ShouldNotBeNull();
         var libBefore = SourceFingerprinter.Compute(libScope);
         var appBefore = SourceFingerprinter.Compute(appScope);
-        Assert.Equal(SourceInputScope.ProjectClosureAlgorithm, libBefore.Algorithm);
+        (libBefore.Algorithm).ShouldBe(SourceInputScope.ProjectClosureAlgorithm);
 
         File.AppendAllText(Path.Combine(_root, "App", "Program.cs"), " // app change");
-        Assert.Equal(libBefore, SourceFingerprinter.Compute(libScope));
-        Assert.NotEqual(appBefore, SourceFingerprinter.Compute(appScope));
+        (SourceFingerprinter.Compute(libScope)).ShouldBe(libBefore);
+        (SourceFingerprinter.Compute(appScope)).ShouldNotBe(appBefore);
 
         appBefore = SourceFingerprinter.Compute(appScope);
         File.AppendAllText(_libCode, " // library change");
-        Assert.NotEqual(libBefore, SourceFingerprinter.Compute(libScope));
-        Assert.NotEqual(appBefore, SourceFingerprinter.Compute(appScope));
+        (SourceFingerprinter.Compute(libScope)).ShouldNotBe(libBefore);
+        (SourceFingerprinter.Compute(appScope)).ShouldNotBe(appBefore);
 
         libBefore = SourceFingerprinter.Compute(libScope);
         File.WriteAllText(sharedInput, "second");
-        Assert.NotEqual(libBefore, SourceFingerprinter.Compute(libScope));
+        (SourceFingerprinter.Compute(libScope)).ShouldNotBe(libBefore);
 
         libBefore = SourceFingerprinter.Compute(libScope);
         File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project><PropertyGroup /></Project>");
-        Assert.NotEqual(libBefore, SourceFingerprinter.Compute(libScope));
+        (SourceFingerprinter.Compute(libScope)).ShouldNotBe(libBefore);
 
         libBefore = SourceFingerprinter.Compute(libScope);
         File.AppendAllText(_appCsproj, "\n<!-- changed project configuration -->");
-        Assert.NotEqual(libBefore, SourceFingerprinter.Compute(libScope));
+        (SourceFingerprinter.Compute(libScope)).ShouldNotBe(libBefore);
 
         var (unknown, issue) = graph.GetProjectClosureScope(Path.Combine(_root, "Missing.csproj"));
-        Assert.Null(unknown);
-        Assert.Contains("not in the solution graph", issue);
+        (unknown).ShouldBeNull();
+        (issue).ShouldContain("not in the solution graph");
     }
 
     [Fact]
@@ -266,8 +266,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
             var (scope, issue) = graph.GetProjectClosureScope(_libCsproj);
 
-            Assert.Null(scope);
-            Assert.Contains("outside the source fingerprint", issue);
+            (scope).ShouldBeNull();
+            (issue).ShouldContain("outside the source fingerprint");
         }
         finally
         {
@@ -282,8 +282,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var dependents = sut.GetTransitiveDependents(_appCsproj);
 
-        Assert.Contains(dependents, p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(dependents, p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase));
+        (dependents).Any(p => p.EndsWith("App.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        (dependents).Any(p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var dependents = sut.GetTransitiveDependents(_testsCsproj);
 
-        Assert.Empty(dependents);
+        (dependents).ShouldBeEmpty();
     }
 
     [Fact]
@@ -334,8 +334,8 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
 
         var sut = new MsBuildSolutionGraph(slnPath);
 
-        Assert.Equal([Path.GetFullPath(netCsproj)], sut.GetTransitiveDependencies(multiCsproj));
-        Assert.Equal([Path.GetFullPath(multiCsproj)], sut.GetTransitiveDependents(netCsproj));
+        (sut.GetTransitiveDependencies(multiCsproj)).ShouldBe([Path.GetFullPath(netCsproj)]);
+        (sut.GetTransitiveDependents(netCsproj)).ShouldBe([Path.GetFullPath(multiCsproj)]);
     }
 
     [Theory]
@@ -365,11 +365,11 @@ public sealed class MsBuildSolutionGraphTests : IAsyncLifetime
         var facts = graph.GetTestProjectFacts(project);
         var needs = new TestResourceInference(solution, [], graph.GetTestProjectFacts).Resolve(project);
 
-        Assert.NotNull(facts);
-        Assert.Contains("Testcontainers.PostgreSql", facts.PackageReferences);
-        Assert.Contains("xunit", facts.PackageReferences);
-        Assert.True(needs.UsesContainers);
-        Assert.StartsWith("project:", Assert.Single(needs.Keys), StringComparison.Ordinal);
+        (facts).ShouldNotBeNull();
+        (facts.PackageReferences).ShouldContain("Testcontainers.PostgreSql");
+        (facts.PackageReferences).ShouldContain("xunit");
+        (needs.UsesContainers).ShouldBeTrue();
+        ((needs.Keys).ShouldHaveSingleItem()).StartsWith("project:", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     private static Task<int> RunDotnetAsync(string args, string workDir) =>

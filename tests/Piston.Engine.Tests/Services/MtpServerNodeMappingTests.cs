@@ -33,23 +33,23 @@ public sealed class MtpServerNodeMappingTests
     [InlineData("owner", new[] { "damian" })]
     [InlineData("Priority", new string[0])]
     public void FilterValues_MapVsTestPropertiesToNodeFields(string property, string[] expected) =>
-        Assert.Equal(expected, MtpTestProcessRunner.FilterValues(Node(), property));
+        (MtpTestProcessRunner.FilterValues(Node(), property)).ShouldBe(expected);
 
     [Fact]
     public void FilterExpression_MatchesNodesLikeDotnetTest()
     {
         bool Matches(string filter)
         {
-            Assert.True(TestFilterExpression.TryParse(filter, out var expression));
+            (TestFilterExpression.TryParse(filter, out var expression)).ShouldBeTrue();
             return expression!.Matches(p => MtpTestProcessRunner.FilterValues(Node(), p));
         }
 
-        Assert.True(Matches("FullyQualifiedName=Mt.Deep.A.Th"));
-        Assert.True(Matches("FullyQualifiedName=Mt.Deep.A.Th\\(n: 1\\) #ba7816bf"));
-        Assert.False(Matches("FullyQualifiedName=Mt.Deep.A.Th\\(n: 1\\) #00000000"));
-        Assert.True(Matches("Mt.Deep.A"));
-        Assert.True(Matches("Category=Slow&ClassName=Mt.Deep.A"));
-        Assert.False(Matches("Category!=Slow"));
+        (Matches("FullyQualifiedName=Mt.Deep.A.Th")).ShouldBeTrue();
+        (Matches("FullyQualifiedName=Mt.Deep.A.Th\\(n: 1\\) #ba7816bf")).ShouldBeTrue();
+        (Matches("FullyQualifiedName=Mt.Deep.A.Th\\(n: 1\\) #00000000")).ShouldBeFalse();
+        (Matches("Mt.Deep.A")).ShouldBeTrue();
+        (Matches("Category=Slow&ClassName=Mt.Deep.A")).ShouldBeTrue();
+        (Matches("Category!=Slow")).ShouldBeFalse();
     }
 
     [Theory]
@@ -62,7 +62,7 @@ public sealed class MtpServerNodeMappingTests
     [InlineData("discovered", TestStatus.NotRun)]
     [InlineData(null, TestStatus.NotRun)]
     public void MapState_MapsExecutionStates(string? state, TestStatus expected) =>
-        Assert.Equal(expected, MtpTestProcessRunner.MapState(state));
+        (MtpTestProcessRunner.MapState(state)).ShouldBe(expected);
 
     [Fact]
     public void ToTestResult_CarriesDurationErrorAndOutput()
@@ -82,22 +82,22 @@ public sealed class MtpServerNodeMappingTests
 
         var result = MtpTestProcessRunner.ToTestResult(node, "/bin/Mt.dll", TestStatus.Failed);
 
-        Assert.Equal("Mt.Deep.A.Th(n: 1) #ba7816bf", result.FullyQualifiedName);
-        Assert.Equal("Th(n: 1)", result.DisplayName);
-        Assert.Equal("Mt.Deep.A.Th", result.Method);
-        Assert.Equal(TestStatus.Failed, result.Status);
-        Assert.Equal(TimeSpan.FromMilliseconds(12.5), result.Duration);
-        Assert.StartsWith("Assert.Equal() Failure", result.ErrorMessage, StringComparison.Ordinal);
-        Assert.Contains("Expected: 1", result.ErrorMessage, StringComparison.Ordinal);
-        Assert.Contains("Actual:   2", result.ErrorMessage, StringComparison.Ordinal);
-        Assert.Equal("at Mt.Deep.A.Th()", result.StackTrace);
-        Assert.Equal("hello", result.Output);
-        Assert.Equal("stderr", result.ErrorOutput);
-        var attachment = Assert.Single(result.Attachments);
-        Assert.EndsWith("report.txt", attachment.Path, StringComparison.Ordinal);
-        Assert.Equal("report.txt", attachment.DisplayName);
-        Assert.Equal("test report", attachment.Description);
-        Assert.Equal("/bin/Mt.dll", result.Source);
+        (result.FullyQualifiedName).ShouldBe("Mt.Deep.A.Th(n: 1) #ba7816bf");
+        (result.DisplayName).ShouldBe("Th(n: 1)");
+        (result.Method).ShouldBe("Mt.Deep.A.Th");
+        (result.Status).ShouldBe(TestStatus.Failed);
+        (result.Duration).ShouldBe(TimeSpan.FromMilliseconds(12.5));
+        (result.ErrorMessage).StartsWith("Assert.Equal() Failure", StringComparison.Ordinal).ShouldBeTrue();
+        (result.ErrorMessage).Contains("Expected: 1", StringComparison.Ordinal).ShouldBeTrue();
+        (result.ErrorMessage).Contains("Actual:   2", StringComparison.Ordinal).ShouldBeTrue();
+        (result.StackTrace).ShouldBe("at Mt.Deep.A.Th()");
+        (result.Output).ShouldBe("hello");
+        (result.ErrorOutput).ShouldBe("stderr");
+        var attachment = (result.Attachments).ShouldHaveSingleItem();
+        (attachment.Path).EndsWith("report.txt", StringComparison.Ordinal).ShouldBeTrue();
+        (attachment.DisplayName).ShouldBe("report.txt");
+        (attachment.Description).ShouldBe("test report");
+        (result.Source).ShouldBe("/bin/Mt.dll");
     }
 
     [Fact]
@@ -106,10 +106,10 @@ public sealed class MtpServerNodeMappingTests
         var first = TestResultFor(ClassNode("FirstTests", "Passes", "Passes()"));
         var second = TestResultFor(ClassNode("SecondTests", "Passes", "Passes()"));
 
-        Assert.Equal("Mt.FirstTests.Passes", first.FullyQualifiedName);
-        Assert.Equal("Mt.SecondTests.Passes", second.FullyQualifiedName);
-        Assert.NotEqual(first.ResultKey, second.ResultKey);
-        Assert.Equal("Passes", first.DisplayName);
+        (first.FullyQualifiedName).ShouldBe("Mt.FirstTests.Passes");
+        (second.FullyQualifiedName).ShouldBe("Mt.SecondTests.Passes");
+        (second.ResultKey).ShouldNotBe(first.ResultKey);
+        (first.DisplayName).ShouldBe("Passes");
     }
 
     [Fact]
@@ -117,9 +117,7 @@ public sealed class MtpServerNodeMappingTests
     {
         var node = ClassNode("DataTests", "Add (1, 2)", "Add(System.Int32, System.Int32)");
 
-        Assert.Equal(
-            ["Add (1, 2)", "Mt.DataTests.Add (1, 2)", "Mt.DataTests.Add"],
-            MtpTestProcessRunner.FilterValues(node, "FullyQualifiedName"));
+        (MtpTestProcessRunner.FilterValues(node, "FullyQualifiedName")).ShouldBe(["Add (1, 2)", "Mt.DataTests.Add (1, 2)", "Mt.DataTests.Add"]);
     }
 
     [Fact]
@@ -128,9 +126,9 @@ public sealed class MtpServerNodeMappingTests
         var first = TestResultFor(ClassNode("DataTests", "Add (1, 2)", "Add(System.Int32, System.Int32)"));
         var second = TestResultFor(ClassNode("DataTests", "Add (3, 4)", "Add(System.Int32, System.Int32)"));
 
-        Assert.Equal("Mt.DataTests.Add (1, 2)", first.FullyQualifiedName);
-        Assert.Equal("Mt.DataTests.Add (3, 4)", second.FullyQualifiedName);
-        Assert.NotEqual(first.ResultKey, second.ResultKey);
+        (first.FullyQualifiedName).ShouldBe("Mt.DataTests.Add (1, 2)");
+        (second.FullyQualifiedName).ShouldBe("Mt.DataTests.Add (3, 4)");
+        (second.ResultKey).ShouldNotBe(first.ResultKey);
     }
 
     [Fact]
@@ -140,8 +138,8 @@ public sealed class MtpServerNodeMappingTests
 
         var result = MtpTestProcessRunner.ToTestResult(node, "/bin/Mt.dll", TestStatus.NotRun);
 
-        Assert.Equal("Passes", result.FullyQualifiedName);
-        Assert.Equal("Passes", result.DisplayName);
+        (result.FullyQualifiedName).ShouldBe("Passes");
+        (result.DisplayName).ShouldBe("Passes");
     }
 
     private static TestResult TestResultFor(JsonElement node) =>
@@ -168,14 +166,14 @@ public sealed class MtpServerNodeMappingTests
 
         var result = MtpTestProcessRunner.ToTestResult(node, "/bin/Mt.dll", TestStatus.Failed);
 
-        Assert.InRange(result.Output!.Length, 1, limit);
-        Assert.StartsWith(new string('a', 100), result.Output, StringComparison.Ordinal);
-        Assert.EndsWith(new string('z', 100), result.Output, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", result.Output, StringComparison.Ordinal);
-        Assert.InRange(result.ErrorMessage!.Length, 1, limit);
-        Assert.Contains("characters truncated", result.ErrorMessage, StringComparison.Ordinal);
-        Assert.InRange(result.StackTrace!.Length, 1, limit);
-        Assert.Contains("characters truncated", result.StackTrace, StringComparison.Ordinal);
+        (result.Output!.Length).ShouldBeInRange(1, limit);
+        (result.Output).StartsWith(new string('a', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (result.Output).EndsWith(new string('z', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (result.Output).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        (result.ErrorMessage!.Length).ShouldBeInRange(1, limit);
+        (result.ErrorMessage).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        (result.StackTrace!.Length).ShouldBeInRange(1, limit);
+        (result.StackTrace).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     private static JsonElement Named(string uid, string state) => JsonDocument.Parse($$"""
@@ -199,21 +197,23 @@ public sealed class MtpServerNodeMappingTests
     {
         var live = new Dictionary<string, TestResult>(StringComparer.Ordinal);
         var discovered = new List<TestResult>();
-        Assert.True(MtpTestProcessRunner.AddDiscovered(
-            discovered, new HashSet<string>(StringComparer.Ordinal), [TruncatedCase("1", "discovered"), TruncatedCase("2", "discovered")], null, "/bin/Mt.dll"));
+        (MtpTestProcessRunner.AddDiscovered(
+            discovered, new HashSet<string>(StringComparer.Ordinal), [TruncatedCase("1", "discovered"), TruncatedCase("2", "discovered")], null, "/bin/Mt.dll")).ShouldBeTrue();
 
         MtpTestProcessRunner.ApplyRunUpdates(live, [TruncatedCase("1", "failed"), TruncatedCase("2", "passed")], "/bin/Mt.dll");
 
         var results = live.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value).ToList();
-        Assert.Equal([TestStatus.Failed, TestStatus.Passed], results.Select(t => t.Status));
-        Assert.Equal(2, results.Select(t => t.ResultKey).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(discovered.Select(t => t.FullyQualifiedName), results.Select(t => t.FullyQualifiedName));
-        Assert.All(results, t =>
-        {
-            Assert.Matches("^Mt\\.A\\.Th\\(s: \".*\"···\\) #[0-9a-f]{8}$", t.FullyQualifiedName);
-            Assert.StartsWith("Th(s: ", t.DisplayName, StringComparison.Ordinal);
-            Assert.Equal("Mt.A.Th", t.Method);
-        });
+        (results.Select(t => t.Status)).ShouldBe([TestStatus.Failed, TestStatus.Passed]);
+        (results.Select(t => t.ResultKey).Distinct(StringComparer.Ordinal).Count()).ShouldBe(2);
+        (results.Select(t => t.FullyQualifiedName)).ShouldBe(discovered.Select(t => t.FullyQualifiedName));
+        foreach (var t in results)
+{
+    {
+            (t.FullyQualifiedName).ShouldMatchRegex("^Mt\\.A\\.Th\\(s: \".*\"···\\) #[0-9a-f]{8}$");
+            (t.DisplayName).StartsWith("Th(s: ", StringComparison.Ordinal).ShouldBeTrue();
+            (t.Method).ShouldBe("Mt.A.Th");
+        }
+};
     }
 
     [Theory]
@@ -223,7 +223,7 @@ public sealed class MtpServerNodeMappingTests
     {
         var result = TestResultFor(TruncatedCase("1", "passed", method));
 
-        Assert.DoesNotContain(" #", result.FullyQualifiedName, StringComparison.Ordinal);
+        (result.FullyQualifiedName).Contains(" #", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]
@@ -232,11 +232,14 @@ public sealed class MtpServerNodeMappingTests
         var tests = new List<TestResult>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        Assert.True(MtpTestProcessRunner.AddDiscovered(tests, seen, [Named("1", "discovered"), Named("2", "discovered")], null, "/bin/Mt.dll"));
-        Assert.False(MtpTestProcessRunner.AddDiscovered(tests, seen, [Named("1", "discovered")], null, "/bin/Mt.dll"));
+        (MtpTestProcessRunner.AddDiscovered(tests, seen, [Named("1", "discovered"), Named("2", "discovered")], null, "/bin/Mt.dll")).ShouldBeTrue();
+        (MtpTestProcessRunner.AddDiscovered(tests, seen, [Named("1", "discovered")], null, "/bin/Mt.dll")).ShouldBeFalse();
 
-        Assert.Equal(2, tests.Count);
-        Assert.All(tests, t => Assert.Equal("Mt.A.Same", t.FullyQualifiedName));
+        (tests.Count).ShouldBe(2);
+        foreach (var t in tests)
+{
+    (t.FullyQualifiedName).ShouldBe("Mt.A.Same");
+};
     }
 
     [Fact]
@@ -248,9 +251,10 @@ public sealed class MtpServerNodeMappingTests
         MtpTestProcessRunner.ApplyRunUpdates(live, [Named("1", "failed")], "/bin/Mt.dll");
         MtpTestProcessRunner.ApplyRunUpdates(live, [Named("2", "passed")], "/bin/Mt.dll");
 
-        Assert.Equal(
-            [TestStatus.Failed, TestStatus.Passed],
-            live.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value.Status));
-        Assert.All(live.Values, t => Assert.Equal("Mt.A.Same", t.FullyQualifiedName));
+        (live.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value.Status)).ShouldBe([TestStatus.Failed, TestStatus.Passed]);
+        foreach (var t in live.Values)
+{
+    (t.FullyQualifiedName).ShouldBe("Mt.A.Same");
+};
     }
 }
