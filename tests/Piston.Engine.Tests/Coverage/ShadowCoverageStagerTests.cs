@@ -204,7 +204,7 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
         var realAppPath = Path.Combine(testProjectDir, "bin", "Debug", "net10.0", "WidgetTests.dll");
         var realLibPath = Path.Combine(testProjectDir, "bin", "Debug", "net10.0", "WidgetLib.dll");
         var originalLibMvid = AssemblyCoverageInstrumenter.TryReadMvid(realLibPath);
-        Assert.NotNull(originalLibMvid);
+        _ = Assert.NotNull(originalLibMvid);
 
         var stager = new ShadowCoverageStager();
         var closureNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "WidgetTests.dll", "WidgetLib.dll" };
