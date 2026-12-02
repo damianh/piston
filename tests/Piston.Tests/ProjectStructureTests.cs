@@ -18,11 +18,12 @@ public sealed class ProjectStructureTests
     {
         var assembly = typeof(DaemonLauncher).Assembly;
 
-        (assembly.GetName().Name).ShouldBe("Piston");
-        (typeof(DaemonHost).Assembly).ShouldBeSameAs(assembly);
-        (typeof(McpServiceRegistration).Assembly).ShouldBeSameAs(assembly);
-        (typeof(TestTools).Assembly).ShouldBeSameAs(assembly);
-        (assembly.GetReferencedAssemblies()).Any(a => a.Name is "Piston.Hosting" or "Piston.Mcp" or "Piston.Desktop").ShouldBeFalse();
+        Assert.Equal("Piston", assembly.GetName().Name);
+        Assert.Same(assembly, typeof(DaemonHost).Assembly);
+        Assert.Same(assembly, typeof(McpServiceRegistration).Assembly);
+        Assert.Same(assembly, typeof(TestTools).Assembly);
+        Assert.DoesNotContain(assembly.GetReferencedAssemblies(),
+            a => a.Name is "Piston.Hosting" or "Piston.Mcp" or "Piston.Desktop");
     }
 
     [Fact]
@@ -30,8 +31,10 @@ public sealed class ProjectStructureTests
     {
         var assembly = typeof(PistonEngine).Assembly;
 
-        (typeof(EngineActivityEvent).Assembly).ShouldBeSameAs(assembly);
-        (assembly.GetReferencedAssemblies()).Any(a => a.Name is "Piston" or "Piston.Protocol" or "Piston.Hosting" or "Piston.Mcp").ShouldBeFalse();
-        (typeof(JsonRpcSerializer).Assembly.GetReferencedAssemblies()).Any(a => a.Name is "Piston" or "Piston.Engine").ShouldBeFalse();
+        Assert.Same(assembly, typeof(EngineActivityEvent).Assembly);
+        Assert.DoesNotContain(assembly.GetReferencedAssemblies(),
+            a => a.Name is "Piston" or "Piston.Protocol" or "Piston.Hosting" or "Piston.Mcp");
+        Assert.DoesNotContain(typeof(JsonRpcSerializer).Assembly.GetReferencedAssemblies(),
+            a => a.Name is "Piston" or "Piston.Engine");
     }
 }

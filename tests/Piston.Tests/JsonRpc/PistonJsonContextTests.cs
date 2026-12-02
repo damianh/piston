@@ -36,16 +36,16 @@ public sealed class PistonJsonContextTests
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(bytes, JsonRpcSerializer.Options);
 
-        (result).ShouldNotBeNull();
-        (result.Phase).ShouldBe(PistonPhaseDto.Testing);
-        _ = (result.Suites).ShouldHaveSingleItem();
-        (result.Suites[0].Name).ShouldBe("MyTest.Suite");
-        _ = (result.Suites[0].Tests).ShouldHaveSingleItem();
-        (result.Suites[0].Tests[0].Status.ToString().ToLower() == "passed" ? "Passed" : result.Suites[0].Tests[0].Status.ToString()).ShouldBe("Passed");
-        (result.TotalExpectedTests).ShouldBe(1);
-        (result.CompletedTests).ShouldBe(1);
-        (result.ProjectStatuses).ShouldNotBeNull();
-        (result.ProjectStatuses!["proj1"]).ShouldBe(ProjectRunStatusDto.Completed);
+        Assert.NotNull(result);
+        Assert.Equal(PistonPhaseDto.Testing, result.Phase);
+        _ = Assert.Single(result.Suites);
+        Assert.Equal("MyTest.Suite", result.Suites[0].Name);
+        _ = Assert.Single(result.Suites[0].Tests);
+        Assert.Equal("Passed", result.Suites[0].Tests[0].Status.ToString().ToLower() == "passed" ? "Passed" : result.Suites[0].Tests[0].Status.ToString());
+        Assert.Equal(1, result.TotalExpectedTests);
+        Assert.Equal(1, result.CompletedTests);
+        Assert.NotNull(result.ProjectStatuses);
+        Assert.Equal(ProjectRunStatusDto.Completed, result.ProjectStatuses!["proj1"]);
     }
 
     [Fact]
@@ -54,13 +54,13 @@ public sealed class PistonJsonContextTests
         var snapshot = BuildSnapshot() with { SolutionDisplayPath = "src/App.slnf" };
         var node = JsonSerializer.SerializeToNode(snapshot, JsonRpcSerializer.Options)!.AsObject();
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(node.ToJsonString(), JsonRpcSerializer.Options);
-        (result!.SolutionDisplayPath).ShouldBe("src/App.slnf");
-        (result.SolutionPath).ShouldBe(snapshot.SolutionPath);
+        Assert.Equal("src/App.slnf", result!.SolutionDisplayPath);
+        Assert.Equal(snapshot.SolutionPath, result.SolutionPath);
 
-        (node.Remove("solutionDisplayPath")).ShouldBeTrue();
+        Assert.True(node.Remove("solutionDisplayPath"));
         var legacy = JsonSerializer.Deserialize<StateSnapshotNotification>(node.ToJsonString(), JsonRpcSerializer.Options);
-        (legacy!.SolutionDisplayPath).ShouldBeNull();
-        (legacy.SolutionPath).ShouldBe(snapshot.SolutionPath);
+        Assert.Null(legacy!.SolutionDisplayPath);
+        Assert.Equal(snapshot.SolutionPath, legacy.SolutionPath);
     }
 
     [Fact]
@@ -69,11 +69,11 @@ public sealed class PistonJsonContextTests
         var snapshot = BuildSnapshot();
         var json = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
 
-        (json).ShouldContain("\"phase\":");
-        (json).ShouldContain("\"suites\":");
-        (json).ShouldContain("\"totalExpectedTests\":");
-        (json).ShouldContain("\"projectStatuses\":");
-        (json).ShouldNotContain("\"Phase\":");
+        Assert.Contains("\"phase\":", json);
+        Assert.Contains("\"suites\":", json);
+        Assert.Contains("\"totalExpectedTests\":", json);
+        Assert.Contains("\"projectStatuses\":", json);
+        Assert.DoesNotContain("\"Phase\":", json);
     }
 
     [Fact]
@@ -82,9 +82,9 @@ public sealed class PistonJsonContextTests
         var snapshot = BuildSnapshot();
         var json = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
 
-        (json).ShouldContain("\"testing\"");     // PistonPhaseDto.Testing as camelCase string
-        (json).ShouldContain("\"passed\"");       // TestStatusDto.Passed as camelCase string
-        (json).ShouldContain("\"completed\"");    // ProjectRunStatusDto.Completed as camelCase string
+        Assert.Contains("\"testing\"", json);     // PistonPhaseDto.Testing as camelCase string
+        Assert.Contains("\"passed\"", json);       // TestStatusDto.Passed as camelCase string
+        Assert.Contains("\"completed\"", json);    // ProjectRunStatusDto.Completed as camelCase string
     }
 
     [Theory]
@@ -98,9 +98,9 @@ public sealed class PistonJsonContextTests
         };
         var json = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
 
-        (json).ShouldContain($"\"{wireValue}\"");
+        Assert.Contains($"\"{wireValue}\"", json);
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(json, JsonRpcSerializer.Options);
-        (result!.ProjectStatuses!["proj1"]).ShouldBe(status);
+        Assert.Equal(status, result!.ProjectStatuses!["proj1"]);
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public sealed class PistonJsonContextTests
         var snapshot = BuildSnapshot() with { SolutionPath = null, LastBuild = null };
         var json = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
 
-        (json).ShouldNotContain("\"solutionPath\"");
-        (json).ShouldNotContain("\"lastBuild\"");
+        Assert.DoesNotContain("\"solutionPath\"", json);
+        Assert.DoesNotContain("\"lastBuild\"", json);
     }
 
     [Fact]
@@ -122,18 +122,18 @@ public sealed class PistonJsonContextTests
             CoverageError = "storage failure",
         };
         var node = JsonSerializer.SerializeToNode(snapshot, JsonRpcSerializer.Options)!.AsObject();
-        (node.Remove("projectCoverage")).ShouldBeTrue();
-        (node.Remove("coverageError")).ShouldBeTrue();
+        Assert.True(node.Remove("projectCoverage"));
+        Assert.True(node.Remove("coverageError"));
 
         var legacy = JsonSerializer.Deserialize<StateSnapshotNotification>(node.ToJsonString(), JsonRpcSerializer.Options);
 
-        (legacy).ShouldNotBeNull();
-        (legacy.ProjectCoverage).ShouldBeNull();
-        (legacy.CoverageError).ShouldBeNull();
-        (legacy.Phase).ShouldBe(snapshot.Phase);
+        Assert.NotNull(legacy);
+        Assert.Null(legacy.ProjectCoverage);
+        Assert.Null(legacy.CoverageError);
+        Assert.Equal(snapshot.Phase, legacy.Phase);
         var reserialized = JsonSerializer.SerializeToNode(legacy, JsonRpcSerializer.Options)!.AsObject();
-        (reserialized.ContainsKey("projectCoverage")).ShouldBeFalse();
-        (reserialized.ContainsKey("coverageError")).ShouldBeFalse();
+        Assert.False(reserialized.ContainsKey("projectCoverage"));
+        Assert.False(reserialized.ContainsKey("coverageError"));
     }
 
     [Fact]
@@ -149,13 +149,13 @@ public sealed class PistonJsonContextTests
         var json = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(json, JsonRpcSerializer.Options);
 
-        (json).ShouldContain("\"lastRun\":");
-        (json).ShouldNotContain("\"activeRun\"");
-        (result?.LastRun).ShouldNotBeNull();
-        (result.LastRun.RunId).ShouldBe("run-1");
-        (result.LastRun.SourceAfter).ShouldBe(fingerprint);
-        (result.LastRun.IsCurrentFullResult).ShouldBeTrue();
-        (result.ActiveRun).ShouldBeNull();
+        Assert.Contains("\"lastRun\":", json);
+        Assert.DoesNotContain("\"activeRun\"", json);
+        Assert.NotNull(result?.LastRun);
+        Assert.Equal("run-1", result.LastRun.RunId);
+        Assert.Equal(fingerprint, result.LastRun.SourceAfter);
+        Assert.True(result.LastRun.IsCurrentFullResult);
+        Assert.Null(result.ActiveRun);
     }
 
     [Fact]
@@ -170,8 +170,8 @@ public sealed class PistonJsonContextTests
         node["activeRun"]!["admission"] = new JsonObject { ["state"] = "Queued" };
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(node.ToJsonString(), JsonRpcSerializer.Options);
 
-        (result?.ActiveRun?.Status).ShouldBe("Queued");
-        (JsonSerializer.Serialize(result, JsonRpcSerializer.Options)).ShouldNotContain("\"admission\"");
+        Assert.Equal("Queued", result?.ActiveRun?.Status);
+        Assert.DoesNotContain("\"admission\"", JsonSerializer.Serialize(result, JsonRpcSerializer.Options));
     }
 
     [Fact]
@@ -184,8 +184,8 @@ public sealed class PistonJsonContextTests
 
         var result = JsonSerializer.Deserialize<StateSnapshotNotification>(node.ToJsonString(), JsonRpcSerializer.Options);
 
-        (result).ShouldNotBeNull();
-        (result.LastRun).ShouldBeNull();
+        Assert.NotNull(result);
+        Assert.Null(result.LastRun);
     }
 
     // ── IReadOnlyList / IReadOnlyDictionary concrete collection roundtrip ──────
@@ -206,12 +206,12 @@ public sealed class PistonJsonContextTests
         var bytes = JsonSerializer.SerializeToUtf8Bytes(suite, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<TestSuiteDto>(bytes, JsonRpcSerializer.Options);
 
-        (result).ShouldNotBeNull();
-        (result.Tests.Count).ShouldBe(2);
-        (result.Tests[0].Status).ShouldBe(TestStatusDto.Passed);
-        (result.Tests[1].Status).ShouldBe(TestStatusDto.Failed);
-        (result.Tests[1].ErrorMessage).ShouldBe("assertion failed");
-        (result.Tests[0].ErrorMessage).ShouldBeNull();  // null omission roundtrip
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Tests.Count);
+        Assert.Equal(TestStatusDto.Passed, result.Tests[0].Status);
+        Assert.Equal(TestStatusDto.Failed, result.Tests[1].Status);
+        Assert.Equal("assertion failed", result.Tests[1].ErrorMessage);
+        Assert.Null(result.Tests[0].ErrorMessage);  // null omission roundtrip
     }
 
     [Fact]
@@ -229,13 +229,13 @@ public sealed class PistonJsonContextTests
         var bytes = JsonSerializer.SerializeToUtf8Bytes(notification, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<FileCoverageUpdatedNotification>(bytes, JsonRpcSerializer.Options);
 
-        (result).ShouldNotBeNull();
-        (result.FilePath).ShouldBe("/src/Foo.cs");
-        (result.Lines.Count).ShouldBe(3);
-        (result.Lines[0].HitCount).ShouldBe(3);
-        (result.Lines[1].HitCount).ShouldBe(0);
-        (result.Lines[2].HitCount).ShouldBe(-1);
-        (result.Lines[2].Status).ShouldBe("notCoverable");
+        Assert.NotNull(result);
+        Assert.Equal("/src/Foo.cs", result.FilePath);
+        Assert.Equal(3, result.Lines.Count);
+        Assert.Equal(3, result.Lines[0].HitCount);
+        Assert.Equal(0, result.Lines[1].HitCount);
+        Assert.Equal(-1, result.Lines[2].HitCount);
+        Assert.Equal("notCoverable", result.Lines[2].Status);
     }
 
     [Fact]
@@ -252,14 +252,14 @@ public sealed class PistonJsonContextTests
         var bytes = JsonSerializer.SerializeToUtf8Bytes(build, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<BuildResultDto>(bytes, JsonRpcSerializer.Options);
 
-        (result).ShouldNotBeNull();
-        (result.Status).ShouldBe(BuildStatusDto.Failed);
-        (result.Errors.Count).ShouldBe(2);
-        (result.Errors[0]).ShouldBe("Error CS0001");
-        _ = (result.Warnings).ShouldHaveSingleItem();
-        (result.OmittedErrors).ShouldBe(7);
-        (result.OmittedWarnings).ShouldBe(3);
-        (result.Status).ShouldBe(BuildStatusDto.Failed);
+        Assert.NotNull(result);
+        Assert.Equal(BuildStatusDto.Failed, result.Status);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Equal("Error CS0001", result.Errors[0]);
+        _ = Assert.Single(result.Warnings);
+        Assert.Equal(7, result.OmittedErrors);
+        Assert.Equal(3, result.OmittedWarnings);
+        Assert.Equal(BuildStatusDto.Failed, result.Status);
     }
 
     // ── Envelope types with JsonNode? ─────────────────────────────────────────
@@ -272,11 +272,11 @@ public sealed class PistonJsonContextTests
         var bytes = JsonRpcSerializer.Serialize(request);
         var result = JsonRpcSerializer.DeserializeRequest(bytes);
 
-        (result.Id).ShouldBe("id-1");
-        (result.Method).ShouldBe("engine/start");
-        (result.Params).ShouldNotBeNull();
-        (result.Params!["solutionPath"]!.GetValue<string>()).ShouldBe("/repo/foo.slnx");
-        (result.Params["extra"]!["nested"]!.GetValue<int>()).ShouldBe(42);
+        Assert.Equal("id-1", result.Id);
+        Assert.Equal("engine/start", result.Method);
+        Assert.NotNull(result.Params);
+        Assert.Equal("/repo/foo.slnx", result.Params!["solutionPath"]!.GetValue<string>());
+        Assert.Equal(42, result.Params["extra"]!["nested"]!.GetValue<int>());
     }
 
     [Fact]
@@ -287,10 +287,10 @@ public sealed class PistonJsonContextTests
         var bytes = JsonRpcSerializer.Serialize(response);
         var result = JsonRpcSerializer.DeserializeResponse(bytes);
 
-        (result.Id).ShouldBe("id-2");
-        (result.Result).ShouldNotBeNull();
-        (result.Result!["filePath"]!.GetValue<string>()).ShouldBe("/src/Foo.cs");
-        (result.Error).ShouldBeNull();
+        Assert.Equal("id-2", result.Id);
+        Assert.NotNull(result.Result);
+        Assert.Equal("/src/Foo.cs", result.Result!["filePath"]!.GetValue<string>());
+        Assert.Null(result.Error);
     }
 
     [Fact]
@@ -300,8 +300,8 @@ public sealed class PistonJsonContextTests
         var bytes = JsonRpcSerializer.Serialize(notification);
         var result = JsonRpcSerializer.DeserializeNotification(bytes);
 
-        (result.Method).ShouldBe("engine/forceRun");
-        (result.Params).ShouldBeNull();
+        Assert.Equal("engine/forceRun", result.Method);
+        Assert.Null(result.Params);
     }
 
     // ── Wire format parity: source-gen == reflection ──────────────────────────
@@ -313,7 +313,7 @@ public sealed class PistonJsonContextTests
         var sourceGenJson = JsonSerializer.Serialize(snapshot, JsonRpcSerializer.Options);
         var reflectJson = JsonSerializer.Serialize(snapshot, ReflectionOptions);
 
-        (sourceGenJson).ShouldBe(reflectJson);
+        Assert.Equal(reflectJson, sourceGenJson);
     }
 
     [Fact]
@@ -331,7 +331,7 @@ public sealed class PistonJsonContextTests
         var sourceGenJson = JsonSerializer.Serialize(suite, JsonRpcSerializer.Options);
         var reflectJson = JsonSerializer.Serialize(suite, ReflectionOptions);
 
-        (sourceGenJson).ShouldBe(reflectJson);
+        Assert.Equal(reflectJson, sourceGenJson);
     }
 
     [Fact]
@@ -344,7 +344,7 @@ public sealed class PistonJsonContextTests
         var sourceGenJson = JsonSerializer.Serialize(notification, JsonRpcSerializer.Options);
         var reflectJson = JsonSerializer.Serialize(notification, ReflectionOptions);
 
-        (sourceGenJson).ShouldBe(reflectJson);
+        Assert.Equal(reflectJson, sourceGenJson);
     }
 
     // ── Named param records ───────────────────────────────────────────────────
@@ -356,9 +356,9 @@ public sealed class PistonJsonContextTests
         var json = JsonSerializer.Serialize(@params, JsonRpcSerializer.Options);
         var result = JsonSerializer.Deserialize<StartCommandParams>(json, JsonRpcSerializer.Options);
 
-        (json).ShouldContain("\"solutionPath\"");
-        (result).ShouldNotBeNull();
-        (result.SolutionPath).ShouldBe("/solution/path.slnx");
+        Assert.Contains("\"solutionPath\"", json);
+        Assert.NotNull(result);
+        Assert.Equal("/solution/path.slnx", result.SolutionPath);
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public sealed class PistonJsonContextTests
         var @params = new SetFilterCommandParams(null);
         var json = JsonSerializer.Serialize(@params, JsonRpcSerializer.Options);
 
-        (json).ShouldNotContain("\"filter\"");
+        Assert.DoesNotContain("\"filter\"", json);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

@@ -41,9 +41,9 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = await GetAsync(path);
 
-        (result["filePath"]!.GetValue<string>()).ShouldBe(path);
-        (result["lines"]!.AsArray().Select(l => l!.GetValue<string>())).ShouldBe(["class A", "{", "}"]);
-        (result["unavailable"]).ShouldBeNull();
+        Assert.Equal(path, result["filePath"]!.GetValue<string>());
+        Assert.Equal(["class A", "{", "}"], result["lines"]!.AsArray().Select(l => l!.GetValue<string>()));
+        Assert.Null(result["unavailable"]);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = await GetAsync("B.cs");
 
-        (result["lines"]![0]!.GetValue<string>()).ShouldBe("b");
+        Assert.Equal("b", result["lines"]![0]!.GetValue<string>());
     }
 
     [Theory]
@@ -68,8 +68,8 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = await GetAsync("Unicode.cs");
 
-        (result["unavailable"]).ShouldBeNull();
-        (result["lines"]!.AsArray().Select(l => l!.GetValue<string>())).ShouldBe(["class Unicode", "{", "}"]);
+        Assert.Null(result["unavailable"]);
+        Assert.Equal(["class Unicode", "{", "}"], result["lines"]!.AsArray().Select(l => l!.GetValue<string>()));
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = await GetAsync(path);
 
-        (result["lines"]).ShouldBeNull();
-        (result["unavailable"]!.GetValue<string>()).Contains("outside the solution", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Null(result["lines"]);
+        Assert.Contains("outside the solution", result["unavailable"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -99,8 +99,8 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = await GetAsync(Path.Combine(_root, relative));
 
-        (result["lines"]).ShouldBeNull();
-        (result["unavailable"]!.GetValue<string>()).Contains("outside the solution", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Null(result["lines"]);
+        Assert.Contains("outside the solution", result["unavailable"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public sealed class SourceCommandTests : IDisposable
             Assert.Skip("Creating symbolic links is not permitted here.");
         }
 
-        ((await GetAsync(Path.Combine(_root, "link.cs")))["lines"]).ShouldBeNull();
-        ((await GetAsync(Path.Combine(_root, "linked", "C.cs")))["lines"]).ShouldBeNull();
+        Assert.Null((await GetAsync(Path.Combine(_root, "link.cs")))["lines"]);
+        Assert.Null((await GetAsync(Path.Combine(_root, "linked", "C.cs")))["lines"]);
     }
 
     [Fact]
@@ -130,9 +130,9 @@ public sealed class SourceCommandTests : IDisposable
         await File.WriteAllBytesAsync(Path.Combine(_root, "bin.dll"), [0x4D, 0x5A, 0x00, 0x01], _ct);
         await File.WriteAllTextAsync(Path.Combine(_root, "big.cs"), new string('x', 1024 * 1024 + 1), _ct);
 
-        ((await GetAsync("bin.dll"))["unavailable"]!.GetValue<string>()).Contains("not text", StringComparison.Ordinal).ShouldBeTrue();
-        ((await GetAsync("gone.cs"))["unavailable"]!.GetValue<string>()).Contains("no longer exists", StringComparison.Ordinal).ShouldBeTrue();
-        ((await GetAsync("big.cs"))["unavailable"]!.GetValue<string>()).Contains("too large", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("not text", (await GetAsync("bin.dll"))["unavailable"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("no longer exists", (await GetAsync("gone.cs"))["unavailable"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("too large", (await GetAsync("big.cs"))["unavailable"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -143,8 +143,8 @@ public sealed class SourceCommandTests : IDisposable
 
         var result = SourceFileReader.Read(path, Path.GetPathRoot(_root));
 
-        (result.Unavailable).ShouldBeNull();
-        (result.Lines).ShouldBe(["class Root {}"]);
+        Assert.Null(result.Unavailable);
+        Assert.Equal(["class Root {}"], result.Lines);
     }
 
     [Fact]
@@ -153,6 +153,6 @@ public sealed class SourceCommandTests : IDisposable
         var sibling = Directory.CreateDirectory(_root + "-other").FullName;
         await File.WriteAllTextAsync(Path.Combine(sibling, "D.cs"), "d", _ct);
 
-        ((await GetAsync(Path.Combine(sibling, "D.cs")))["lines"]).ShouldBeNull();
+        Assert.Null((await GetAsync(Path.Combine(sibling, "D.cs")))["lines"]);
     }
 }

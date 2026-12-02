@@ -20,15 +20,12 @@ public sealed class MtpTestProcessRunnerTests
             [test with { TargetFramework = "net8.0" }, test with { TargetFramework = "net10.0" }],
             [new("Ns.Tests.Captures", "/tmp/report.txt")], log);
 
-        foreach (var result in results)
-{
-    (result.Attachments).ShouldBeEmpty();
-};
-        var message = (log.Entries).ShouldHaveSingleItem().Message;
-        (message).Contains("/tmp/report.txt", StringComparison.Ordinal).ShouldBeTrue();
-        (message).Contains("Ns.Tests.Captures", StringComparison.Ordinal).ShouldBeTrue();
-        (message).Contains("2 matching results", StringComparison.Ordinal).ShouldBeTrue();
-        (message).Contains("does not identify its producing framework", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.All(results, result => Assert.Empty(result.Attachments));
+        var message = Assert.Single(log.Entries).Message;
+        Assert.Contains("/tmp/report.txt", message, StringComparison.Ordinal);
+        Assert.Contains("Ns.Tests.Captures", message, StringComparison.Ordinal);
+        Assert.Contains("2 matching results", message, StringComparison.Ordinal);
+        Assert.Contains("does not identify its producing framework", message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -42,8 +39,9 @@ public sealed class MtpTestProcessRunnerTests
             [new("Captures", "/tmp/first.txt"), new("Ns.Tests.Captures", "/tmp/second.txt"),
                 new("Ns.Tests.Unknown", "/tmp/unknown.txt")], log);
 
-        ((results).ShouldHaveSingleItem().Attachments.Select(attachment => attachment.Path)).ShouldBe(["/tmp/first.txt", "/tmp/second.txt"]);
-        ((log.Entries).ShouldHaveSingleItem().Message).Contains("0 matching results", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(["/tmp/first.txt", "/tmp/second.txt"],
+            Assert.Single(results).Attachments.Select(attachment => attachment.Path));
+        Assert.Contains("0 matching results", Assert.Single(log.Entries).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -60,9 +58,9 @@ public sealed class MtpTestProcessRunnerTests
             onProgress: null,
             ct: cts.Token);
 
-        (result).ShouldNotBeNull();
-        (result.Suites).ShouldBeEmpty();
-        (result.Crashed).ShouldBeFalse();
+        Assert.NotNull(result);
+        Assert.Empty(result.Suites);
+        Assert.False(result.Crashed);
     }
 
     [Fact]
@@ -78,10 +76,10 @@ public sealed class MtpTestProcessRunnerTests
             onProgress: null,
             ct: CancellationToken.None);
 
-        (result).ShouldNotBeNull();
+        Assert.NotNull(result);
         // No suites (process failed), no crash flag (handled gracefully)
-        (result.Suites).ShouldBeEmpty();
-        (result.Crashed).ShouldBeFalse();
+        Assert.Empty(result.Suites);
+        Assert.False(result.Crashed);
     }
 
     [Fact]
@@ -99,7 +97,7 @@ public sealed class MtpTestProcessRunnerTests
             onProgress: null,
             ct: cts.Token);
 
-        (result.ProjectPath).ShouldBe(projectPath);
+        Assert.Equal(projectPath, result.ProjectPath);
     }
 
     [Fact]
@@ -117,15 +115,16 @@ public sealed class MtpTestProcessRunnerTests
                 ct: TestContext.Current.CancellationToken,
                 coverage: MtpCoverage.Collect);
 
-            var args = (result.Log!.Entries).Where(entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).ShouldHaveSingleItem().Message;
+            var args = Assert.Single(result.Log!.Entries,
+                entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).Message;
             const string marker = "--results-directory \"";
             var start = args.IndexOf(marker, StringComparison.Ordinal);
-            (start >= 0).ShouldBeTrue();
+            Assert.True(start >= 0);
             var directory = args[(start + marker.Length)..].Split('"')[0];
-            (directory).StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
-            (result.CoverageReportPaths).ShouldBeEmpty();
-            (result.CoverageIssue).ShouldBe("The test run produced no Cobertura coverage report.");
-            (Directory.Exists(directory)).ShouldBeFalse();
+            Assert.StartsWith(Path.GetTempPath(), directory, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(result.CoverageReportPaths);
+            Assert.Equal("The test run produced no Cobertura coverage report.", result.CoverageIssue);
+            Assert.False(Directory.Exists(directory));
         }
         finally
         {

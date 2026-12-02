@@ -17,8 +17,8 @@ public sealed class StatusAllFormatterTests
 
         var output = StatusAllFormatter.Format(overview);
 
-        (output).ShouldContain("diagnostic record could not be pruned");
-        (output).ShouldNotContain("harmless");
+        Assert.Contains("diagnostic record could not be pruned", output);
+        Assert.DoesNotContain("harmless", output);
     }
 
     [Fact]
@@ -29,9 +29,9 @@ public sealed class StatusAllFormatterTests
 
         var output = StatusAllFormatter.Format(overview);
 
-        (output).Contains("Worktree ownership is unknown.", StringComparison.Ordinal).ShouldBeTrue();
-        (output).Contains("Overview error: Could not read worktree ownership", StringComparison.Ordinal).ShouldBeTrue();
-        (output).Contains("No Piston process owns a worktree.", StringComparison.Ordinal).ShouldBeFalse();
+        Assert.Contains("Worktree ownership is unknown.", output, StringComparison.Ordinal);
+        Assert.Contains("Overview error: Could not read worktree ownership", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("No Piston process owns a worktree.", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -46,10 +46,10 @@ public sealed class StatusAllFormatterTests
 
         var output = StatusAllFormatter.Format(overview);
 
-        (output).Contains("Live :", StringComparison.Ordinal).ShouldBeTrue();
-        (output).Contains("[Idle]", StringComparison.Ordinal).ShouldBeFalse();
-        (output).Contains("[Running]", StringComparison.Ordinal).ShouldBeFalse();
-        (output).Contains("Budget:", StringComparison.Ordinal).ShouldBeFalse();
+        Assert.Contains("Live :", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Idle]", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Running]", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Budget:", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class StatusAllFormatterTests
 
         var output = StatusAllFormatter.Format(overview);
 
-        (output).Contains("Live :", StringComparison.Ordinal).ShouldBeTrue();
-        (output).Contains("dashboard http://localhost:5199", StringComparison.Ordinal).ShouldBeTrue();
-        (output).Contains("Queue", StringComparison.Ordinal).ShouldBeFalse();
+        Assert.Contains("Live :", output, StringComparison.Ordinal);
+        Assert.Contains("dashboard http://localhost:5199", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Queue", output, StringComparison.Ordinal);
     }
 }

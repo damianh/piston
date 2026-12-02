@@ -53,13 +53,13 @@ public sealed class OrchestratorRunDrainTests : IDisposable
 
             disposal = synchronous ? Task.Run(orchestrator.Dispose, _ct) : orchestrator.DisposeAsync().AsTask();
             var cancelledReplacement = await replacement.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            (cancelledReplacement!.Status).ShouldBe(TestRunStatus.Cancelled);
-            (cancelledReplacement.StatusReason).ShouldBe("Engine stopped before the run started.");
-            (disposal.IsCompleted).ShouldBeFalse();
+            Assert.Equal(TestRunStatus.Cancelled, cancelledReplacement!.Status);
+            Assert.Equal("Engine stopped before the run started.", cancelledReplacement.StatusReason);
+            Assert.False(disposal.IsCompleted);
 
             runner.Release.SetResult();
             await disposal.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            (_state.LastRun!.Status).ShouldBe(TestRunStatus.Cancelled);
+            Assert.Equal(TestRunStatus.Cancelled, _state.LastRun!.Status);
         }
         finally
         {
@@ -75,16 +75,16 @@ public sealed class OrchestratorRunDrainTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (_state.LastRun is null)
         {
-            (DateTime.UtcNow < deadline).ShouldBeTrue("startup run did not finish");
+            Assert.True(DateTime.UtcNow < deadline, "startup run did not finish");
             await Task.Delay(10, _ct);
         }
 
         _runner.DuringRun = () => throw new InvalidOperationException("runner fault");
-        _ = await (() => _orchestrator.RequestRunAsync()).ShouldThrowExactlyAsync<InvalidOperationException>();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _orchestrator.RequestRunAsync());
 
-        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Faulted);
+        Assert.Equal(TestRunStatus.Faulted, _state.LastRun!.Status);
         _runner.DuringRun = null;
-        ((await _orchestrator.RequestRunAsync())!.Status).ShouldBe(TestRunStatus.Completed);
+        Assert.Equal(TestRunStatus.Completed, (await _orchestrator.RequestRunAsync())!.Status);
     }
 
     private sealed class UnwindingTestRunner : ITestRunnerService

@@ -42,14 +42,14 @@ public sealed class DashboardDiscoveryTests : IDisposable
         var infoPath = Path.Combine(OwnersDirectory, $"{otherOwner.Worktree.Key}.json");
         File.WriteAllText(infoPath, File.ReadAllText(infoPath)
             .Replace("http://localhost:1234", "http://evil.example:1234", StringComparison.Ordinal));
-        (DashboardDiscovery.Inspect(current, _directory).State).ShouldBe("connected");
-        (DashboardDiscovery.Inspect(other, _directory).State).ShouldBe("error");
+        Assert.Equal("connected", DashboardDiscovery.Inspect(current, _directory).State);
+        Assert.Equal("error", DashboardDiscovery.Inspect(other, _directory).State);
 
         var metadata = File.ReadAllText(infoPath);
         otherOwner.Dispose();
         File.WriteAllText(infoPath, metadata);
-        (DashboardDiscovery.Inspect(current, _directory).State).ShouldBe("connected");
-        (DashboardDiscovery.Inspect(other, _directory).State).ShouldBe("disconnected");
+        Assert.Equal("connected", DashboardDiscovery.Inspect(current, _directory).State);
+        Assert.Equal("disconnected", DashboardDiscovery.Inspect(other, _directory).State);
     }
 
     [Fact]
@@ -58,18 +58,18 @@ public sealed class DashboardDiscoveryTests : IDisposable
         var a = Solution("a");
         var b = Solution("b");
         using var owner = WorktreeOwnership.Acquire(_directory, a, "mcp");
-        (DashboardDiscovery.Inspect(a, _directory).State).ShouldBe("disabled");
+        Assert.Equal("disabled", DashboardDiscovery.Inspect(a, _directory).State);
         owner.PublishDashboardUrl("http://127.0.0.1:12345");
         var endpoint = DashboardDiscovery.Inspect(Path.GetDirectoryName(a)!, _directory);
-        (endpoint.State).ShouldBe("connected");
-        (endpoint.ProcessId).ShouldBe(owner.Owner.ProcessId);
-        (endpoint.AcquiredAt).ShouldBe(owner.Owner.AcquiredAt);
-        (endpoint.Url).ShouldBe(owner.Owner.DashboardUrl);
-        (DashboardDiscovery.Inspect(b, _directory).State).ShouldBe("disconnected");
+        Assert.Equal("connected", endpoint.State);
+        Assert.Equal(owner.Owner.ProcessId, endpoint.ProcessId);
+        Assert.Equal(owner.Owner.AcquiredAt, endpoint.AcquiredAt);
+        Assert.Equal(owner.Owner.DashboardUrl, endpoint.Url);
+        Assert.Equal("disconnected", DashboardDiscovery.Inspect(b, _directory).State);
         var metadata = File.ReadAllText(Path.Combine(OwnersDirectory, $"{owner.Worktree.Key}.json"));
         owner.Dispose();
         File.WriteAllText(Path.Combine(OwnersDirectory, $"{owner.Worktree.Key}.json"), metadata);
-        (DashboardDiscovery.Inspect(a, _directory).State).ShouldBe("disconnected");
+        Assert.Equal("disconnected", DashboardDiscovery.Inspect(a, _directory).State);
     }
 
     [Theory]
@@ -89,11 +89,11 @@ public sealed class DashboardDiscoveryTests : IDisposable
 
         var ordinaryState = DashboardDiscovery.Inspect(Path.GetDirectoryName(solution)!, _directory);
         var extendedState = DashboardDiscovery.Inspect(Path.GetDirectoryName(extended)!, _directory);
-        (ordinaryState.State).ShouldBe("connected");
-        (extendedState).ShouldBe(ordinaryState);
-        (extendedState.Worktree).ShouldBe(owner.Worktree.RootPath);
-        (extendedState.ProcessId).ShouldBe(owner.Owner.ProcessId);
-        (extendedState.AcquiredAt).ShouldBe(owner.Owner.AcquiredAt);
+        Assert.Equal("connected", ordinaryState.State);
+        Assert.Equal(ordinaryState, extendedState);
+        Assert.Equal(owner.Worktree.RootPath, extendedState.Worktree);
+        Assert.Equal(owner.Owner.ProcessId, extendedState.ProcessId);
+        Assert.Equal(owner.Owner.AcquiredAt, extendedState.AcquiredAt);
     }
 
     [Fact]
@@ -106,15 +106,15 @@ public sealed class DashboardDiscoveryTests : IDisposable
         File.WriteAllText(Path.Combine(root, ".piston.json"), """{ "solution": "apps/App.slnx" }""");
 
         var configured = DashboardDiscovery.Inspect(root, _directory);
-        (configured.State).ShouldBe("disconnected");
-        (configured.Solution).ShouldBe(solution);
-        (configured.SolutionError).ShouldBeNull();
+        Assert.Equal("disconnected", configured.State);
+        Assert.Equal(solution, configured.Solution);
+        Assert.Null(configured.SolutionError);
 
         File.WriteAllText(Path.Combine(root, ".piston.json"), """{ "solution": "missing.slnx" }""");
         var missing = DashboardDiscovery.Inspect(root, _directory);
-        (missing.State).ShouldBe("disconnected");
-        (missing.Solution).ShouldBeNull();
-        (missing.SolutionError).ShouldContain("missing.slnx");
+        Assert.Equal("disconnected", missing.State);
+        Assert.Null(missing.Solution);
+        Assert.Contains("missing.slnx", missing.SolutionError);
     }
 
     [Fact]
@@ -128,8 +128,8 @@ public sealed class DashboardDiscoveryTests : IDisposable
         var solution = Solution("extended");
         using var owner = WorktreeOwnership.Acquire(_directory, solution, "mcp");
         var endpoint = DashboardDiscovery.Inspect(@"\\?\" + Path.GetDirectoryName(solution)!, _directory);
-        (endpoint.State).ShouldBe("disabled");
-        (endpoint.Worktree).ShouldBe(owner.Worktree.RootPath);
+        Assert.Equal("disabled", endpoint.State);
+        Assert.Equal(owner.Worktree.RootPath, endpoint.Worktree);
     }
 
     [Fact]
@@ -139,12 +139,12 @@ public sealed class DashboardDiscoveryTests : IDisposable
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
         var generation = owner.Owner.AcquiredAt;
         owner.PublishDashboardUrl("http://localhost:5199");
-        _ = (() =>
-            WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.Zero)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+        _ = Assert.Throws<WorktreeOwnershipConflictException>(() =>
+            WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.Zero));
         owner.PublishDashboardUrl(null);
-        (owner.Owner.AcquiredAt).ShouldBe(generation);
-        (DashboardDiscovery.Inspect(solution, _directory).State).ShouldBe("disabled");
-        (Directory.GetFiles(OwnersDirectory, "*.tmp")).ShouldBeEmpty();
+        Assert.Equal(generation, owner.Owner.AcquiredAt);
+        Assert.Equal("disabled", DashboardDiscovery.Inspect(solution, _directory).State);
+        Assert.Empty(Directory.GetFiles(OwnersDirectory, "*.tmp"));
     }
 
     [Theory]
@@ -158,7 +158,7 @@ public sealed class DashboardDiscoveryTests : IDisposable
         var solution = Solution("invalid");
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
         owner.PublishDashboardUrl(url);
-        (DashboardDiscovery.Inspect(solution, _directory).State).ShouldBe("error");
+        Assert.Equal("error", DashboardDiscovery.Inspect(solution, _directory).State);
     }
 
     [Fact]
@@ -167,8 +167,8 @@ public sealed class DashboardDiscoveryTests : IDisposable
         var solution = Solution("old");
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
         var state = DashboardDiscovery.Inspect(solution, _directory);
-        (state.State).ShouldBe("disabled");
-        (state.Message).ShouldContain("restart");
-        (state.Url).ShouldBeNull();
+        Assert.Equal("disabled", state.State);
+        Assert.Contains("restart", state.Message);
+        Assert.Null(state.Url);
     }
 }

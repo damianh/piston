@@ -80,10 +80,10 @@ public sealed class OrchestratorPendingChangesTests : IDisposable
         release();
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-        (_impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal)).ShouldBe([FileA, FileB]);
+        Assert.Equal([FileA, FileB], _impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal));
         var last = _state.LastRun!;
-        (last.Status).ShouldBe(TestRunStatus.Completed);
-        (last.ChangedFiles.Order(StringComparer.Ordinal)).ShouldBe([FileA, FileB]);
+        Assert.Equal(TestRunStatus.Completed, last.Status);
+        Assert.Equal([FileA, FileB], last.ChangedFiles.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class OrchestratorPendingChangesTests : IDisposable
 
         await ChangeAsync(FileB);
 
-        (_impact.AnalyzedFiles[^1]).ShouldBe([FileB]);
+        Assert.Equal([FileB], _impact.AnalyzedFiles[^1]);
     }
 
     [Fact]
@@ -103,12 +103,12 @@ public sealed class OrchestratorPendingChangesTests : IDisposable
         await StartAsync();
         _build.Fail = true;
         await ChangeAsync(FileA);
-        (_state.LastRun!.Status).ShouldBe(TestRunStatus.BuildFailed);
+        Assert.Equal(TestRunStatus.BuildFailed, _state.LastRun!.Status);
         _build.Fail = false;
 
         await ChangeAsync(FileB);
 
-        (_impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal)).ShouldBe([FileA, FileB]);
+        Assert.Equal([FileA, FileB], _impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class OrchestratorPendingChangesTests : IDisposable
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
         string[] expected = OperatingSystem.IsWindows() ? [lower] : [FileA, lower];
-        (_impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal)).ShouldBe(expected);
+        Assert.Equal(expected, _impact.AnalyzedFiles[^1].Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -133,11 +133,11 @@ public sealed class OrchestratorPendingChangesTests : IDisposable
         var release = await HoldNextTestExecutionAsync(() => _watcher.TriggerChange(Batch(FileA)));
         var full = _orchestrator.RequestRunAsync();
         release();
-        ((await full)!.Status).ShouldBe(TestRunStatus.Completed);
+        Assert.Equal(TestRunStatus.Completed, (await full)!.Status);
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
         await ChangeAsync(FileB);
 
-        (_impact.AnalyzedFiles[^1]).ShouldBe([FileB]);
+        Assert.Equal([FileB], _impact.AnalyzedFiles[^1]);
     }
 }

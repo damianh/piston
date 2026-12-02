@@ -37,11 +37,6 @@ public sealed class PistonState
         get => Snapshot.SolutionDisplayPath;
         set => _store.Update(snapshot => snapshot with { SolutionDisplayPath = value });
     }
-    public string? RepositoryTrustPath
-    {
-        get => Snapshot.RepositoryTrustPath;
-        set => _store.Update(snapshot => snapshot with { RepositoryTrustPath = value });
-    }
     public BuildResult? LastBuild
     {
         get => Snapshot.LastBuild;

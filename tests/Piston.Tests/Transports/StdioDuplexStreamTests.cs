@@ -23,8 +23,8 @@ public sealed class StdioDuplexStreamTests
         var buffer = new byte[data.Length];
         var bytesRead = await duplex.ReadAsync(buffer, cts.Token);
 
-        (bytesRead).ShouldBe(data.Length);
-        (buffer).ShouldBe(data);
+        Assert.Equal(data.Length, bytesRead);
+        Assert.Equal(data, buffer);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class StdioDuplexStreamTests
         var data = "test message"u8.ToArray();
         await duplex.WriteAsync(data, cts.Token);
 
-        (writeTo.ToArray()).ShouldBe(data);
+        Assert.Equal(data, writeTo.ToArray());
     }
 
     // ── NDJSON framing round-trip over duplex stream ──────────────────────────
@@ -61,8 +61,8 @@ public sealed class StdioDuplexStreamTests
 
         var received = await MessageFramer.ReadMessageAsync(duplex, cts.Token);
 
-        _ = (received).ShouldNotBeNull();
-        (received!.Value.ToArray()).ShouldBe(message);
+        _ = Assert.NotNull(received);
+        Assert.Equal(message, received!.Value.ToArray());
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public sealed class StdioDuplexStreamTests
         for (var i = 0; i < messages.Length; i++)
         {
             var received = await MessageFramer.ReadMessageAsync(duplex, cts.Token);
-            _ = (received).ShouldNotBeNull();
-            (received!.Value.ToArray()).ShouldBe(messages[i]);
+            _ = Assert.NotNull(received);
+            Assert.Equal(messages[i], received!.Value.ToArray());
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class StdioDuplexStreamTests
 
         var result = await MessageFramer.ReadMessageAsync(duplex, cts.Token);
 
-        (result).ShouldBeNull();
+        Assert.Null(result);
     }
 
     // ── CanRead and CanWrite are true ─────────────────────────────────────────
@@ -115,20 +115,20 @@ public sealed class StdioDuplexStreamTests
     public void CanRead_IsTrue()
     {
         var duplex = new StdioDuplexStream(new MemoryStream(), new MemoryStream());
-        (duplex.CanRead).ShouldBeTrue();
+        Assert.True(duplex.CanRead);
     }
 
     [Fact]
     public void CanWrite_IsTrue()
     {
         var duplex = new StdioDuplexStream(new MemoryStream(), new MemoryStream());
-        (duplex.CanWrite).ShouldBeTrue();
+        Assert.True(duplex.CanWrite);
     }
 
     [Fact]
     public void CanSeek_IsFalse()
     {
         var duplex = new StdioDuplexStream(new MemoryStream(), new MemoryStream());
-        (duplex.CanSeek).ShouldBeFalse();
+        Assert.False(duplex.CanSeek);
     }
 }

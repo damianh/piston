@@ -36,7 +36,7 @@ public sealed class CoberturaParserTests : IDisposable
         var xmlPath = Path.Combine(_fixtureDir, "sample-coverage.cobertura.xml");
         var report = sut.Parse(xmlPath);
 
-        (report.Files.Count).ShouldBe(2);
+        Assert.Equal(2, report.Files.Count);
     }
 
     [Fact]
@@ -50,9 +50,9 @@ public sealed class CoberturaParserTests : IDisposable
         var codeFile = report.Files.First(f => f.FilePath.EndsWith("Code.cs", StringComparison.OrdinalIgnoreCase));
         var lineNumbers = codeFile.Lines.Select(l => l.LineNumber).ToList();
 
-        (lineNumbers).ShouldContain(5);
-        (lineNumbers).ShouldContain(6);
-        (lineNumbers).ShouldContain(7);
+        Assert.Contains(5, lineNumbers);
+        Assert.Contains(6, lineNumbers);
+        Assert.Contains(7, lineNumbers);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class CoberturaParserTests : IDisposable
         var codeFile = report.Files.First(f => f.FilePath.EndsWith("Code.cs", StringComparison.OrdinalIgnoreCase));
         var line5 = codeFile.Lines.First(l => l.LineNumber == 5);
 
-        (line5.HitCount).ShouldBe(3);
+        Assert.Equal(3, line5.HitCount);
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class CoberturaParserTests : IDisposable
         var otherFile = report.Files.First(f => f.FilePath.EndsWith("Other.cs", StringComparison.OrdinalIgnoreCase));
         var line20 = otherFile.Lines.FirstOrDefault(l => l.LineNumber == 20);
 
-        (line20).ShouldNotBeNull();
-        (line20.HitCount).ShouldBe(0);
+        Assert.NotNull(line20);
+        Assert.Equal(0, line20.HitCount);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class CoberturaParserTests : IDisposable
 
         var report = sut.Parse(xmlPath);
 
-        (report.Files).ShouldBeEmpty();
+        Assert.Empty(report.Files);
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class CoberturaParserTests : IDisposable
     {
         var xmlPath = WriteTempXml($"<coverage><packages><package><classes>{classXml}</classes></package></packages></coverage>");
 
-        _ = (() => new CoberturaParser().Parse(xmlPath)).ShouldThrowExactly<InvalidDataException>();
+        _ = Assert.Throws<InvalidDataException>(() => new CoberturaParser().Parse(xmlPath));
     }
 
     [Fact]
@@ -146,20 +146,20 @@ public sealed class CoberturaParserTests : IDisposable
         var report = sut.Parse(xmlPath);
 
         // Deduplicated to one file
-        _ = (report.Files).ShouldHaveSingleItem();
+        _ = Assert.Single(report.Files);
         var file = report.Files[0];
 
         // Line 1 hits accumulated: 2 + 3 = 5
         var line1 = file.Lines.First(l => l.LineNumber == 1);
-        (line1.HitCount).ShouldBe(5);
+        Assert.Equal(5, line1.HitCount);
 
         // Line 2 only in first class
         var line2 = file.Lines.First(l => l.LineNumber == 2);
-        (line2.HitCount).ShouldBe(1);
+        Assert.Equal(1, line2.HitCount);
 
         // Line 5 only in second class
         var line5 = file.Lines.First(l => l.LineNumber == 5);
-        (line5.HitCount).ShouldBe(1);
+        Assert.Equal(1, line5.HitCount);
     }
 
     [Fact]
@@ -174,13 +174,13 @@ public sealed class CoberturaParserTests : IDisposable
 
         var files = new CoberturaParser().Parse(xmlPath).Files;
 
-        (files.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, files.Count);
         if (!OperatingSystem.IsWindows())
         {
-            (files.Single(file => file.FilePath.EndsWith("Code.cs", StringComparison.Ordinal))
-                .Lines.Select(line => line.LineNumber)).ShouldBe([1]);
-            (files.Single(file => file.FilePath.EndsWith("code.cs", StringComparison.Ordinal))
-                .Lines.Select(line => line.LineNumber)).ShouldBe([2]);
+            Assert.Equal([1], files.Single(file => file.FilePath.EndsWith("Code.cs", StringComparison.Ordinal))
+                .Lines.Select(line => line.LineNumber));
+            Assert.Equal([2], files.Single(file => file.FilePath.EndsWith("code.cs", StringComparison.Ordinal))
+                .Lines.Select(line => line.LineNumber));
         }
     }
 
@@ -201,9 +201,9 @@ public sealed class CoberturaParserTests : IDisposable
             </packages></coverage>
             """);
 
-        var file = (sut.Parse(xmlPath).Files).ShouldHaveSingleItem();
+        var file = Assert.Single(sut.Parse(xmlPath).Files);
 
-        (file.GetExecutedSpans()).ShouldBe([new LineSpan(4, 4), new LineSpan(7, 7), new LineSpan(12, 12)]);
+        Assert.Equal([new LineSpan(4, 4), new LineSpan(7, 7), new LineSpan(12, 12)], file.GetExecutedSpans());
     }
 
     [Fact]
@@ -235,8 +235,8 @@ public sealed class CoberturaParserTests : IDisposable
 
         var report = sut.Parse(xmlPath);
 
-        _ = (report.Files).ShouldHaveSingleItem();
-        (Path.IsPathRooted(report.Files[0].FilePath)).ShouldBeTrue();
+        _ = Assert.Single(report.Files);
+        Assert.True(Path.IsPathRooted(report.Files[0].FilePath));
     }
 
     [Fact]
@@ -262,9 +262,9 @@ public sealed class CoberturaParserTests : IDisposable
 
         var report = sut.Parse(xmlPath);
 
-        _ = (report.Files).ShouldHaveSingleItem();
+        _ = Assert.Single(report.Files);
         // Path should be normalized even without a source element
-        (Path.IsPathRooted(report.Files[0].FilePath)).ShouldBeTrue();
+        Assert.True(Path.IsPathRooted(report.Files[0].FilePath));
     }
 
     private string WriteTempXml(string content)
@@ -303,10 +303,12 @@ public sealed class CoberturaParserTests : IDisposable
         var xmlPath = Path.Combine(_tempDir, "branches.xml");
         File.WriteAllText(xmlPath, xml);
 
-        var file = (new CoberturaParser().Parse(xmlPath).Files).ShouldHaveSingleItem();
+        var file = Assert.Single(new CoberturaParser().Parse(xmlPath).Files);
 
-        (file.Module).ShouldBe("Lib");
-        (file.Lines).ShouldBe([new LineCoverage(3, 3, 2, 2), new LineCoverage(4, 0)]);
+        Assert.Equal("Lib", file.Module);
+        Assert.Equal(
+            [new LineCoverage(3, 3, 2, 2), new LineCoverage(4, 0)],
+            file.Lines);
     }
 
     [Fact]
@@ -357,9 +359,9 @@ public sealed class CoberturaParserTests : IDisposable
         var xmlPath = Path.Combine(_tempDir, "methods.xml");
         File.WriteAllText(xmlPath, xml);
 
-        var file = (new CoberturaParser().Parse(xmlPath).Files).ShouldHaveSingleItem();
+        var file = Assert.Single(new CoberturaParser().Parse(xmlPath).Files);
 
-        (file.ExecutedSpans).ShouldBe([new LineSpan(3, 4), new LineSpan(6, 7)]);
+        Assert.Equal([new LineSpan(3, 4), new LineSpan(6, 7)], file.ExecutedSpans);
     }
 
     [Fact]
@@ -367,7 +369,7 @@ public sealed class CoberturaParserTests : IDisposable
     {
         var file = new FileCoverage("/repo/src/Code.cs", [new(3, 1), new(4, 1), new(5, 0), new(8, 2)]);
 
-        (file.GetExecutedSpans()).ShouldBe([new LineSpan(3, 4), new LineSpan(8, 8)]);
+        Assert.Equal([new LineSpan(3, 4), new LineSpan(8, 8)], file.GetExecutedSpans());
     }
 
     [Theory]
@@ -378,5 +380,5 @@ public sealed class CoberturaParserTests : IDisposable
     [InlineData("50% (3/0)", 0, 0)]
     [InlineData(null, 0, 0)]
     public void ParseConditionCoverage_ReadsCoveredAndTotal(string? value, int covered, int total) =>
-        (CoberturaParser.ParseConditionCoverage(value)).ShouldBe((covered, total));
+        Assert.Equal((covered, total), CoberturaParser.ParseConditionCoverage(value));
 }

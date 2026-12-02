@@ -246,11 +246,6 @@
                 builder.AddAttribute(7, "stroke-linecap", "round");
                 builder.AddMarkupContent(8, """<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>""");
                 break;
-            case StatusBarModel.PhaseIcon.Trust:
-                builder.AddAttribute(6, "stroke-width", "1.5");
-                builder.AddAttribute(7, "stroke-linejoin", "round");
-                builder.AddMarkupContent(8, """<path d="M8 2.2L14 13H2L8 2.2Z"/><path d="M8 6.4v3" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.7" fill="currentColor" stroke="none"/>""");
-                break;
             case StatusBarModel.PhaseIcon.Watching:
                 builder.AddAttribute(6, "stroke-width", "1.5");
                 builder.AddMarkupContent(8, """<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/>""");

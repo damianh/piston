@@ -22,18 +22,20 @@ public sealed class ImpactAnalysisResultTests
     [InlineData(ImpactAnalysisResult.MaxFilteredTests, true)]
     [InlineData(ImpactAnalysisResult.MaxFilteredTests + 1, false)]
     public void NarrowsToTests_OnlyForASelectionARunCanNameTestByTest(int count, bool narrows) =>
-        (WithTests(count).NarrowsToTests).ShouldBe(narrows);
+        Assert.Equal(narrows, WithTests(count).NarrowsToTests);
 
     [Fact]
     public void RunExplanation_WithinTheLimit_IsTheExplanation() =>
-        (WithTests(3).RunExplanation).ShouldBe("Selected by changed lines.");
+        Assert.Equal("Selected by changed lines.", WithTests(3).RunExplanation);
 
     [Fact]
     public void RunExplanation_OverTheLimit_SaysTheProjectsRunWhole()
     {
         var explanation = WithTests(ImpactAnalysisResult.MaxFilteredTests + 1).RunExplanation;
 
-        (explanation).ShouldBe($"{ImpactAnalysisResult.MaxFilteredTests + 1} tests were selected, more than the {ImpactAnalysisResult.MaxFilteredTests} a run narrows to, so tests are selected by project.");
+        Assert.Equal(
+            $"{ImpactAnalysisResult.MaxFilteredTests + 1} tests were selected, more than the {ImpactAnalysisResult.MaxFilteredTests} a run narrows to, so tests are selected by project.",
+            explanation);
     }
 
     [Fact]
@@ -42,6 +44,6 @@ public sealed class ImpactAnalysisResultTests
         var result = new ImpactAnalysisResult(["Lib/Lib.csproj"], ["lib/Lib.csproj"],
             RequiresGraphRebuild: false, IsFullRun: false);
 
-        (result.BuildTargetPaths.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, result.BuildTargetPaths.Count);
     }
 }

@@ -19,16 +19,16 @@ public sealed class TestTreeSortingTests
     public void ColumnChangesChooseDefaultDirectionAndRepeatedClicksReverseIt()
     {
         var view = new ViewState();
-        ((view.TestSort, view.TestSortDescending)).ShouldBe((TestSort.Name, false));
+        Assert.Equal((TestSort.Name, false), (view.TestSort, view.TestSortDescending));
 
         view.SortTestsBy(TestSort.Duration);
-        ((view.TestSort, view.TestSortDescending)).ShouldBe((TestSort.Duration, true));
+        Assert.Equal((TestSort.Duration, true), (view.TestSort, view.TestSortDescending));
         view.SortTestsBy(TestSort.Duration);
-        ((view.TestSort, view.TestSortDescending)).ShouldBe((TestSort.Duration, false));
+        Assert.Equal((TestSort.Duration, false), (view.TestSort, view.TestSortDescending));
         view.SortTestsBy(TestSort.Name);
-        ((view.TestSort, view.TestSortDescending)).ShouldBe((TestSort.Name, false));
+        Assert.Equal((TestSort.Name, false), (view.TestSort, view.TestSortDescending));
         view.SortTestsBy(TestSort.Name);
-        ((view.TestSort, view.TestSortDescending)).ShouldBe((TestSort.Name, true));
+        Assert.Equal((TestSort.Name, true), (view.TestSort, view.TestSortDescending));
     }
 
     [Theory]
@@ -42,13 +42,13 @@ public sealed class TestTreeSortingTests
         string[] Names() => TestTreeBuilder.Build(suites, null, view, null)
             .SelectMany(n => n.Tests()).Select(t => t.FullyQualifiedName).ToArray();
 
-        (Names()).ShouldBe(["N.C.Alpha", "N.C.Beta", "N.C.Gamma"]);
+        Assert.Equal(["N.C.Alpha", "N.C.Beta", "N.C.Gamma"], Names());
         view.SortTestsBy(TestSort.Name);
-        (Names()).ShouldBe(["N.C.Gamma", "N.C.Beta", "N.C.Alpha"]);
+        Assert.Equal(["N.C.Gamma", "N.C.Beta", "N.C.Alpha"], Names());
         view.SortTestsBy(TestSort.Duration);
-        (Names()).ShouldBe(["N.C.Beta", "N.C.Gamma", "N.C.Alpha"]);
+        Assert.Equal(["N.C.Beta", "N.C.Gamma", "N.C.Alpha"], Names());
         view.SortTestsBy(TestSort.Duration);
-        (Names()).ShouldBe(["N.C.Alpha", "N.C.Gamma", "N.C.Beta"]);
+        Assert.Equal(["N.C.Alpha", "N.C.Gamma", "N.C.Beta"], Names());
     }
 
     [Fact]
@@ -64,10 +64,10 @@ public sealed class TestTreeSortingTests
         ];
 
         var roots = TestTreeBuilder.Build(suites, null, view, null);
-        (roots.Select(n => n.ExpansionKey)).ShouldBe(["pinned", "suite:Alpha", "suite:Beta"]);
+        Assert.Equal(["pinned", "suite:Alpha", "suite:Beta"], roots.Select(n => n.ExpansionKey));
         view.SortTestsBy(TestSort.Duration);
         roots = TestTreeBuilder.Build(suites, null, view, null);
-        (roots.Select(n => n.ExpansionKey)).ShouldBe(["pinned", "suite:Beta", "suite:Alpha"]);
+        Assert.Equal(["pinned", "suite:Beta", "suite:Alpha"], roots.Select(n => n.ExpansionKey));
     }
 
     [Fact]
@@ -81,11 +81,11 @@ public sealed class TestTreeSortingTests
 
         var roots = TestTreeBuilder.Build(suites, null, new ViewState(), null);
 
-        (roots.Select(node => node.ExpansionKey)).ShouldBe(["suite:One/Tests.csproj", "suite:Two/Tests.csproj"]);
-        (roots.Select(node => node.Label)).ShouldBe(["Tests (One/Tests.csproj)", "Tests (Two/Tests.csproj)"]);
+        Assert.Equal(["suite:One/Tests.csproj", "suite:Two/Tests.csproj"], roots.Select(node => node.ExpansionKey));
+        Assert.Equal(["Tests (One/Tests.csproj)", "Tests (Two/Tests.csproj)"], roots.Select(node => node.Label));
         var detail = NodeDetail.For(roots[1].ExpansionKey!, suites, suites, roots);
-        (detail!.Title).ShouldBe("Tests (Two/Tests.csproj)");
-        (detail.Run!.ProjectIds).ShouldBe(["Two/Tests.csproj"]);
+        Assert.Equal("Tests (Two/Tests.csproj)", detail!.Title);
+        Assert.Equal(["Two/Tests.csproj"], detail.Run!.ProjectIds);
     }
 
     [Fact]
@@ -98,10 +98,10 @@ public sealed class TestTreeSortingTests
         var overlay = TestTreeBuilder.WithLiveOverlay([first, second], [live]);
         var roots = TestTreeBuilder.Build(overlay, null, new ViewState(), null);
 
-        (roots.Select(n => n.ExpansionKey)).ShouldBe(["suite:One/Tests.csproj", "suite:Two/Tests.csproj"]);
-        (roots.Select(n => (n.Tests()).ShouldHaveSingleItem().Status)).ShouldBe([TestStatusDto.Running, TestStatusDto.Passed]);
+        Assert.Equal(["suite:One/Tests.csproj", "suite:Two/Tests.csproj"], roots.Select(n => n.ExpansionKey));
+        Assert.Equal([TestStatusDto.Running, TestStatusDto.Passed], roots.Select(n => Assert.Single(n.Tests()).Status));
         var view = new ViewState { SelectedTestProject = second.ProjectId, SelectedTestKey = "Shared.Test" };
-        (view.FindSelectedTest(overlay)).ShouldBeSameAs(second.Tests[0]);
+        Assert.Same(second.Tests[0], view.FindSelectedTest(overlay));
     }
 
     [Fact]
@@ -114,10 +114,10 @@ public sealed class TestTreeSortingTests
             Suite("Tests", Test("A.C.One", 40), Test("B.C.Two", 60), Test("A.C.Running", 1000, TestStatusDto.Running)),
         };
 
-        var root = (TestTreeBuilder.Build(suites, null, view, null)).ShouldHaveSingleItem();
-        (root.Children.Select(n => n.Label)).ShouldBe(["B", "A"]);
+        var root = Assert.Single(TestTreeBuilder.Build(suites, null, view, null));
+        Assert.Equal(["B", "A"], root.Children.Select(n => n.Label));
         var runningGroup = root.Children[1].Children[0];
-        (runningGroup.Children.Select(n => n.Label)).ShouldBe(["One", "Running"]);
+        Assert.Equal(["One", "Running"], runningGroup.Children.Select(n => n.Label));
     }
 
     [Fact]
@@ -129,6 +129,6 @@ public sealed class TestTreeSortingTests
             [Suite("Tests", Test("N.C.Passed", 100), Test("N.C.Failed", 1, TestStatusDto.Failed))],
             null, view, null);
 
-        (roots.Select(n => (n.Tests()).ShouldHaveSingleItem().Status)).ShouldBe([TestStatusDto.Failed, TestStatusDto.Passed]);
+        Assert.Equal([TestStatusDto.Failed, TestStatusDto.Passed], roots.Select(n => Assert.Single(n.Tests()).Status));
     }
 }

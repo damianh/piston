@@ -42,23 +42,22 @@ public sealed class TestRunnerServiceResourceTests
         {
             var name = Name(target);
             var execution = events.IndexOf($"execute {name}");
-            (execution >= 0).ShouldBeTrue(string.Join(", ", events));
+            Assert.True(execution >= 0, string.Join(", ", events));
             var acquisition = events.FindLastIndex(execution, e => e == $"acquire {name}");
             var release = events.FindIndex(execution, e => e == $"release {name}");
             var completion = events.IndexOf($"completed {name}");
-            (acquisition >= 0 && acquisition < execution && execution < release && release < completion).ShouldBeTrue(string.Join(", ", events));
+            Assert.True(acquisition >= 0 && acquisition < execution && execution < release && release < completion,
+                string.Join(", ", events));
         }
 
-        (gate.Resolved.Distinct().Order()).ShouldBe(targets.Order());
-        (result.Projects.Count).ShouldBe(targets.Length);
-        foreach (var r in completed)
-{
-    {
-            (r.Resources).ShouldNotBeNull();
-            (r.Resources.Needs.Keys).ShouldBe(["port:1"]);
-            (r.Resources.Wait!.State).ShouldBe(TestResourceWaitState.Acquired);
-        }
-};
+        Assert.Equal(targets.Order(), gate.Resolved.Distinct().Order());
+        Assert.Equal(targets.Length, result.Projects.Count);
+        Assert.All(completed, r =>
+        {
+            Assert.NotNull(r.Resources);
+            Assert.Equal(["port:1"], r.Resources.Needs.Keys);
+            Assert.Equal(TestResourceWaitState.Acquired, r.Resources.Wait!.State);
+        });
     }
 
     [Theory]
@@ -75,11 +74,8 @@ public sealed class TestRunnerServiceResourceTests
             OnProjectWaiting = (p, w) => waits.Enqueue((p, w)),
         });
 
-        (waits.Select(w => w.Project).Distinct().Order()).ShouldBe(targets.Order());
-        foreach (var w in waits)
-{
-    (w.Wait.State).ShouldBe(TestResourceWaitState.Waiting);
-};
+        Assert.Equal(targets.Order(), waits.Select(w => w.Project).Distinct().Order());
+        Assert.All(waits, w => Assert.Equal(TestResourceWaitState.Waiting, w.Wait.State));
     }
 
     [Theory]
@@ -117,10 +113,10 @@ public sealed class TestRunnerServiceResourceTests
         try
         {
             await scheduler.SettledAsync().WaitAsync(_ct);
-            (run.IsCompleted).ShouldBeFalse();
-            (acquired).ShouldBeEmpty();
-            (_events).Any(e => e.StartsWith("started ", StringComparison.Ordinal)).ShouldBeFalse();
-            (_events).Any(e => e.StartsWith("execute ", StringComparison.Ordinal)).ShouldBeFalse();
+            Assert.False(run.IsCompleted);
+            Assert.Empty(acquired);
+            Assert.DoesNotContain(_events, e => e.StartsWith("started ", StringComparison.Ordinal));
+            Assert.DoesNotContain(_events, e => e.StartsWith("execute ", StringComparison.Ordinal));
         }
         finally
         {
@@ -129,7 +125,7 @@ public sealed class TestRunnerServiceResourceTests
 
         _ = await run.WaitAsync(TimeSpan.FromSeconds(10), _ct);
         _ = await occupied.Completion.WaitAsync(_ct);
-        (acquired.Distinct().Order()).ShouldBe(targets.Order());
+        Assert.Equal(targets.Order(), acquired.Distinct().Order());
     }
 
     [Theory]
@@ -142,11 +138,8 @@ public sealed class TestRunnerServiceResourceTests
 
         var result = await RunAsync(sut, path, targets, new TestRunCallbacks());
 
-        (result.Projects.Count).ShouldBe(targets.Length);
-        foreach (var r in result.Projects)
-{
-    (r.Resources).ShouldBeNull();
-};
+        Assert.Equal(targets.Length, result.Projects.Count);
+        Assert.All(result.Projects, r => Assert.Null(r.Resources));
     }
 
     [Theory]
@@ -159,16 +152,14 @@ public sealed class TestRunnerServiceResourceTests
 
         var result = await RunAsync(sut, path, targets, new TestRunCallbacks());
 
-        foreach (var r in result.Projects)
-{
-    {
-            var resources = (r.Resources).ShouldBeOfType<TestProjectResources>();
-            (resources.Needs.UsesContainers).ShouldBeTrue();
-            (resources.Needs.Keys).ShouldBeEmpty();
-            (resources.Needs.Reasons).ShouldBe(["references Testcontainers"]);
-            (resources.Wait).ShouldBeNull();
-        }
-};
+        Assert.All(result.Projects, r =>
+        {
+            var resources = Assert.IsType<TestProjectResources>(r.Resources);
+            Assert.True(resources.Needs.UsesContainers);
+            Assert.Empty(resources.Needs.Keys);
+            Assert.Equal(["references Testcontainers"], resources.Needs.Reasons);
+            Assert.Null(resources.Wait);
+        });
     }
 
     [Theory]
@@ -182,15 +173,13 @@ public sealed class TestRunnerServiceResourceTests
 
         var result = await RunAsync(sut, path, targets, new TestRunCallbacks { OnProjectCompleted = completed.Enqueue });
 
-        (_events).Any(e => e.StartsWith("execute", StringComparison.Ordinal)).ShouldBeFalse();
-        (completed.Count).ShouldBe(targets.Length);
-        foreach (var r in result.Projects)
-{
-    {
-            (r.Crashed).ShouldBeTrue();
-            (r.RunnerError).Contains("resource lock unavailable", StringComparison.Ordinal).ShouldBeTrue();
-        }
-};
+        Assert.DoesNotContain(_events, e => e.StartsWith("execute", StringComparison.Ordinal));
+        Assert.Equal(targets.Length, completed.Count);
+        Assert.All(result.Projects, r =>
+        {
+            Assert.True(r.Crashed);
+            Assert.Contains("resource lock unavailable", r.RunnerError, StringComparison.Ordinal);
+        });
     }
 
     [Theory]
@@ -216,19 +205,10 @@ public sealed class TestRunnerServiceResourceTests
         {
         }
 
-        (_events).Any(e => e.StartsWith("execute", StringComparison.Ordinal)).ShouldBeFalse();
-        foreach (var r in completed)
-{
-    (r.Suites).ShouldBeEmpty();
-};
-        foreach (var r in completed)
-{
-    (r.Crashed).ShouldBeFalse();
-};
-        foreach (var r in result?.Projects ?? [])
-{
-    (r.RunnerError).ShouldBeNull();
-};
+        Assert.DoesNotContain(_events, e => e.StartsWith("execute", StringComparison.Ordinal));
+        Assert.All(completed, r => Assert.Empty(r.Suites));
+        Assert.All(completed, r => Assert.False(r.Crashed));
+        Assert.All(result?.Projects ?? [], r => Assert.Null(r.RunnerError));
     }
 
     private (ScheduledTestRunnerService Sut, string[] Targets, EngineScheduler Scheduler) Create(string path, FakeGate gate)

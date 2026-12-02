@@ -82,13 +82,13 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        var stamped = (run!.Projects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem();
-        (stamped.SourceBefore).ShouldNotBeNull();
-        (stamped.SourceAfter).ShouldBe(stamped.SourceBefore);
-        (stamped.Freshness).ShouldBe(ResultFreshness.Current);
-        var unknown = (run.Projects).Where(p => p.ProjectPath == Projects[1]).ShouldHaveSingleItem();
-        (unknown.SourceBefore).ShouldBeNull();
-        (unknown.Freshness).ShouldBe(ResultFreshness.Unknown);
+        var stamped = Assert.Single(run!.Projects, p => p.ProjectPath == Projects[0]);
+        Assert.NotNull(stamped.SourceBefore);
+        Assert.Equal(stamped.SourceBefore, stamped.SourceAfter);
+        Assert.Equal(ResultFreshness.Current, stamped.Freshness);
+        var unknown = Assert.Single(run.Projects, p => p.ProjectPath == Projects[1]);
+        Assert.Null(unknown.SourceBefore);
+        Assert.Equal(ResultFreshness.Unknown, unknown.Freshness);
     }
 
     [Theory]
@@ -97,17 +97,18 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
     public async Task InterruptedProjectMakesFullRunIncompleteAndPreservesPriorResults(bool superseded, ProjectRunStatus expected)
     {
         await StartAndWaitForStartupRunAsync();
-        var oldA = (_state.TestSuites).Where(suite => suite.ProjectId == TestProjectNames.ProjectId(_root, Projects[0])).ShouldHaveSingleItem();
+        var oldA = Assert.Single(_state.TestSuites,
+            suite => suite.ProjectId == TestProjectNames.ProjectId(_root, Projects[0]));
         _ = (superseded ? _runner.SupersededProjects : _runner.CancelledProjects).Add(Projects[0]);
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Incomplete);
-        ((run.Projects).Where(project => project.ProjectPath == Projects[0]).ShouldHaveSingleItem().Status).ShouldBe(expected);
-        ((run.Projects).Where(project => project.ProjectPath == Projects[1]).ShouldHaveSingleItem().Status).ShouldBe(ProjectRunStatus.Completed);
-        ((_state.TestSuites).Where(suite => suite.ProjectId == oldA.ProjectId).ShouldHaveSingleItem()).ShouldBe(oldA);
-        (run.Suites).Any(suite => suite.ProjectId == TestProjectNames.ProjectId(_root, Projects[1])).ShouldBeTrue();
-        (run.Suites).Any(suite => suite.ProjectId == oldA.ProjectId).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Incomplete, run!.Status);
+        Assert.Equal(expected, Assert.Single(run.Projects, project => project.ProjectPath == Projects[0]).Status);
+        Assert.Equal(ProjectRunStatus.Completed, Assert.Single(run.Projects, project => project.ProjectPath == Projects[1]).Status);
+        Assert.Equal(oldA, Assert.Single(_state.TestSuites, suite => suite.ProjectId == oldA.ProjectId));
+        Assert.Contains(run.Suites, suite => suite.ProjectId == TestProjectNames.ProjectId(_root, Projects[1]));
+        Assert.DoesNotContain(run.Suites, suite => suite.ProjectId == oldA.ProjectId);
     }
 
     [Fact]
@@ -127,11 +128,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        var project = (run!.Projects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem();
-        (project.SourceBefore).ShouldNotBeNull();
-        (project.SourceAfter).ShouldNotBeNull();
-        (project.SourceAfter).ShouldNotBe(project.SourceBefore);
-        (project.Freshness).ShouldBe(ResultFreshness.Stale);
+        var project = Assert.Single(run!.Projects, p => p.ProjectPath == Projects[0]);
+        Assert.NotNull(project.SourceBefore);
+        Assert.NotNull(project.SourceAfter);
+        Assert.NotEqual(project.SourceBefore, project.SourceAfter);
+        Assert.Equal(ResultFreshness.Stale, project.Freshness);
     }
 
     [Fact]
@@ -155,10 +156,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        var project = (run!.Projects).Where(p => p.ProjectPath == Projects[0]).ShouldHaveSingleItem();
-        (project.SourceBefore).ShouldNotBeNull();
-        (project.SourceAfter).ShouldBeNull();
-        (project.Freshness).ShouldBe(ResultFreshness.Unknown);
+        var project = Assert.Single(run!.Projects, p => p.ProjectPath == Projects[0]);
+        Assert.NotNull(project.SourceBefore);
+        Assert.Null(project.SourceAfter);
+        Assert.Equal(ResultFreshness.Unknown, project.Freshness);
     }
 
     [Fact]
@@ -170,11 +171,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Completed);
-        foreach (var project in run.Projects)
-{
-    (project.Status).ShouldBe(ProjectRunStatus.Completed);
-};
+        Assert.Equal(TestRunStatus.Completed, run!.Status);
+        Assert.All(run.Projects, project => Assert.Equal(ProjectRunStatus.Completed, project.Status));
     }
 
     [Fact]
@@ -189,14 +187,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.SourceBefore).ShouldNotBeNull();
-        (run.SourceAfter).ShouldBeNull();
-        (run.Status).ShouldBe(TestRunStatus.Incomplete);
-        foreach (var outcome in run.Projects)
-{
-    (outcome.Status).ShouldBe(ProjectRunStatus.Superseded);
-};
-        (run.Suites).ShouldBeEmpty();
+        Assert.NotNull(run!.SourceBefore);
+        Assert.Null(run.SourceAfter);
+        Assert.Equal(TestRunStatus.Incomplete, run.Status);
+        Assert.All(run.Projects, outcome => Assert.Equal(ProjectRunStatus.Superseded, outcome.Status));
+        Assert.Empty(run.Suites);
     }
 
     [Fact]
@@ -209,10 +204,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         try
         {
             await _orchestrator.StartAsync(SolutionPath);
-            (notified).ShouldNotBeNull();
-            (notified.Status).ShouldBe(TestRunStatus.Running);
-            (notified.Context).ShouldBeNull();
-            (_state.LastRun).ShouldBeNull();
+            Assert.NotNull(notified);
+            Assert.Equal(TestRunStatus.Running, notified.Status);
+            Assert.Null(notified.Context);
+            Assert.Null(_state.LastRun);
         }
         finally
         {
@@ -229,8 +224,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _state.StateChanged += FailNotification;
         try
         {
-            var error = await (() => _orchestrator.RequestRunAsync()).ShouldThrowExactlyAsync<InvalidOperationException>();
-            (error.Message).ShouldBe("Notification failed.");
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => _orchestrator.RequestRunAsync());
+            Assert.Equal("Notification failed.", error.Message);
         }
         finally
         {
@@ -238,7 +234,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         }
 
         var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        Assert.Equal(TestRunStatus.Completed, run!.Status);
     }
 
     [Fact]
@@ -249,9 +245,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Context!.WorkingDirectory).ShouldBe(_root);
-        (run.Context.TestWorkingDirectories![Projects[0]]).ShouldBe(TestProcessRunner.WorkingDirectoryFor(Projects[0]) ?? Environment.CurrentDirectory);
-        (run.Context.TestWorkingDirectories[Projects[1]]).ShouldBe(_root);
+        Assert.Equal(_root, run!.Context!.WorkingDirectory);
+        Assert.Equal(TestProcessRunner.WorkingDirectoryFor(Projects[0]) ?? Environment.CurrentDirectory, run.Context.TestWorkingDirectories![Projects[0]]);
+        Assert.Equal(_root, run.Context.TestWorkingDirectories[Projects[1]]);
     }
 
     [Theory]
@@ -317,7 +313,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _orchestrator.ResultsStore = store;
         _state.StateChanged += () =>
         {
-            (_state.LastRun?.Restored ?? false).ShouldBeFalse();
+            Assert.False(_state.LastRun?.Restored ?? false);
             foreach (var result in _state.TestSuites.SelectMany(s => s.Tests))
             {
                 _ = result.FullyQualifiedName.Length;
@@ -333,8 +329,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         await StartAndWaitForStartupRunAsync();
 
-        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Completed);
-        (_state.TestSuites).Any(suite => suite.Restored).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Completed, _state.LastRun!.Status);
+        Assert.DoesNotContain(_state.TestSuites, suite => suite.Restored);
     }
 
     [Fact]
@@ -354,8 +350,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _state.TestSuites = new SnapshotCaptureSuites(_state.TestSuites, () =>
         {
             capturing.SetResult();
-            (runRecordsLock.IsHeldByCurrentThread).ShouldBeTrue("Snapshot capture must share ClearResults' run-record lock.");
-            (releaseCapture.Wait(TimeSpan.FromSeconds(10), _ct)).ShouldBeTrue();
+            Assert.True(runRecordsLock.IsHeldByCurrentThread, "Snapshot capture must share ClearResults' run-record lock.");
+            Assert.True(releaseCapture.Wait(TimeSpan.FromSeconds(10), _ct));
         });
         _build.Fail = true;
         var completion = Task.Run(() => _orchestrator.RequestRunAsync(), _ct);
@@ -371,7 +367,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
             }, _ct);
             await clearing.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            (await Task.WhenAny(clear, Task.Delay(TimeSpan.FromMilliseconds(200), _ct))).ShouldNotBeSameAs(clear);
+            Assert.NotSame(clear, await Task.WhenAny(clear, Task.Delay(TimeSpan.FromMilliseconds(200), _ct)));
         }
         finally
         {
@@ -384,8 +380,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         }
 
         store.Dispose();
-        (_state.TestSuites).ShouldBeEmpty();
-        (store.TryLoad()).ShouldBeNull();
+        Assert.Empty(_state.TestSuites);
+        Assert.Null(store.TryLoad());
     }
 
     [Theory]
@@ -415,7 +411,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
             }
 
             paused.SetResult();
-            (release.Wait(TimeSpan.FromSeconds(10), _ct)).ShouldBeTrue();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10), _ct));
         }
 
         _runner.Attachments = _ => new PausingAttachments(
@@ -436,7 +432,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         try
         {
             await paused.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            (Directory.EnumerateFiles(Path.Combine(_root, ".piston", "artifacts"), "*", SearchOption.AllDirectories)).Any(file => File.ReadAllText(file) == "first").ShouldBeTrue();
+            Assert.Contains(Directory.EnumerateFiles(Path.Combine(_root, ".piston", "artifacts"), "*", SearchOption.AllDirectories),
+                file => File.ReadAllText(file) == "first");
             var clearing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             clear = Task.Run(() =>
             {
@@ -444,7 +441,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
                 _orchestrator.ClearResults(_root);
             }, _ct);
             await clearing.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            (await Task.WhenAny(clear, Task.Delay(200, _ct))).ShouldNotBeSameAs(clear);
+            Assert.NotSame(clear, await Task.WhenAny(clear, Task.Delay(200, _ct)));
         }
         finally
         {
@@ -457,31 +454,29 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
             }
         }
 
-        (_state.TestSuites).ShouldBeEmpty();
-        (Directory.Exists(Path.Combine(_root, ".piston", "artifacts"))).ShouldBeFalse();
+        Assert.Empty(_state.TestSuites);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".piston", "artifacts")));
         var run = _state.LastRun!;
-        ((run.Tests).Where(test => test.FullyQualifiedName == "A.Tests.Test1").ShouldHaveSingleItem().Status).ShouldBe(pauseDuringRetry ? TestStatus.Passed : TestStatus.Failed);
+        Assert.Equal(pauseDuringRetry ? TestStatus.Passed : TestStatus.Failed,
+            Assert.Single(run.Tests, test => test.FullyQualifiedName == "A.Tests.Test1").Status);
         var attachments = run.Tests.SelectMany(test => test.Attachments).ToList();
-        (attachments).ShouldNotBeEmpty();
-        (attachments.Select(attachment => attachment.Index).Distinct().Count()).ShouldBe(attachments.Count);
-        foreach (var attachment in _state.RecentRuns.SelectMany(record => record.Tests).SelectMany(test => test.Attachments))
-{
-    {
-            (attachment.Retained).ShouldBeFalse();
-            (attachment.Path).ShouldBeNull();
-            (attachment.NotRetainedReason).Contains("cleared", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
-        }
-};
+        Assert.NotEmpty(attachments);
+        Assert.Equal(attachments.Count, attachments.Select(attachment => attachment.Index).Distinct().Count());
+        Assert.All(_state.RecentRuns.SelectMany(record => record.Tests).SelectMany(test => test.Attachments), attachment =>
+        {
+            Assert.False(attachment.Retained);
+            Assert.Null(attachment.Path);
+            Assert.Contains("cleared", attachment.NotRetainedReason, StringComparison.OrdinalIgnoreCase);
+        });
 
         _runner.DuringRun = null;
         var later = await _orchestrator.RequestRunAsync();
-        foreach (var attachment in later!.Tests.SelectMany(test => test.Attachments))
-{
-    {
-            (attachment.Retained).ShouldBeTrue();
-            (File.ReadAllText(_orchestrator.ArtifactStore.Resolve(attachment)!)).ShouldBe(File.ReadAllText(attachment.OriginalPath!));
-        }
-};
+        Assert.All(later!.Tests.SelectMany(test => test.Attachments), attachment =>
+        {
+            Assert.True(attachment.Retained);
+            Assert.Equal(File.ReadAllText(attachment.OriginalPath!),
+                File.ReadAllText(_orchestrator.ArtifactStore.Resolve(attachment)!));
+        });
     }
 
     private sealed class PausingAttachments(IReadOnlyList<TestAttachment> attachments, Action? pause) : IReadOnlyList<TestAttachment>
@@ -535,22 +530,19 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _build.Fail = true;
         await StartAndWaitForStartupRunAsync();
 
-        (_state.LastRun!.Status).ShouldBe(TestRunStatus.BuildFailed);
-        foreach (var suite in _state.TestSuites)
-{
-    (suite.Restored).ShouldBeTrue();
-};
-        (_state.VerifiedSinceChangeCount).ShouldBe(0);
-        (_state.LastFileChangeTime).ShouldBeNull();
+        Assert.Equal(TestRunStatus.BuildFailed, _state.LastRun!.Status);
+        Assert.All(_state.TestSuites, suite => Assert.True(suite.Restored));
+        Assert.Equal(0, _state.VerifiedSinceChangeCount);
+        Assert.Null(_state.LastFileChangeTime);
 
         _build.Fail = false;
         var run = await _orchestrator.RunSelectedAsync(new TestSelection([TestProjectNames.ProjectId(_root, Projects[0])]));
 
-        (run.Status).ShouldBe(TestRunStatus.Completed);
-        ((_state.TestSuites).Where(suite => suite.Name == "A.Tests").ShouldHaveSingleItem().Restored).ShouldBeFalse();
-        ((_state.TestSuites).Where(suite => suite.Name == "B.Tests").ShouldHaveSingleItem().Restored).ShouldBeTrue();
-        (_state.VerifiedSinceChangeCount).ShouldBe(1);
-        (_state.LastFileChangeTime).ShouldBeNull();
+        Assert.Equal(TestRunStatus.Completed, run.Status);
+        Assert.False(Assert.Single(_state.TestSuites, suite => suite.Name == "A.Tests").Restored);
+        Assert.True(Assert.Single(_state.TestSuites, suite => suite.Name == "B.Tests").Restored);
+        Assert.Equal(1, _state.VerifiedSinceChangeCount);
+        Assert.Null(_state.LastFileChangeTime);
     }
 
     [Fact]
@@ -596,21 +588,21 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         {
             await _orchestrator.StartAsync(SolutionPath);
 
-            (_state.LastRun!.Restored).ShouldBeTrue();
-            (_state.LastRun.Sequence).ShouldBe(0);
-            (_state.LastRun.Freshness).ShouldBe(ResultFreshness.Unknown);
-            (_state.LastRun.IsCurrentFullResult).ShouldBeFalse();
-            ((_state.TestSuites).ShouldHaveSingleItem().Restored).ShouldBeTrue();
-            (_state.FindRun("previous-run")!.RunId).ShouldBe("previous-run");
+            Assert.True(_state.LastRun!.Restored);
+            Assert.Equal(0, _state.LastRun.Sequence);
+            Assert.Equal(ResultFreshness.Unknown, _state.LastRun.Freshness);
+            Assert.False(_state.LastRun.IsCurrentFullResult);
+            Assert.True(Assert.Single(_state.TestSuites).Restored);
+            Assert.Equal("previous-run", _state.FindRun("previous-run")!.RunId);
 
             _ = releaseGraph.TrySetResult();
             await WaitForAsync(() => _state.LastRun is { RunId: not "previous-run", Status: TestRunStatus.Completed });
 
-            (_state.LastRun!.Restored).ShouldBeFalse();
-            (_state.LastRun.Freshness).ShouldBe(ResultFreshness.Current);
-            (_state.LastRun.Sequence).ShouldBe(1);
-            (_state.LastRun.FixedTests).Any(result => result.Key == "A.Tests.Test1").ShouldBeTrue();
-            (_state.TestSuites).Any(suite => suite.Restored).ShouldBeFalse();
+            Assert.False(_state.LastRun!.Restored);
+            Assert.Equal(ResultFreshness.Current, _state.LastRun.Freshness);
+            Assert.Equal(1, _state.LastRun.Sequence);
+            Assert.Contains(_state.LastRun.FixedTests, result => result.Key == "A.Tests.Test1");
+            Assert.DoesNotContain(_state.TestSuites, suite => suite.Restored);
         }
         finally
         {
@@ -638,10 +630,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Cancelled);
-        (run.Freshness).ShouldBe(ResultFreshness.Stale);
-        (run.SourceAfter).ShouldBe(SourceFingerprinter.Compute(_root));
-        (terminal).ShouldBeSameAs(run);
+        Assert.Equal(TestRunStatus.Cancelled, run!.Status);
+        Assert.Equal(ResultFreshness.Stale, run.Freshness);
+        Assert.Equal(SourceFingerprinter.Compute(_root), run.SourceAfter);
+        Assert.Same(run, terminal);
     }
 
     [Fact]
@@ -658,11 +650,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         };
         _runner.DuringRun = () => throw new InvalidOperationException("runner fault");
 
-        _ = await (() => _orchestrator.RequestRunAsync()).ShouldThrowExactlyAsync<InvalidOperationException>();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _orchestrator.RequestRunAsync());
 
-        (terminal!.Status).ShouldBe(TestRunStatus.Faulted);
-        (terminal.SourceAfter).ShouldBe(SourceFingerprinter.Compute(_root));
-        (terminal.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Faulted, terminal!.Status);
+        Assert.Equal(SourceFingerprinter.Compute(_root), terminal.SourceAfter);
+        Assert.False(terminal.IsCurrentFullResult);
     }
 
     [Fact]
@@ -672,27 +664,21 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run).ShouldNotBeNull();
-        (run.Trigger).ShouldBe(TestRunTrigger.Forced);
-        (run.Status).ShouldBe(TestRunStatus.Completed);
-        (run.Scope).ShouldBe(TestRunScope.Full);
-        (run.IsFiltered).ShouldBeFalse();
-        (run.Freshness).ShouldBe(ResultFreshness.Current);
-        (run.IsCurrentFullResult).ShouldBeTrue();
-        (run.SourceBefore).ShouldBe(SourceFingerprinter.Compute(_root));
-        (run.SourceAfter).ShouldBe(run.SourceBefore);
-        (run.Context!.TestProjects).ShouldBe(Projects);
-        (run.Tests.Select(t => t.FullyQualifiedName).Order()).ShouldBe(["A.Tests.Test1", "B.Tests.Test1"]);
-        foreach (var s in run.Suites)
-{
-    (s.RunId).ShouldBe(run.RunId);
-};
-        foreach (var p in run.Projects)
-{
-    (p.Status).ShouldBe(ProjectRunStatus.Completed);
-};
-        (_state.LastRun).ShouldBeSameAs(run);
-        (_state.CurrentRun).ShouldBeNull();
+        Assert.NotNull(run);
+        Assert.Equal(TestRunTrigger.Forced, run.Trigger);
+        Assert.Equal(TestRunStatus.Completed, run.Status);
+        Assert.Equal(TestRunScope.Full, run.Scope);
+        Assert.False(run.IsFiltered);
+        Assert.Equal(ResultFreshness.Current, run.Freshness);
+        Assert.True(run.IsCurrentFullResult);
+        Assert.Equal(SourceFingerprinter.Compute(_root), run.SourceBefore);
+        Assert.Equal(run.SourceBefore, run.SourceAfter);
+        Assert.Equal(Projects, run.Context!.TestProjects);
+        Assert.Equal(["A.Tests.Test1", "B.Tests.Test1"], run.Tests.Select(t => t.FullyQualifiedName).Order());
+        Assert.All(run.Suites, s => Assert.Equal(run.RunId, s.RunId));
+        Assert.All(run.Projects, p => Assert.Equal(ProjectRunStatus.Completed, p.Status));
+        Assert.Same(run, _state.LastRun);
+        Assert.Null(_state.CurrentRun);
     }
 
     [Fact]
@@ -703,16 +689,13 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run).ShouldNotBeNull();
-        (run.Status).ShouldBe(TestRunStatus.Incomplete);
-        (run.Freshness).ShouldBe(ResultFreshness.Stale);
-        foreach (var project in run.Projects)
-{
-    (project.Status).ShouldBe(ProjectRunStatus.Superseded);
-};
-        (run.SourceAfter).ShouldNotBe(run.SourceBefore);
-        (run.SourceAfter).ShouldBe(SourceFingerprinter.Compute(_root));
-        (run.IsCurrentFullResult).ShouldBeFalse();
+        Assert.NotNull(run);
+        Assert.Equal(TestRunStatus.Incomplete, run.Status);
+        Assert.Equal(ResultFreshness.Stale, run.Freshness);
+        Assert.All(run.Projects, project => Assert.Equal(ProjectRunStatus.Superseded, project.Status));
+        Assert.NotEqual(run.SourceBefore, run.SourceAfter);
+        Assert.Equal(SourceFingerprinter.Compute(_root), run.SourceAfter);
+        Assert.False(run.IsCurrentFullResult);
     }
 
     [Fact]
@@ -728,9 +711,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         await WaitForAsync(() => _state.LastRun is { Trigger: TestRunTrigger.Startup });
 
         var run = _state.LastRun!;
-        (run.Freshness).ShouldBe(ResultFreshness.Current);
-        (run.SourceBefore).ShouldBe(SourceFingerprinter.Compute(scope));
-        (run.SourceAfter).ShouldBe(run.SourceBefore);
+        Assert.Equal(ResultFreshness.Current, run.Freshness);
+        Assert.Equal(SourceFingerprinter.Compute(scope), run.SourceBefore);
+        Assert.Equal(run.SourceBefore, run.SourceAfter);
     }
 
     [Fact]
@@ -742,9 +725,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Freshness).ShouldBe(ResultFreshness.Current);
-        (run.SourceBefore).ShouldBe(SourceFingerprinter.Compute(_root));
-        (run.SourceAfter).ShouldBe(SourceFingerprinter.Compute(scope));
+        Assert.Equal(ResultFreshness.Current, run!.Freshness);
+        Assert.Equal(SourceFingerprinter.Compute(_root), run.SourceBefore);
+        Assert.Equal(SourceFingerprinter.Compute(scope), run.SourceAfter);
     }
 
     [Fact]
@@ -761,8 +744,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Freshness).ShouldBe(ResultFreshness.Stale);
-        (run.SourceAfter).ShouldBe(SourceFingerprinter.Compute(widened));
+        Assert.Equal(ResultFreshness.Stale, run!.Freshness);
+        Assert.Equal(SourceFingerprinter.Compute(widened), run.SourceAfter);
     }
 
     [Fact]
@@ -783,9 +766,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run.SourceAfter).ShouldBe(run!.SourceBefore);
-        (run.Freshness).ShouldBe(ResultFreshness.Stale);
-        (run.FreshnessReason).ShouldBe("Source inputs changed during the run.");
+        Assert.Equal(run!.SourceBefore, run.SourceAfter);
+        Assert.Equal(ResultFreshness.Stale, run.Freshness);
+        Assert.Equal("Source inputs changed during the run.", run.FreshnessReason);
     }
 
     [Fact]
@@ -803,8 +786,8 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Freshness).ShouldBe(ResultFreshness.Current);
-        (run.SourceBefore).ShouldBe(SourceFingerprinter.Compute(refreshed));
+        Assert.Equal(ResultFreshness.Current, run!.Freshness);
+        Assert.Equal(SourceFingerprinter.Compute(refreshed), run.SourceBefore);
     }
 
     private SourceInputScope CreateProjectScope()
@@ -828,11 +811,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run).ShouldNotBeNull();
-        (run.Status).ShouldBe(TestRunStatus.Cancelled);
-        (run.Freshness).ShouldBe(ResultFreshness.Stale);
-        (run.SourceChangeObserved).ShouldBeTrue();
-        (run.IsCurrentFullResult).ShouldBeFalse();
+        Assert.NotNull(run);
+        Assert.Equal(TestRunStatus.Cancelled, run.Status);
+        Assert.Equal(ResultFreshness.Stale, run.Freshness);
+        Assert.True(run.SourceChangeObserved);
+        Assert.False(run.IsCurrentFullResult);
     }
 
     [Fact]
@@ -846,16 +829,16 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         await WaitForAsync(() => _state.LastRun is { Trigger: TestRunTrigger.FileChange });
         var selective = _state.LastRun!;
 
-        (selective.Status).ShouldBe(TestRunStatus.Completed);
-        (selective.Scope).ShouldBe(TestRunScope.Selective);
-        (selective.IsFullScope).ShouldBeFalse();
-        (selective.IsCurrentFullResult).ShouldBeFalse();
-        (selective.Tests.Select(t => t.FullyQualifiedName)).ShouldBe(["A.Tests.Test1"]);
+        Assert.Equal(TestRunStatus.Completed, selective.Status);
+        Assert.Equal(TestRunScope.Selective, selective.Scope);
+        Assert.False(selective.IsFullScope);
+        Assert.False(selective.IsCurrentFullResult);
+        Assert.Equal(["A.Tests.Test1"], selective.Tests.Select(t => t.FullyQualifiedName));
 
         // The aggregate still shows both projects, but each suite is attributed to the run that produced it.
-        (_state.TestSuites.Count).ShouldBe(2);
-        (_state.TestSuites).Any(s => s.RunId == full!.RunId).ShouldBeTrue();
-        (_state.TestSuites).Any(s => s.RunId == selective.RunId).ShouldBeTrue();
+        Assert.Equal(2, _state.TestSuites.Count);
+        Assert.Contains(_state.TestSuites, s => s.RunId == full!.RunId);
+        Assert.Contains(_state.TestSuites, s => s.RunId == selective.RunId);
     }
 
     [Fact]
@@ -873,12 +856,12 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         await WaitForAsync(() => _state.LastRun is { Trigger: TestRunTrigger.FileChange });
         var fixedRun = _state.LastRun!;
 
-        (broken!.ChangedFiles).ShouldBeEmpty();
-        (broken.NewlyFailingTests).ShouldBe([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }]);
-        (broken.FixedTests).ShouldBeEmpty();
-        (fixedRun.ChangedFiles).ShouldBe([code]);
-        (fixedRun.FixedTests).ShouldBe([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }]);
-        (fixedRun.NewlyFailingTests).ShouldBeEmpty();
+        Assert.Empty(broken!.ChangedFiles);
+        Assert.Equal([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }], broken.NewlyFailingTests);
+        Assert.Empty(broken.FixedTests);
+        Assert.Equal([code], fixedRun.ChangedFiles);
+        Assert.Equal([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }], fixedRun.FixedTests);
+        Assert.Empty(fixedRun.NewlyFailingTests);
     }
 
     [Fact]
@@ -891,11 +874,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _runner.FailingTest = "A.Tests.Test1";
         var afterClear = await _orchestrator.RequestRunAsync();
 
-        (_state.SessionTimeline[0].NoEarlierResults).ShouldBeTrue();
-        (compared!.NoEarlierResults).ShouldBeFalse();
-        (afterClear!.NoEarlierResults).ShouldBeTrue();
-        (afterClear.NewlyFailingTests).ShouldBeEmpty();
-        (_state.SessionTimeline[^1].NoEarlierResults).ShouldBeTrue();
+        Assert.True(_state.SessionTimeline[0].NoEarlierResults);
+        Assert.False(compared!.NoEarlierResults);
+        Assert.True(afterClear!.NoEarlierResults);
+        Assert.Empty(afterClear.NewlyFailingTests);
+        Assert.True(_state.SessionTimeline[^1].NoEarlierResults);
     }
 
     [Fact]
@@ -913,22 +896,22 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         var fixedRun = await _orchestrator.RequestRunAsync();
 
         var timeline = _state.SessionTimeline;
-        (timeline.Count).ShouldBe(3);
+        Assert.Equal(3, timeline.Count);
         var (startup, broken, fixedEntry) = (timeline[0], timeline[1], timeline[2]);
-        (startup.Trigger).ShouldBe(TestRunTrigger.Startup);
-        (broken.Trigger).ShouldBe(TestRunTrigger.FileChange);
-        (broken.ChangedFiles).ShouldBe([code]);
-        (broken.ChangedFileCount).ShouldBe(1);
-        (broken.SourceBefore).ShouldNotBe(startup.SourceAfter);
-        (broken.NewlyFailingTests).ShouldBe([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }]);
-        (broken.Failed).ShouldBe(1);
-        (broken.BuildStatus).ShouldBe(BuildStatus.Succeeded);
-        (fixedEntry.RunId).ShouldBe(fixedRun!.RunId);
-        (fixedEntry.FixedTests).ShouldBe([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }]);
-        (fixedEntry.SourceBefore).ShouldBe(broken.SourceAfter);
-        (fixedEntry.InRunHistory).ShouldBeFalse();
-        (timeline.Zip(timeline.Skip(1)).All(p => p.First.Sequence < p.Second.Sequence)).ShouldBeTrue();
-        (_state.SessionTimelineRevision).ShouldBe(3);
+        Assert.Equal(TestRunTrigger.Startup, startup.Trigger);
+        Assert.Equal(TestRunTrigger.FileChange, broken.Trigger);
+        Assert.Equal([code], broken.ChangedFiles);
+        Assert.Equal(1, broken.ChangedFileCount);
+        Assert.NotEqual(startup.SourceAfter, broken.SourceBefore);
+        Assert.Equal([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }], broken.NewlyFailingTests);
+        Assert.Equal(1, broken.Failed);
+        Assert.Equal(BuildStatus.Succeeded, broken.BuildStatus);
+        Assert.Equal(fixedRun!.RunId, fixedEntry.RunId);
+        Assert.Equal([new("A.Tests", "A.Tests.Test1") { ProjectId = TestProjectNames.ProjectId(_root, Projects[0]) }], fixedEntry.FixedTests);
+        Assert.Equal(broken.SourceAfter, fixedEntry.SourceBefore);
+        Assert.False(fixedEntry.InRunHistory);
+        Assert.True(timeline.Zip(timeline.Skip(1)).All(p => p.First.Sequence < p.Second.Sequence));
+        Assert.Equal(3, _state.SessionTimelineRevision);
     }
 
     [Fact]
@@ -941,9 +924,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         await StartAndWaitForStartupRunAsync();
 
         var run = _state.LastRun!;
-        (run.Context!.TestProjects).ShouldBe(Projects);
-        (run.Context.TestWorkingDirectories!.Keys.Order(StringComparer.Ordinal)).ShouldBe(Projects);
-        (_state.TestSuites.Select(s => s.Name).Order(StringComparer.Ordinal)).ShouldBe(["A.Tests", "B.Tests"]);
+        Assert.Equal(Projects, run.Context!.TestProjects);
+        Assert.Equal(Projects, run.Context.TestWorkingDirectories!.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["A.Tests", "B.Tests"], _state.TestSuites.Select(s => s.Name).Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -960,7 +943,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _impact.TestProjects = [Projects[0]];
         _impact.TestProjectsAfterRestore = [Projects[0], restoredProject];
         _build.DuringBuild = () =>
-            ((history.GetTestHistory("Shared.Test")).ShouldHaveSingleItem().ProjectId).ShouldBe(legacyName);
+            Assert.Equal(legacyName, Assert.Single(history.GetTestHistory("Shared.Test")).ProjectId);
 
         try
         {
@@ -969,11 +952,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
             var migrated = history.GetTestHistory("Shared.Test");
             if (ambiguous)
             {
-                (migrated).ShouldBeEmpty();
+                Assert.Empty(migrated);
             }
             else
             {
-                ((migrated).ShouldHaveSingleItem().ProjectId).ShouldBe(TestProjectNames.ProjectId(_root, restoredProject));
+                Assert.Equal(TestProjectNames.ProjectId(_root, restoredProject), Assert.Single(migrated).ProjectId);
             }
         }
         finally
@@ -1004,17 +987,18 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
             await StartAndWaitForStartupRunAsync();
             history.Save();
 
-            (File.ReadAllText(location.FilePath)).ShouldBe(original);
-            ((history.GetTestHistory("Shared.Test")).ShouldHaveSingleItem().ProjectId).ShouldBe("A.Tests");
+            Assert.Equal(original, File.ReadAllText(location.FilePath));
+            Assert.Equal("A.Tests", Assert.Single(history.GetTestHistory("Shared.Test")).ProjectId);
             if (!buildFails)
             {
-                (messages).Any(m => m.Contains("waiting for complete project discovery", StringComparison.Ordinal)).ShouldBeTrue();
+                Assert.Contains(messages, m => m.Contains("waiting for complete project discovery", StringComparison.Ordinal));
             }
 
             _impact.ProjectDiscoveryComplete = true;
             _build.Fail = false;
             _ = await _orchestrator.RequestRunAsync();
-            ((history.GetTestHistory("Shared.Test")).ShouldHaveSingleItem().ProjectId).ShouldBe(TestProjectNames.ProjectId(_root, Projects[0]));
+            Assert.Equal(TestProjectNames.ProjectId(_root, Projects[0]),
+                Assert.Single(history.GetTestHistory("Shared.Test")).ProjectId);
         }
         finally
         {
@@ -1054,15 +1038,15 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run).ShouldNotBeNull();
+        Assert.NotNull(run);
         // A filter that selects nothing in a project is not a failure, but the run is still ineligible.
-        (run.Status).ShouldBe(TestRunStatus.Completed);
-        (run.Scope).ShouldBe(TestRunScope.Full);
-        (run.IsFiltered).ShouldBeTrue();
-        (run.IsFullScope).ShouldBeFalse();
-        (run.IsCurrentFullResult).ShouldBeFalse();
-        (run.Context!.EffectiveFilter).ShouldBe("FullyQualifiedName~A");
-        (_runner.LastFilter).ShouldBe("FullyQualifiedName~A");
+        Assert.Equal(TestRunStatus.Completed, run.Status);
+        Assert.Equal(TestRunScope.Full, run.Scope);
+        Assert.True(run.IsFiltered);
+        Assert.False(run.IsFullScope);
+        Assert.False(run.IsCurrentFullResult);
+        Assert.Equal("FullyQualifiedName~A", run.Context!.EffectiveFilter);
+        Assert.Equal("FullyQualifiedName~A", _runner.LastFilter);
     }
 
     [Fact]
@@ -1075,19 +1059,13 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _runner.FailingTest = "B.Tests.Test1";
         var second = await _orchestrator.RequestRunAsync();
 
-        (new[] { startup.RunId, first!.RunId, second!.RunId }.Distinct().Count()).ShouldBe(3);
-        (second.Sequence > first.Sequence).ShouldBeTrue();
-        (second.EngineInstanceId).ShouldBe(first.EngineInstanceId);
-        foreach (var t in first.Tests)
-{
-    (t.Status).ShouldBe(TestStatus.Passed);
-};
-        (second.Tests).Any(t => t is { FullyQualifiedName: "B.Tests.Test1", Status: TestStatus.Failed }).ShouldBeTrue();
-        (_state.FindRun(first.RunId)).ShouldBeSameAs(first);
-        foreach (var s in _state.TestSuites)
-{
-    (s.RunId).ShouldBe(second.RunId);
-};
+        Assert.Equal(3, new[] { startup.RunId, first!.RunId, second!.RunId }.Distinct().Count());
+        Assert.True(second.Sequence > first.Sequence);
+        Assert.Equal(first.EngineInstanceId, second.EngineInstanceId);
+        Assert.All(first.Tests, t => Assert.Equal(TestStatus.Passed, t.Status));
+        Assert.Contains(second.Tests, t => t is { FullyQualifiedName: "B.Tests.Test1", Status: TestStatus.Failed });
+        Assert.Same(first, _state.FindRun(first.RunId));
+        Assert.All(_state.TestSuites, s => Assert.Equal(second.RunId, s.RunId));
     }
 
     [Fact]
@@ -1111,13 +1089,13 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var older = await _orchestrator.RequestRunAsync();
 
-        (older).ShouldNotBeNull();
-        (older.Status).ShouldBe(TestRunStatus.Completed);
-        (_state.CurrentRun).ShouldBeSameAs(newer);
-        (_state.Phase).ShouldBe(PistonPhase.Testing);
-        (_state.LastBuild).ShouldBeSameAs(newerBuild);
-        (_state.TotalBuildProjects).ShouldBe(17);
-        (_state.FindRun(older.RunId)).ShouldBeSameAs(older);
+        Assert.NotNull(older);
+        Assert.Equal(TestRunStatus.Completed, older.Status);
+        Assert.Same(newer, _state.CurrentRun);
+        Assert.Equal(PistonPhase.Testing, _state.Phase);
+        Assert.Same(newerBuild, _state.LastBuild);
+        Assert.Equal(17, _state.TotalBuildProjects);
+        Assert.Same(older, _state.FindRun(older.RunId));
     }
 
     [Fact]
@@ -1136,12 +1114,12 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var older = await _orchestrator.RequestRunAsync();
 
-        (older).ShouldNotBeNull();
-        (older.Tests).Any(test => test.Status == TestStatus.Failed).ShouldBeTrue();
-        (_state.CurrentRun).ShouldBeSameAs(newer);
-        (_state.Phase).ShouldBe(PistonPhase.Building);
-        (_state.TestSuites).ShouldBeSameAs(previousSuites);
-        (_state.FindRun(older.RunId)).ShouldBeSameAs(older);
+        Assert.NotNull(older);
+        Assert.Contains(older.Tests, test => test.Status == TestStatus.Failed);
+        Assert.Same(newer, _state.CurrentRun);
+        Assert.Equal(PistonPhase.Building, _state.Phase);
+        Assert.Same(previousSuites, _state.TestSuites);
+        Assert.Same(older, _state.FindRun(older.RunId));
     }
 
     [Fact]
@@ -1169,10 +1147,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var older = await _orchestrator.RequestRunAsync();
 
-        (older).ShouldNotBeNull();
-        (_state.LastRun).ShouldBeSameAs(newer);
-        (_state.RecentRuns[0].RunId).ShouldBe(newer!.RunId);
-        (_state.RecentRuns[1].RunId).ShouldBe(older.RunId);
+        Assert.NotNull(older);
+        Assert.Same(newer, _state.LastRun);
+        Assert.Equal(newer!.RunId, _state.RecentRuns[0].RunId);
+        Assert.Equal(older.RunId, _state.RecentRuns[1].RunId);
     }
 
     [Fact]
@@ -1183,7 +1161,7 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         using var history = RunHistoryStore.Open(historyDirectory, SolutionPath);
         _orchestrator.RunHistory = history;
         await StartAndWaitForStartupRunAsync();
-        (_state.LastRun!.FailureClassifications).ShouldBeEmpty();
+        Assert.Empty(_state.LastRun!.FailureClassifications);
 
         File.WriteAllText(Path.Combine(_root, "Code.cs"), "class Code { int X; }");
         _runner.FailingTest = "B.Tests.Test1";
@@ -1193,18 +1171,15 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _runner.FailingTest = "B.Tests.Test1";
         var flaky = await _orchestrator.RequestRunAsync();
 
-        var classification = (broken!.FailureClassifications).ShouldHaveSingleItem();
-        (classification).ShouldBe(new FailureClassification("B.Tests", "B.Tests.Test1", FailureKind.New, classification.Evidence)
+        var classification = Assert.Single(broken!.FailureClassifications);
+        Assert.Equal(new FailureClassification("B.Tests", "B.Tests.Test1", FailureKind.New, classification.Evidence)
         {
             ProjectId = TestProjectNames.ProjectId(_root, Projects[1]),
-        });
-        ((flaky!.FailureClassifications).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Flaky);
-        (history.GetRuns().Count).ShouldBe(4);
-        foreach (var e in _state.SessionTimeline)
-{
-    (e.InRunHistory).ShouldBeTrue();
-};
-        ((_state.SessionTimeline.Single(e => e.RunId == broken.RunId).FailureClassifications).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.New);
+        }, classification);
+        Assert.Equal(FailureKind.Flaky, Assert.Single(flaky!.FailureClassifications).Kind);
+        Assert.Equal(4, history.GetRuns().Count);
+        Assert.All(_state.SessionTimeline, e => Assert.True(e.InRunHistory));
+        Assert.Equal(FailureKind.New, Assert.Single(_state.SessionTimeline.Single(e => e.RunId == broken.RunId).FailureClassifications).Kind);
         _orchestrator.RunHistory = null;
         history.Dispose();
         Directory.Delete(historyDirectory, recursive: true);
@@ -1218,11 +1193,11 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Incomplete);
-        (run.StatusReason).ShouldContain("B.Tests");
-        (run.StatusReason).Contains("diagnostics.log", StringComparison.Ordinal).ShouldBeTrue();
-        (run.Projects).Any(p => p.NoTestsReason is not null).ShouldBeTrue();
-        (run.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Incomplete, run!.Status);
+        Assert.Contains("B.Tests", run.StatusReason);
+        Assert.Contains("diagnostics.log", run.StatusReason, StringComparison.Ordinal);
+        Assert.Contains(run.Projects, p => p.NoTestsReason is not null);
+        Assert.False(run.IsCurrentFullResult);
     }
 
     [Fact]
@@ -1233,10 +1208,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Incomplete);
-        (run.StatusReason).Contains("B.Tests: timed out (B.Tests.Slow ran longer than the test timeout of 30 s)", StringComparison.Ordinal).ShouldBeTrue();
-        var outcome = (run.Projects).Where(p => p.Status == ProjectRunStatus.TimedOut).ShouldHaveSingleItem();
-        (outcome.TimedOut?.Test).ShouldBe("B.Tests.Slow");
+        Assert.Equal(TestRunStatus.Incomplete, run!.Status);
+        Assert.Contains("B.Tests: timed out (B.Tests.Slow ran longer than the test timeout of 30 s)", run.StatusReason, StringComparison.Ordinal);
+        var outcome = Assert.Single(run.Projects, p => p.Status == ProjectRunStatus.TimedOut);
+        Assert.Equal("B.Tests.Slow", outcome.TimedOut?.Test);
     }
 
     [Fact]
@@ -1252,9 +1227,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.PossiblyHangingTests).ShouldBe(["A.Tests.Slow"]);
-        (seen?.Name).ShouldBe("A.Tests.Slow");
-        (_state.LongestRunningTest).ShouldBeNull();
+        Assert.Equal(["A.Tests.Slow"], run!.PossiblyHangingTests);
+        Assert.Equal("A.Tests.Slow", seen?.Name);
+        Assert.Null(_state.LongestRunningTest);
     }
 
     [Fact]
@@ -1265,9 +1240,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Incomplete);
-        (run.Projects).Any(p => p.Status == ProjectRunStatus.Crashed).ShouldBeTrue();
-        (run.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Incomplete, run!.Status);
+        Assert.Contains(run.Projects, p => p.Status == ProjectRunStatus.Crashed);
+        Assert.False(run.IsCurrentFullResult);
     }
 
     [Fact]
@@ -1282,20 +1257,17 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Completed);
-        (run.Suites.Select(s => s.ProjectId)).ShouldBe(["One/Tests.csproj", "Two/Tests.csproj"]);
-        foreach (var test in run.Tests)
-{
-    (test.ResultKey).ShouldBe("Tests.Test1");
-};
-        (run.DuplicateTestIds).ShouldBeEmpty();
-        (run.IsCurrentFullResult).ShouldBeTrue();
+        Assert.Equal(TestRunStatus.Completed, run!.Status);
+        Assert.Equal(["One/Tests.csproj", "Two/Tests.csproj"], run.Suites.Select(s => s.ProjectId));
+        Assert.All(run.Tests, test => Assert.Equal("Tests.Test1", test.ResultKey));
+        Assert.Empty(run.DuplicateTestIds);
+        Assert.True(run.IsCurrentFullResult);
 
         _runner.DuplicateFirstTest = true;
         var duplicated = await _orchestrator.RequestRunAsync();
 
-        (duplicated!.DuplicateTestIds).ShouldBe(["Tests.Test1"]);
-        (duplicated.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(["Tests.Test1"], duplicated!.DuplicateTestIds);
+        Assert.False(duplicated.IsCurrentFullResult);
     }
 
     [Fact]
@@ -1306,9 +1278,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.Completed);
-        (run.DuplicateTestIds).ShouldBe(["A.Tests.Test1"]);
-        (run.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(TestRunStatus.Completed, run!.Status);
+        Assert.Equal(["A.Tests.Test1"], run.DuplicateTestIds);
+        Assert.False(run.IsCurrentFullResult);
     }
 
     [Fact]
@@ -1331,18 +1303,18 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         var run = await _orchestrator.RequestRunAsync();
         await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-        (run!.Status).ShouldBe(TestRunStatus.BuildFailed);
-        (run.Build!.Status).ShouldBe(BuildStatus.Failed);
-        (run.Build.Errors).ShouldBe(["CS0001: boom"]);
-        (run.Freshness).ShouldBe(ResultFreshness.Current);
-        (run.Tests).ShouldBeEmpty();
-        (run.IsCurrentFullResult).ShouldBeFalse();
-        (terminal).ShouldBeSameAs(run);
-        (run.SourceAfter).ShouldBe(SourceFingerprinter.Compute(_root));
-        (snapshots).Any(snapshot =>
-            snapshot.Phase == PistonPhase.Error && snapshot.CurrentRun?.RunId == run.RunId).ShouldBeFalse();
-        (snapshots).Any(snapshot =>
-            snapshot.Phase == PistonPhase.Error && snapshot.CurrentRun is null && snapshot.LastRun?.RunId == run.RunId).ShouldBeTrue();
+        Assert.Equal(TestRunStatus.BuildFailed, run!.Status);
+        Assert.Equal(BuildStatus.Failed, run.Build!.Status);
+        Assert.Equal(["CS0001: boom"], run.Build.Errors);
+        Assert.Equal(ResultFreshness.Current, run.Freshness);
+        Assert.Empty(run.Tests);
+        Assert.False(run.IsCurrentFullResult);
+        Assert.Same(run, terminal);
+        Assert.Equal(SourceFingerprinter.Compute(_root), run.SourceAfter);
+        Assert.DoesNotContain(snapshots, snapshot =>
+            snapshot.Phase == PistonPhase.Error && snapshot.CurrentRun?.RunId == run.RunId);
+        Assert.Contains(snapshots, snapshot =>
+            snapshot.Phase == PistonPhase.Error && snapshot.CurrentRun is null && snapshot.LastRun?.RunId == run.RunId);
     }
 
     [Fact]
@@ -1351,15 +1323,15 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _runner.AttachExecutionLog = true;
         await StartAndWaitForStartupRunAsync();
         var older = _state.LastRun!;
-        (older.Suites.First(s => s.Name == "A.Tests").ExecutionLog).ShouldNotBeNull();
+        Assert.NotNull(older.Suites.First(s => s.Name == "A.Tests").ExecutionLog);
 
         var newer = await _orchestrator.RequestRunAsync();
 
-        (newer!.Suites.First(s => s.Name == "A.Tests").ExecutionLog).ShouldNotBeNull();
-        (_state.FindRun(older.RunId)!.Suites.First(s => s.Name == "A.Tests").ExecutionLog).ShouldBeNull();
+        Assert.NotNull(newer!.Suites.First(s => s.Name == "A.Tests").ExecutionLog);
+        Assert.Null(_state.FindRun(older.RunId)!.Suites.First(s => s.Name == "A.Tests").ExecutionLog);
         var aggregate = _state.TestSuites.First(s => s.Name == "A.Tests");
-        (aggregate.ExecutionLog).ShouldNotBeNull();
-        (aggregate.RunId).ShouldBe(newer.RunId);
+        Assert.NotNull(aggregate.ExecutionLog);
+        Assert.Equal(newer.RunId, aggregate.RunId);
     }
 
     [Fact]
@@ -1372,10 +1344,10 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _build.Fail = false;
         var succeeded = await _orchestrator.RequestRunAsync();
 
-        (succeeded!.RunId).ShouldNotBe(failed!.RunId);
-        (_state.LastBuild!.Status).ShouldBe(BuildStatus.Succeeded);
-        (succeeded.Build!.Errors).ShouldBeEmpty();
-        (_state.FindRun(failed.RunId)!.Build!.Errors).ShouldBe(["CS0001: boom"]);
+        Assert.NotEqual(failed!.RunId, succeeded!.RunId);
+        Assert.Equal(BuildStatus.Succeeded, _state.LastBuild!.Status);
+        Assert.Empty(succeeded.Build!.Errors);
+        Assert.Equal(["CS0001: boom"], _state.FindRun(failed.RunId)!.Build!.Errors);
     }
 
     [Fact]
@@ -1386,9 +1358,9 @@ public sealed class OrchestratorRunProvenanceTests : IDisposable
         _build.DuringBuild = () => File.WriteAllText(Path.Combine(_root, "Code.cs"), "class Changed { }");
         var run = await _orchestrator.RequestRunAsync();
 
-        (run!.Status).ShouldBe(TestRunStatus.BuildFailed);
-        (run.Freshness).ShouldBe(ResultFreshness.Stale);
-        (run.SourceAfter).ShouldNotBe(run.SourceBefore);
-        (run.Build!.Errors).ShouldBe(["CS0001: boom"]);
+        Assert.Equal(TestRunStatus.BuildFailed, run!.Status);
+        Assert.Equal(ResultFreshness.Stale, run.Freshness);
+        Assert.NotEqual(run.SourceBefore, run.SourceAfter);
+        Assert.Equal(["CS0001: boom"], run.Build!.Errors);
     }
 }

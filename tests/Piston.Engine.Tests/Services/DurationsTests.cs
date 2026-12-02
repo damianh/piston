@@ -17,8 +17,8 @@ public sealed class DurationsTests
     [InlineData(" 2 M ", 120_000)]
     public void Parses(string text, double expectedMs)
     {
-        (Durations.TryParse(text, out var value)).ShouldBeTrue();
-        (value).ShouldBe(TimeSpan.FromMilliseconds(expectedMs));
+        Assert.True(Durations.TryParse(text, out var value));
+        Assert.Equal(TimeSpan.FromMilliseconds(expectedMs), value);
     }
 
     [Theory]
@@ -27,8 +27,8 @@ public sealed class DurationsTests
     [InlineData("OFF")]
     public void ZeroOrOffIsOff(string text)
     {
-        (Durations.TryParse(text, out var value)).ShouldBeTrue();
-        (value).ShouldBeNull();
+        Assert.True(Durations.TryParse(text, out var value));
+        Assert.Null(value);
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class DurationsTests
     [InlineData("Infinity")]
     [InlineData("1000000000000s")]
     [InlineData("1000000000000h")]
-    public void RejectsOtherText(string text) => (Durations.TryParse(text, out _)).ShouldBeFalse();
+    public void RejectsOtherText(string text) => Assert.False(Durations.TryParse(text, out _));
 
     [Theory]
     [InlineData(250, "250 ms")]
@@ -49,5 +49,5 @@ public sealed class DurationsTests
     [InlineData(1_500, "1.5 s")]
     [InlineData(300_000, "5 min")]
     [InlineData(5_400_000, "1.5 h")]
-    public void Formats(double ms, string expected) => (Durations.Format(TimeSpan.FromMilliseconds(ms))).ShouldBe(expected);
+    public void Formats(double ms, string expected) => Assert.Equal(expected, Durations.Format(TimeSpan.FromMilliseconds(ms)));
 }

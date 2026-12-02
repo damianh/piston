@@ -18,7 +18,7 @@ public sealed class TrailingThrottleTests
 
         sut.Signal();
 
-        (count).ShouldBe(1);
+        Assert.Equal(1, count);
     }
 
     [Fact]
@@ -32,15 +32,15 @@ public sealed class TrailingThrottleTests
         time.Advance(TimeSpan.FromMilliseconds(30));
         sut.Signal();
         sut.Signal();
-        (count).ShouldBe(1);
+        Assert.Equal(1, count);
 
         time.Advance(TimeSpan.FromMilliseconds(69));
-        (count).ShouldBe(1);
+        Assert.Equal(1, count);
         time.Advance(TimeSpan.FromMilliseconds(1));
-        (count).ShouldBe(2);
+        Assert.Equal(2, count);
 
         time.Advance(Interval);
-        (count).ShouldBe(2);
+        Assert.Equal(2, count);
     }
 
     [Fact]
@@ -53,10 +53,10 @@ public sealed class TrailingThrottleTests
         sut.Signal();
         sut.Signal();
         sut.Flush();
-        (count).ShouldBe(2);
+        Assert.Equal(2, count);
 
         time.Advance(Interval);
-        (count).ShouldBe(2);
+        Assert.Equal(2, count);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class TrailingThrottleTests
         sut.Signal();
         sut.Flush();
 
-        (count).ShouldBe(1);
+        Assert.Equal(1, count);
     }
 
     private sealed class ManualTimeProvider : TimeProvider

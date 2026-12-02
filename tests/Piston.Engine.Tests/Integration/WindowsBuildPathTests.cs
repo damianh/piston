@@ -36,7 +36,7 @@ public sealed class WindowsBuildPathTests
                 {
                     root = Path.Combine(root, "nested-directory");
                 }
-                (root.Length > 260).ShouldBeTrue();
+                Assert.True(root.Length > 260);
             }
 
             var libDir = Directory.CreateDirectory(Path.Combine(root, "lib")).FullName;
@@ -96,26 +96,26 @@ public sealed class WindowsBuildPathTests
             foreach (var input in new[] { solution, @"\\?\" + solution })
             {
                 var graph = new MsBuildSolutionGraph(input);
-                (graph.AllProjectPaths.Count).ShouldBe(2);
-                (graph.GetTransitiveDependencies(@"\\?\" + app)).ShouldContain(lib);
-                (graph.FindOwningProject(@"\\?\" + Path.Combine(appDir, "App.cs"))).ShouldBe(app);
+                Assert.Equal(2, graph.AllProjectPaths.Count);
+                Assert.Contains(lib, graph.GetTransitiveDependencies(@"\\?\" + app));
+                Assert.Equal(app, graph.FindOwningProject(@"\\?\" + Path.Combine(appDir, "App.cs")));
 
                 var build = new BuildService();
                 var full = await build.BuildAsync(input, _ct);
-                (full.Status == BuildStatus.Succeeded).ShouldBeTrue(string.Join(Environment.NewLine, full.Errors));
+                Assert.True(full.Status == BuildStatus.Succeeded, string.Join(Environment.NewLine, full.Errors));
                 var appOutput = Path.Combine(appDir, "bin", "Debug", "net10.0", "App.dll");
                 var libOutput = Path.Combine(libDir, "bin", "Debug", "net10.0", "Lib.dll");
-                (File.Exists(appOutput)).ShouldBeTrue();
-                (File.Exists(libOutput)).ShouldBeTrue();
+                Assert.True(File.Exists(appOutput));
+                Assert.True(File.Exists(libOutput));
                 File.Delete(appOutput);
                 File.Delete(libOutput);
 
                 // App is a solution member; Lib is reached only through ProjectReference.
                 // Mixed spellings exercise filter membership and the outside-project build.
                 var selective = await build.BuildAsync(input, [@"\\?\" + app, lib], _ct);
-                (selective.Status == BuildStatus.Succeeded).ShouldBeTrue(string.Join(Environment.NewLine, selective.Errors));
-                (File.Exists(appOutput)).ShouldBeTrue();
-                (File.Exists(libOutput)).ShouldBeTrue();
+                Assert.True(selective.Status == BuildStatus.Succeeded, string.Join(Environment.NewLine, selective.Errors));
+                Assert.True(File.Exists(appOutput));
+                Assert.True(File.Exists(libOutput));
             }
         }
         finally

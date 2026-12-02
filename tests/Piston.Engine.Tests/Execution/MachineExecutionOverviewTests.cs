@@ -28,20 +28,21 @@ public sealed class MachineExecutionOverviewTests : IDisposable
     {
         using var first = LeaseHolderProcess.Start(
             "own", _directory.BaseDirectory, CreateSolution("first"), "daemon", "http://localhost:5199");
-        (first.WaitForLine("READY", "ERROR")).ShouldBe("READY");
+        Assert.Equal("READY", first.WaitForLine("READY", "ERROR"));
         using var second = LeaseHolderProcess.Start(
             "own", _directory.BaseDirectory, CreateSolution("second"), "mcp", "-");
-        (second.WaitForLine("READY", "ERROR")).ShouldBe("READY");
+        Assert.Equal("READY", second.WaitForLine("READY", "ERROR"));
 
         var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
 
-        (overview.Error).ShouldBeNull();
-        (overview.OwnersAvailable).ShouldBeTrue();
+        Assert.Null(overview.Error);
+        Assert.True(overview.OwnersAvailable);
         var owners = overview.Owners.Where(owner => owner.Liveness == OwnershipLiveness.Live).ToList();
-        (owners.Count).ShouldBe(2);
-        ((owners).Where(owner => owner.Owner!.Host == "daemon").ShouldHaveSingleItem().Owner!.ProcessId).ShouldBe(first.ProcessId);
-        ((owners).Where(owner => owner.Owner!.Host == "daemon").ShouldHaveSingleItem().Owner!.DashboardUrl).ShouldBe("http://localhost:5199");
-        ((owners).Where(owner => owner.Owner!.Host == "mcp").ShouldHaveSingleItem().Owner!.ProcessId).ShouldBe(second.ProcessId);
+        Assert.Equal(2, owners.Count);
+        Assert.Equal(first.ProcessId, Assert.Single(owners, owner => owner.Owner!.Host == "daemon").Owner!.ProcessId);
+        Assert.Equal("http://localhost:5199",
+            Assert.Single(owners, owner => owner.Owner!.Host == "daemon").Owner!.DashboardUrl);
+        Assert.Equal(second.ProcessId, Assert.Single(owners, owner => owner.Owner!.Host == "mcp").Owner!.ProcessId);
     }
 
     [Fact]
@@ -56,10 +57,10 @@ public sealed class MachineExecutionOverviewTests : IDisposable
 
         var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
 
-        ((overview.Owners).ShouldHaveSingleItem().Owner).ShouldBe(live.Owner);
-        (File.Exists(infoPath)).ShouldBeFalse();
+        Assert.Equal(live.Owner, Assert.Single(overview.Owners).Owner);
+        Assert.False(File.Exists(infoPath));
         var refreshed = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
-        ((refreshed.Owners).ShouldHaveSingleItem().Owner).ShouldBe(live.Owner);
+        Assert.Equal(live.Owner, Assert.Single(refreshed.Owners).Owner);
     }
 
     [Fact]
@@ -72,8 +73,8 @@ public sealed class MachineExecutionOverviewTests : IDisposable
 
         var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
 
-        (overview.OwnersAvailable).ShouldBeFalse();
-        (overview.Error).ShouldContain("Could not read worktree ownership");
+        Assert.False(overview.OwnersAvailable);
+        Assert.Contains("Could not read worktree ownership", overview.Error);
     }
 
     [Theory]
@@ -95,9 +96,9 @@ public sealed class MachineExecutionOverviewTests : IDisposable
         try
         {
             var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
-            (overview.OwnersAvailable).ShouldBeFalse();
-            (overview.Owners).ShouldBeEmpty();
-            (overview.Error).Contains("Could not read worktree ownership", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.False(overview.OwnersAvailable);
+            Assert.Empty(overview.Owners);
+            Assert.Contains("Could not read worktree ownership", overview.Error, StringComparison.Ordinal);
         }
         finally
         {
@@ -114,8 +115,8 @@ public sealed class MachineExecutionOverviewTests : IDisposable
         try
         {
             var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
-            (overview.OwnersAvailable).ShouldBeFalse();
-            (overview.Error).Contains("Could not read worktree ownership", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.False(overview.OwnersAvailable);
+            Assert.Contains("Could not read worktree ownership", overview.Error, StringComparison.Ordinal);
         }
         finally
         {
@@ -134,14 +135,14 @@ public sealed class MachineExecutionOverviewTests : IDisposable
         await File.WriteAllTextAsync(ticket, "old", _ct);
         await File.WriteAllTextAsync(_directory.LegacyBudgetPath, "{ invalid", _ct);
         using var held = ExclusiveFileLock.TryAcquire(ticket, FileMode.Open);
-        (held).ShouldNotBeNull();
+        Assert.NotNull(held);
 
         var overview = await MachineExecutionOverviewReader.ReadAsync(_directory, _ct);
 
-        (overview.Error).ShouldBeNull();
-        ((overview.Owners).ShouldHaveSingleItem().Liveness).ShouldBe(OwnershipLiveness.Live);
-        (File.Exists(ticket)).ShouldBeTrue();
-        (File.Exists(_directory.LegacyBudgetPath)).ShouldBeTrue();
+        Assert.Null(overview.Error);
+        Assert.Equal(OwnershipLiveness.Live, Assert.Single(overview.Owners).Liveness);
+        Assert.True(File.Exists(ticket));
+        Assert.True(File.Exists(_directory.LegacyBudgetPath));
     }
 
     [Fact]
@@ -150,9 +151,9 @@ public sealed class MachineExecutionOverviewTests : IDisposable
         var missing = new ExecutionCoordinationDirectory(Path.Combine(_root, "missing"));
         var overview = await MachineExecutionOverviewReader.ReadAsync(missing, _ct);
 
-        (overview.Owners).ShouldBeEmpty();
-        (overview.Error).ShouldBeNull();
-        (Directory.Exists(missing.BaseDirectory)).ShouldBeFalse();
+        Assert.Empty(overview.Owners);
+        Assert.Null(overview.Error);
+        Assert.False(Directory.Exists(missing.BaseDirectory));
     }
 
     private string CreateSolution(string name)

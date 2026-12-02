@@ -48,9 +48,9 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             new TestRunCallbacks { OnProjectCompleted = completed.Add },
             CancellationToken.None);
 
-        var single = (completed).ShouldHaveSingleItem();
-        (single.ProjectPath).ShouldBe("/w/App.slnx");
-        _ = (result.Suites).ShouldHaveSingleItem();
+        var single = Assert.Single(completed);
+        Assert.Equal("/w/App.slnx", single.ProjectPath);
+        _ = Assert.Single(result.Suites);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var discovered = new TestResult("A.Tests.One", "One", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var strategy = new GatedStrategy { DiscoveredResults = [discovered] };
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
@@ -89,23 +89,23 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         try
         {
             await scheduler.SettledAsync().WaitAsync(ct);
-            ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Held);
+            Assert.Equal(WorkState.Held, Assert.Single(scheduler.Snapshot.Items).State);
             var second = sut.DiscoverTestsAsync([project], null, (_, tests) => secondResults.AddRange(tests),
                 new TestRunCallbacks { Lane = WorkLane.Interactive, ProjectInputStamps = inputs }, ct);
             await strategy.DiscoveryStarted.WaitAsync(ct);
             await scheduler.SettledAsync().WaitAsync(ct);
-            var item = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
-            (item.Lane).ShouldBe(WorkLane.Interactive);
-            (item.State).ShouldBe(WorkState.Running);
+            var item = Assert.Single(scheduler.Snapshot.Items);
+            Assert.Equal(WorkLane.Interactive, item.Lane);
+            Assert.Equal(WorkState.Running, item.State);
 
             await firstCancellation.CancelAsync();
             await first.WaitAsync(ct);
             strategy.ReleaseDiscovery();
             await second.WaitAsync(ct);
 
-            _ = (strategy.DiscoveryRequests).ShouldHaveSingleItem();
-            (firstResults).ShouldBeEmpty();
-            (secondResults).ShouldBe([discovered]);
+            _ = Assert.Single(strategy.DiscoveryRequests);
+            Assert.Empty(firstResults);
+            Assert.Equal([discovered], secondResults);
         }
         finally
         {
@@ -120,7 +120,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var one = new TestResult("A.Tests.One", "One", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var two = new TestResult("A.Tests.Two", "Two", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var strategy = new StreamingDiscoveryStrategy([one, two]);
@@ -143,28 +143,28 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             var second = sut.DiscoverTestsAsync([project], null, (_, tests) => secondSnapshots.Enqueue(tests), callbacks, _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
             strategy.Publish([one]);
-            ((firstSnapshots).ShouldHaveSingleItem()).ShouldBe([one]);
-            ((secondSnapshots).ShouldHaveSingleItem()).ShouldBe([one]);
+            Assert.Equal([one], Assert.Single(firstSnapshots));
+            Assert.Equal([one], Assert.Single(secondSnapshots));
 
             await firstCancellation.CancelAsync();
             await first.WaitAsync(_ct);
             strategy.Publish([one, two]);
-            _ = (firstSnapshots).ShouldHaveSingleItem();
-            (secondSnapshots.Last()).ShouldBe([one, two]);
-            (second.IsCompleted).ShouldBeFalse();
+            _ = Assert.Single(firstSnapshots);
+            Assert.Equal([one, two], secondSnapshots.Last());
+            Assert.False(second.IsCompleted);
 
             var third = sut.DiscoverTestsAsync([project], null, (projectPath, tests) =>
             {
-                (tests).ShouldBe([one, two]);
+                Assert.Equal([one, two], tests);
                 _ = replayed.TrySetResult();
                 throw new InvalidOperationException("late callback");
             }, callbacks, _ct);
             await replayed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
             _ = strategy.Release.TrySetResult();
             await second.WaitAsync(_ct);
-            var error = await (() => third.WaitAsync(_ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
-            (error.Message).ShouldBe("late callback");
-            (strategy.Calls).ShouldBe(1);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => third.WaitAsync(_ct));
+            Assert.Equal("late callback", error.Message);
+            Assert.Equal(1, strategy.Calls);
         }
         finally
         {
@@ -179,7 +179,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -208,10 +208,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             await explicitRun.WaitAsync(ct);
             await heldAgain.Task.WaitAsync(ct);
 
-            var item = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
-            (item.Lane).ShouldBe(WorkLane.Bulk);
-            (item.State).ShouldBe(WorkState.Held);
-            (automatic.IsCompleted).ShouldBeFalse();
+            var item = Assert.Single(scheduler.Snapshot.Items);
+            Assert.Equal(WorkLane.Bulk, item.Lane);
+            Assert.Equal(WorkState.Held, item.State);
+            Assert.False(automatic.IsCompleted);
 
             scheduler.SetPaused(false);
             strategy.ReleaseDiscovery();
@@ -231,7 +231,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -246,14 +246,14 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         try
         {
             await scheduler.SettledAsync().WaitAsync(ct);
-            (scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.Discover)).ShouldBe(2);
+            Assert.Equal(2, scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.Discover));
         }
         finally
         {
             strategy.ReleaseDiscovery();
         }
         await Task.WhenAll(first, second).WaitAsync(ct);
-        (strategy.DiscoveryRequests.Count).ShouldBe(2);
+        Assert.Equal(2, strategy.DiscoveryRequests.Count);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var discovered = new TestResult("A.Tests.One", "One", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var strategy = new GatedStrategy { DiscoveredResults = [discovered], IgnoreDiscoveryCancellation = true };
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 2, expressSlots: 0));
@@ -286,9 +286,9 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             strategy.ReleaseDiscovery();
             await Task.WhenAll(first, second).WaitAsync(ct);
 
-            (oldResults).ShouldBeEmpty();
-            (newResults).ShouldBe([discovered]);
-            (strategy.DiscoveryRequests.Count).ShouldBe(2);
+            Assert.Empty(oldResults);
+            Assert.Equal([discovered], newResults);
+            Assert.Equal(2, strategy.DiscoveryRequests.Count);
         }
         finally
         {
@@ -303,7 +303,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy { IgnoreDiscoveryCancellation = true };
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -339,7 +339,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var discovered = new TestResult("A.Tests.One", "One", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var strategy = new GatedStrategy { DiscoveredResults = [discovered] };
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
@@ -357,11 +357,11 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         await scheduler.SettledAsync().WaitAsync(ct);
         strategy.ReleaseDiscovery();
 
-        var error = await (() => first.WaitAsync(ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => first.WaitAsync(ct));
         await second.WaitAsync(ct);
-        (error.Message).ShouldBe("callback");
-        (results).ShouldBe([discovered]);
-        _ = (strategy.DiscoveryRequests).ShouldHaveSingleItem();
+        Assert.Equal("callback", error.Message);
+        Assert.Equal([discovered], results);
+        _ = Assert.Single(strategy.DiscoveryRequests);
     }
 
     [Fact]
@@ -371,7 +371,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -389,8 +389,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         await discovery.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
 
-        ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
-        (strategy.DiscoveryRequests).ShouldBeEmpty();
+        Assert.Equal(WorkState.Cancelled, Assert.Single(scheduler.Snapshot.Items).State);
+        Assert.Empty(strategy.DiscoveryRequests);
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -413,14 +413,14 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         await strategy.DiscoveryStarted.WaitAsync(ct);
         var second = sut.DiscoverTestsAsync([project], null, (_, _) => { }, callbacks, ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
-        (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+        var item = Assert.Single(scheduler.Snapshot.Items);
+        Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
 
-        var firstError = await (() => first.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledDiscoveryCancelledException>();
-        var secondError = await (() => second.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledDiscoveryCancelledException>();
-        (firstError.Projects).ShouldBe([project]);
-        (secondError.Projects).ShouldBe([project]);
-        _ = (strategy.DiscoveryRequests).ShouldHaveSingleItem();
+        var firstError = await Assert.ThrowsAsync<ScheduledDiscoveryCancelledException>(() => first.WaitAsync(ct));
+        var secondError = await Assert.ThrowsAsync<ScheduledDiscoveryCancelledException>(() => second.WaitAsync(ct));
+        Assert.Equal([project], firstError.Projects);
+        Assert.Equal([project], secondError.Projects);
+        _ = Assert.Single(strategy.DiscoveryRequests);
     }
 
     [Fact]
@@ -430,7 +430,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var root = CreateInputDirectory();
         var project = Path.Combine(root, "A.Tests.csproj");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var strategy = new GatedStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(root), root, Path.Combine(root, "App.slnx"), root, 0);
@@ -446,7 +446,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         {
             await strategy.DiscoveryStarted.WaitAsync(ct);
             await scheduler.SettledAsync().WaitAsync(ct);
-            var item = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
+            var item = Assert.Single(scheduler.Snapshot.Items);
             var armed = 1;
             scheduler.Changed += snapshot =>
             {
@@ -463,10 +463,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             var second = sut.DiscoverTestsAsync([project], null, (_, _) => { }, callbacks, ct);
             releaseLoop.Set();
 
-            (await cancellation.WaitAsync(ct)).ShouldBeTrue();
-            _ = await (() => first.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledDiscoveryCancelledException>();
-            _ = await (() => second.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledDiscoveryCancelledException>();
-            _ = (strategy.DiscoveryRequests).ShouldHaveSingleItem();
+            Assert.True(await cancellation.WaitAsync(ct));
+            _ = await Assert.ThrowsAsync<ScheduledDiscoveryCancelledException>(() => first.WaitAsync(ct));
+            _ = await Assert.ThrowsAsync<ScheduledDiscoveryCancelledException>(() => second.WaitAsync(ct));
+            _ = Assert.Single(strategy.DiscoveryRequests);
         }
         finally
         {
@@ -484,7 +484,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var file = Path.Combine(root, "Code.cs");
         File.WriteAllText(file, "class Before {}");
         var scope = SourceInputScope.ForDirectory(root);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         var discovered = new TestResult("A.Tests.One", "One", TestStatus.NotRun, TimeSpan.Zero, null, null, null, null);
         var strategy = new GatedStrategy { DiscoveredResults = [discovered], ReportPartialDiscovery = true };
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
@@ -499,8 +499,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         await discovery.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
 
-        (results).ShouldBeEmpty();
-        ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Superseded);
+        Assert.Empty(results);
+        Assert.Equal(WorkState.Superseded, Assert.Single(scheduler.Snapshot.Items).State);
     }
 
     [Theory]
@@ -519,18 +519,19 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         string cancelled;
         try
         {
-            var item = (scheduler.Snapshot.Items).Where(item => item.State == (cancelRunning ? WorkState.Running : WorkState.Ready)).ShouldHaveSingleItem();
-            cancelled = (item.Project).ShouldBeOfType<string>();
-            (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+            var item = Assert.Single(scheduler.Snapshot.Items,
+                item => item.State == (cancelRunning ? WorkState.Running : WorkState.Ready));
+            cancelled = Assert.IsType<string>(item.Project);
+            Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
         }
         finally
         {
             strategy.ReleaseDiscovery();
         }
 
-        var error = await (() => discovery.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledDiscoveryCancelledException>();
-        (error.Projects).ShouldBe([cancelled]);
-        (strategy.DiscoveryRequests).Any(project => project != cancelled).ShouldBeTrue();
+        var error = await Assert.ThrowsAsync<ScheduledDiscoveryCancelledException>(() => discovery.WaitAsync(ct));
+        Assert.Equal([cancelled], error.Projects);
+        Assert.Contains(strategy.DiscoveryRequests, project => project != cancelled);
     }
 
     [Fact]
@@ -555,20 +556,18 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         {
             await scheduler.SettledAsync().WaitAsync(ct);
             var items = scheduler.Snapshot.Items.Where(item => item.Kind == WorkKind.Discover).ToArray();
-            (items.Length).ShouldBe(2);
-            foreach (var item in items)
-{
-    {
-                (item.State).ShouldBe(WorkState.Held);
-                (item.Lane).ShouldBe(WorkLane.Interactive);
-                (item.Origin.RunId).ShouldBe("run-1");
-                (item.Origin.Trigger).ShouldBe("FileChange");
-                (item.Origin.ChangedFiles).ShouldBe([@"C:\repo\A.cs"]);
-            }
-};
+            Assert.Equal(2, items.Length);
+            Assert.All(items, item =>
+            {
+                Assert.Equal(WorkState.Held, item.State);
+                Assert.Equal(WorkLane.Interactive, item.Lane);
+                Assert.Equal("run-1", item.Origin.RunId);
+                Assert.Equal("FileChange", item.Origin.Trigger);
+                Assert.Equal([@"C:\repo\A.cs"], item.Origin.ChangedFiles);
+            });
             scheduler.SetPaused(false);
             await strategy.DiscoveryStarted.WaitAsync(ct);
-            ((strategy.DiscoveryRequests).ShouldHaveSingleItem()).ShouldBe(@"C:\repo\B.csproj");
+            Assert.Equal(@"C:\repo\B.csproj", Assert.Single(strategy.DiscoveryRequests));
         }
         finally
         {
@@ -597,10 +596,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         {
             await projects.EnumeratingSecond.Task.WaitAsync(ct);
             await scheduler.SettledAsync().WaitAsync(ct);
-            (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.Discover).ShouldBeFalse();
+            Assert.DoesNotContain(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Discover);
             _ = projects.Release.TrySetResult();
             await strategy.DiscoveryStarted.WaitAsync(ct);
-            ((strategy.DiscoveryRequests).ShouldHaveSingleItem()).ShouldBe(@"C:\repo\B.csproj");
+            Assert.Equal(@"C:\repo\B.csproj", Assert.Single(strategy.DiscoveryRequests));
         }
         finally
         {
@@ -617,7 +616,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var strategy = new BlockingStrategy();
         var scope = SourceInputScope.ForDirectory(CreateInputDirectory());
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 9);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 9);
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId("test"), @"C:\repo", @"C:\repo\test.slnx", "test", 0);
         var sut = new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null);
@@ -636,21 +635,19 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         try
         {
             var items = scheduler.Snapshot.Items.Where(item => item.Kind == WorkKind.TestProject).ToArray();
-            (items.Length).ShouldBe(2);
-            ((items).Where(item => item.State == WorkState.Running).ShouldHaveSingleItem().Project).ShouldBe(@"C:\repo\B.csproj");
-            _ = (items).Where(item => item.State != WorkState.Running).ShouldHaveSingleItem();
-            ((items).Where(item => item.Project == @"C:\repo\B.csproj").ShouldHaveSingleItem().InputStamp).ShouldBe(stamp);
-            ((items).Where(item => item.Project == @"C:\repo\A.csproj").ShouldHaveSingleItem().InputStamp).ShouldBeNull();
-            foreach (var item in items)
-{
-    {
-                (item.Lane).ShouldBe(WorkLane.Interactive);
-                (item.Origin.RunId).ShouldBe("run-1");
-                (item.Origin.Trigger).ShouldBe("FileChange");
-                (item.Origin.ChangedFiles).ShouldBe([@"C:\repo\A.cs"]);
-                (item.Attempt).ShouldBe(2);
-            }
-};
+            Assert.Equal(2, items.Length);
+            Assert.Equal(@"C:\repo\B.csproj", Assert.Single(items, item => item.State == WorkState.Running).Project);
+            _ = Assert.Single(items, item => item.State != WorkState.Running);
+            Assert.Equal(stamp, Assert.Single(items, item => item.Project == @"C:\repo\B.csproj").InputStamp);
+            Assert.Null(Assert.Single(items, item => item.Project == @"C:\repo\A.csproj").InputStamp);
+            Assert.All(items, item =>
+            {
+                Assert.Equal(WorkLane.Interactive, item.Lane);
+                Assert.Equal("run-1", item.Origin.RunId);
+                Assert.Equal("FileChange", item.Origin.Trigger);
+                Assert.Equal([@"C:\repo\A.cs"], item.Origin.ChangedFiles);
+                Assert.Equal(2, item.Attempt);
+            });
         }
         finally
         {
@@ -658,16 +655,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         var result = await run.WaitAsync(ct);
-        (result.Projects.Count).ShouldBe(2);
-        (result.Projects.Select(project => project.ProjectPath)).ShouldBe([@"C:\repo\A.csproj", @"C:\repo\B.csproj"]);
-        foreach (var project in result.Projects)
-{
-    (project.Crashed).ShouldBeFalse();
-};
-        foreach (var project in result.Projects)
-{
-    (project.Superseded).ShouldBeFalse();
-};
+        Assert.Equal(2, result.Projects.Count);
+        Assert.Equal([@"C:\repo\A.csproj", @"C:\repo\B.csproj"], result.Projects.Select(project => project.ProjectPath));
+        Assert.All(result.Projects, project => Assert.False(project.Crashed));
+        Assert.All(result.Projects, project => Assert.False(project.Superseded));
     }
 
     [Fact]
@@ -694,9 +685,9 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         {
             await strategy.OtherStarted.Task.WaitAsync(ct);
             await scheduler.SettledAsync().WaitAsync(ct);
-            var blocked = (scheduler.Snapshot.Items).Where(item => item.Project == alias).ShouldHaveSingleItem();
-            (blocked.State).ShouldBe(WorkState.WaitingForResource);
-            (strategy.Requests.Count).ShouldBe(2);
+            var blocked = Assert.Single(scheduler.Snapshot.Items, item => item.Project == alias);
+            Assert.Equal(WorkState.WaitingForResource, blocked.State);
+            Assert.Equal(2, strategy.Requests.Count);
         }
         finally
         {
@@ -704,7 +695,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         _ = await Task.WhenAll(first, same, independent).WaitAsync(ct);
-        (strategy.Requests.Count).ShouldBe(3);
+        Assert.Equal(3, strategy.Requests.Count);
     }
 
     [Theory]
@@ -719,7 +710,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var source = Path.Combine(directory, "Test.cs");
         await File.WriteAllTextAsync(source, "original", ct);
         var scope = SourceInputScope.ForDirectory(directory);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 1);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 1);
         var strategy = new BlockingStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId("test"), directory, Path.Combine(directory, "test.slnx"), "test", 0);
@@ -753,9 +744,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
 
         var result = await run.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        ((result.Projects).ShouldHaveSingleItem().Superseded).ShouldBe(superseded);
-        (discarded is not null).ShouldBe(superseded);
-        ((scheduler.Snapshot.Items).Where(item => item.Kind == kind).ShouldHaveSingleItem().State).ShouldBe(superseded ? WorkState.Superseded : WorkState.Done);
+        Assert.Equal(superseded, Assert.Single(result.Projects).Superseded);
+        Assert.Equal(superseded, discarded is not null);
+        Assert.Equal(superseded ? WorkState.Superseded : WorkState.Done,
+            Assert.Single(scheduler.Snapshot.Items, item => item.Kind == kind).State);
     }
 
     [Fact]
@@ -772,8 +764,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         const string projectB = @"C:\repo\B.csproj";
         var stamps = new Dictionary<string, WorkInputStamp>
         {
-            [projectA] = new(scopeA, (SourceFingerprinter.TryCompute(scopeA)).ShouldBeOfType<SourceFingerprint>(), 1),
-            [projectB] = new(scopeB, (SourceFingerprinter.TryCompute(scopeB)).ShouldBeOfType<SourceFingerprint>(), 1),
+            [projectA] = new(scopeA, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scopeA)), 1),
+            [projectB] = new(scopeB, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scopeB)), 1),
         };
         var strategy = new BlockingStrategy();
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
@@ -785,7 +777,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         await scheduler.SettledAsync().WaitAsync(ct);
         try
         {
-            ((scheduler.Snapshot.Items).Where(item => item.Project == projectB).ShouldHaveSingleItem().State).ShouldBe(WorkState.Ready);
+            Assert.Equal(WorkState.Ready, Assert.Single(scheduler.Snapshot.Items, item => item.Project == projectB).State);
             await File.WriteAllTextAsync(sourceB, "changed", ct);
         }
         finally
@@ -794,9 +786,9 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         var result = await run.WaitAsync(ct);
-        ((result.Projects).Where(project => project.ProjectPath == projectA).ShouldHaveSingleItem().Superseded).ShouldBeFalse();
-        ((result.Projects).Where(project => project.ProjectPath == projectB).ShouldHaveSingleItem().Superseded).ShouldBeTrue();
-        (strategy.Requests).ShouldBe([projectA]);
+        Assert.False(Assert.Single(result.Projects, project => project.ProjectPath == projectA).Superseded);
+        Assert.True(Assert.Single(result.Projects, project => project.ProjectPath == projectB).Superseded);
+        Assert.Equal([projectA], strategy.Requests);
     }
 
     [Fact]
@@ -813,8 +805,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         var run = await sut.RunTestsAsync(workspace.SolutionPath, [Path.Combine(root, "A.csproj")], null, false,
             new TestRunCallbacks { InputGeneration = 1 }, ct).WaitAsync(ct);
 
-        ((run.Projects).ShouldHaveSingleItem().Superseded).ShouldBeTrue();
-        (strategy.Requests).ShouldBeEmpty();
+        Assert.True(Assert.Single(run.Projects).Superseded);
+        Assert.Empty(strategy.Requests);
     }
 
     [Fact]
@@ -829,15 +821,15 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             null, false, new TestRunCallbacks(), ct);
         await strategy.Started.Task.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).Where(item => item.State == WorkState.Running).ShouldHaveSingleItem();
+        var item = Assert.Single(scheduler.Snapshot.Items, item => item.State == WorkState.Running);
         scheduler.Cancel(item.Id, "Cancelled by user.");
 
         var result = await run.WaitAsync(ct);
-        var project = (result.Projects).ShouldHaveSingleItem();
-        (project.Cancelled).ShouldBeTrue();
-        (project.Crashed).ShouldBeFalse();
-        (project.Suites).ShouldBeEmpty();
-        (result.RunnerError).ShouldBeNull();
+        var project = Assert.Single(result.Projects);
+        Assert.True(project.Cancelled);
+        Assert.False(project.Crashed);
+        Assert.Empty(project.Suites);
+        Assert.Null(result.RunnerError);
     }
 
     [Theory]
@@ -860,15 +852,16 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         string interrupted;
         try
         {
-            var item = (scheduler.Snapshot.Items).Where(item => item.State == (interruptRunning ? WorkState.Running : WorkState.Ready)).ShouldHaveSingleItem();
-            interrupted = (item.Project).ShouldBeOfType<string>();
+            var item = Assert.Single(scheduler.Snapshot.Items,
+                item => item.State == (interruptRunning ? WorkState.Running : WorkState.Ready));
+            interrupted = Assert.IsType<string>(item.Project);
             if (supersede)
             {
                 scheduler.Supersede(item.Id);
             }
             else
             {
-                (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+                Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
             }
             await scheduler.SettledAsync().WaitAsync(ct);
         }
@@ -878,17 +871,17 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         var result = await run.WaitAsync(ct);
-        (result.RunnerError).ShouldBeNull();
-        var discarded = (result.Projects).Where(project => project.ProjectPath == interrupted).ShouldHaveSingleItem();
-        (discarded.Superseded).ShouldBe(supersede);
-        (discarded.Cancelled).ShouldBe(!supersede);
-        (discarded.Crashed).ShouldBeFalse();
-        (discarded.Suites).ShouldBeEmpty();
-        var unaffected = (result.Projects).Where(project => project.ProjectPath != interrupted).ShouldHaveSingleItem();
-        (unaffected.Superseded).ShouldBeFalse();
-        (unaffected.Cancelled).ShouldBeFalse();
-        (unaffected.Crashed).ShouldBeFalse();
-        (completed.Count).ShouldBe(2);
+        Assert.Null(result.RunnerError);
+        var discarded = Assert.Single(result.Projects, project => project.ProjectPath == interrupted);
+        Assert.Equal(supersede, discarded.Superseded);
+        Assert.Equal(!supersede, discarded.Cancelled);
+        Assert.False(discarded.Crashed);
+        Assert.Empty(discarded.Suites);
+        var unaffected = Assert.Single(result.Projects, project => project.ProjectPath != interrupted);
+        Assert.False(unaffected.Superseded);
+        Assert.False(unaffected.Cancelled);
+        Assert.False(unaffected.Crashed);
+        Assert.Equal(2, completed.Count);
     }
 
     [Theory]
@@ -906,23 +899,23 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             new TestRunCallbacks { OnDiscardedProjectResult = result => abandoned = result }, ct);
         await strategy.Started.Task.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).Where(item => item.State == WorkState.Running).ShouldHaveSingleItem();
+        var item = Assert.Single(scheduler.Snapshot.Items, item => item.State == WorkState.Running);
         if (supersede)
         {
             scheduler.Supersede(item.Id);
         }
         else
         {
-            (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+            Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
         }
 
         var result = await run.WaitAsync(ct);
-        (abandoned).ShouldBeSameAs(strategy.Result);
-        var project = (result.Projects).ShouldHaveSingleItem();
-        (project.Superseded).ShouldBe(supersede);
-        (project.Cancelled).ShouldBe(!supersede);
-        (result.Suites).ShouldBeEmpty();
-        (result.CoverageReportPaths).ShouldBeEmpty();
+        Assert.Same(strategy.Result, abandoned);
+        var project = Assert.Single(result.Projects);
+        Assert.Equal(supersede, project.Superseded);
+        Assert.Equal(!supersede, project.Cancelled);
+        Assert.Empty(result.Suites);
+        Assert.Empty(result.CoverageReportPaths);
     }
 
     [Theory]
@@ -942,9 +935,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         string cancelled;
         try
         {
-            var item = (scheduler.Snapshot.Items).Where(item => item.State == (cancelRunning ? WorkState.Running : WorkState.Ready)).ShouldHaveSingleItem();
-            cancelled = (item.Project).ShouldBeOfType<string>();
-            (await scheduler.TryCancelAsync(item.Id).WaitAsync(ct)).ShouldBeTrue();
+            var item = Assert.Single(scheduler.Snapshot.Items,
+                item => item.State == (cancelRunning ? WorkState.Running : WorkState.Ready));
+            cancelled = Assert.IsType<string>(item.Project);
+            Assert.True(await scheduler.TryCancelAsync(item.Id).WaitAsync(ct));
         }
         finally
         {
@@ -952,8 +946,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         var result = await run.WaitAsync(ct);
-        ((result.Projects).Where(project => project.ProjectPath == cancelled).ShouldHaveSingleItem().Cancelled).ShouldBeTrue();
-        ((result.Projects).Where(project => project.ProjectPath != cancelled).ShouldHaveSingleItem().Cancelled).ShouldBeFalse();
+        Assert.True(Assert.Single(result.Projects, project => project.ProjectPath == cancelled).Cancelled);
+        Assert.False(Assert.Single(result.Projects, project => project.ProjectPath != cancelled).Cancelled);
     }
 
     [Fact]
@@ -968,10 +962,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             "class", true, new TestRunCallbacks { Kind = WorkKind.MapCoverage, Lane = WorkLane.Background }, ct);
         await strategy.Started.Task.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).Where(item => item.State == WorkState.Running).ShouldHaveSingleItem();
-        (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+        var item = Assert.Single(scheduler.Snapshot.Items, item => item.State == WorkState.Running);
+        Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
 
-        _ = await (() => run.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledMapCoverageCancelledException>();
+        _ = await Assert.ThrowsAsync<ScheduledMapCoverageCancelledException>(() => run.WaitAsync(ct));
     }
 
     [Fact]
@@ -986,11 +980,11 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             "class", true, new TestRunCallbacks { Kind = WorkKind.MapCoverage, Lane = WorkLane.Background }, ct);
         await strategy.Started.Task.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).Where(item => item.State == WorkState.Running).ShouldHaveSingleItem();
-        (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct)).ShouldBeTrue();
+        var item = Assert.Single(scheduler.Snapshot.Items, item => item.State == WorkState.Running);
+        Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(ct));
 
-        var error = await (() => run.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledMapCoverageCancelledException>();
-        (error.PartialResult).ShouldBeSameAs(strategy.Result);
+        var error = await Assert.ThrowsAsync<ScheduledMapCoverageCancelledException>(() => run.WaitAsync(ct));
+        Assert.Same(strategy.Result, error.PartialResult);
     }
 
     [Fact]
@@ -1013,21 +1007,21 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             }, ct);
         await strategy.Started.Task.WaitAsync(ct);
         await scheduler.SettledAsync().WaitAsync(ct);
-        var item = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.MapCoverage).ShouldHaveSingleItem();
+        var item = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.MapCoverage);
         try
         {
             var foreground = scheduler.Submit(new WorkRequest(WorkKind.Plan, WorkLane.Interactive, workspace,
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
-            ((await foreground.Completion.WaitAsync(ct)).State).ShouldBe(WorkState.Done);
-            (await interrupted.Task.WaitAsync(ct)).ShouldBe(@"C:\repo\A.csproj");
-            (await abandoned.Task.WaitAsync(ct)).ShouldBeSameAs(strategy.Result);
+            Assert.Equal(WorkState.Done, (await foreground.Completion.WaitAsync(ct)).State);
+            Assert.Equal(@"C:\repo\A.csproj", await interrupted.Task.WaitAsync(ct));
+            Assert.Same(strategy.Result, await abandoned.Task.WaitAsync(ct));
         }
         finally
         {
             _ = await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User);
         }
 
-        _ = await (() => run.WaitAsync(ct)).ShouldThrowExactlyAsync<ScheduledMapCoverageCancelledException>();
+        _ = await Assert.ThrowsAsync<ScheduledMapCoverageCancelledException>(() => run.WaitAsync(ct));
     }
 
     [Fact]
@@ -1046,10 +1040,10 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
                 OnDiscardedProjectResult = project => discarded = project,
             }, ct).WaitAsync(ct);
 
-        (discarded).ShouldNotBeNull();
-        (discarded.ProjectPath).ShouldBe(@"C:\repo\A.csproj");
-        ((result.Projects).ShouldHaveSingleItem().Crashed).ShouldBeTrue();
-        (result.RunnerError).ShouldContain("Could not release external resources");
+        Assert.NotNull(discarded);
+        Assert.Equal(@"C:\repo\A.csproj", discarded.ProjectPath);
+        Assert.True(Assert.Single(result.Projects).Crashed);
+        Assert.Contains("Could not release external resources", result.RunnerError);
     }
 
     [Fact]
@@ -1067,7 +1061,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         try
         {
             await strategy.ExecutionStarted.WaitAsync(ct);
-            ((strategy.Requests).ShouldHaveSingleItem().ProjectPath).ShouldBe(@"C:\repo\B.csproj");
+            Assert.Equal(@"C:\repo\B.csproj", Assert.Single(strategy.Requests).ProjectPath);
         }
         finally
         {
@@ -1075,7 +1069,7 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
         }
 
         var result = await run.WaitAsync(ct);
-        (result.Projects.Count).ShouldBe(2);
+        Assert.Equal(2, result.Projects.Count);
     }
 
     [Theory]
@@ -1094,11 +1088,8 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             "/w/App.slnx", targets, filter: "Name=Test", collectCoverage: true,
             new TestRunCallbacks { ReuseDiscovery = true }, TestContext.Current.CancellationToken);
 
-        (strategy.Requests.Count).ShouldBe(Math.Max(1, projects));
-        foreach (var request in strategy.Requests)
-{
-    (request.ReuseDiscovery).ShouldBeTrue();
-};
+        Assert.Equal(Math.Max(1, projects), strategy.Requests.Count);
+        Assert.All(strategy.Requests, request => Assert.True(request.ReuseDiscovery));
     }
 
     [Fact]
@@ -1117,17 +1108,17 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
                 OnProjectCompleted = project => events.Enqueue($"done {project.ProjectPath}"),
             }, ct);
 
-        var bad = (result.Projects).Where(project => project.ProjectPath == "bad.csproj").ShouldHaveSingleItem();
-        (bad.Crashed).ShouldBeTrue();
-        (bad.RunnerError).ShouldContain("project crash");
-        ((result.Projects).Where(project => project.ProjectPath == "good.csproj").ShouldHaveSingleItem().Crashed).ShouldBeFalse();
+        var bad = Assert.Single(result.Projects, project => project.ProjectPath == "bad.csproj");
+        Assert.True(bad.Crashed);
+        Assert.Contains("project crash", bad.RunnerError);
+        Assert.False(Assert.Single(result.Projects, project => project.ProjectPath == "good.csproj").Crashed);
         var observed = events.ToList();
-        (observed).ShouldContain("start good.csproj");
-        (observed).ShouldContain("progress good.csproj");
-        (observed).ShouldContain("done good.csproj");
-        (observed.IndexOf("start good.csproj") < observed.IndexOf("progress good.csproj")).ShouldBeTrue();
-        (observed.IndexOf("progress good.csproj") < observed.IndexOf("done good.csproj")).ShouldBeTrue();
-        (observed).ShouldContain("done bad.csproj");
+        Assert.Contains("start good.csproj", observed);
+        Assert.Contains("progress good.csproj", observed);
+        Assert.Contains("done good.csproj", observed);
+        Assert.True(observed.IndexOf("start good.csproj") < observed.IndexOf("progress good.csproj"));
+        Assert.True(observed.IndexOf("progress good.csproj") < observed.IndexOf("done good.csproj"));
+        Assert.Contains("done bad.csproj", observed);
     }
 
     private static async Task AssertExecutionWaitsForDiscoveryAsync(ITestRunnerService sut, GatedStrategy strategy)
@@ -1144,13 +1135,13 @@ public sealed class TestRunnerServiceCapacityTests : IDisposable
             CancellationToken.None);
 
         var early = await Task.WhenAny(strategy.ExecutionStarted, Task.Delay(TimeSpan.FromMilliseconds(200)));
-        (early).ShouldNotBeSameAs(strategy.ExecutionStarted);
+        Assert.NotSame(strategy.ExecutionStarted, early);
 
         strategy.ReleaseDiscovery();
         await discovery.WaitAsync(TimeSpan.FromSeconds(10));
         _ = await run.WaitAsync(TimeSpan.FromSeconds(10));
 
-        (strategy.MaxConcurrency).ShouldBe(1);
+        Assert.Equal(1, strategy.MaxConcurrency);
     }
 
     private sealed class GatedDiscoveryProjects : IReadOnlyList<string>

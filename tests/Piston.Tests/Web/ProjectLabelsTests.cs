@@ -15,22 +15,22 @@ public sealed class ProjectLabelsTests
     [InlineData(@"\\server\repo\One\Tests.csproj", @"\\server\repo\Two\Tests.csproj", @"\\server\repo\App.slnx")]
     public void DuplicateNames_ShowSolutionRelativePathsRegardlessOfHostSeparators(string first, string second, string solution)
     {
-        (ProjectLabels.For(first, [first, second], solution)).ShouldBe("Tests (One/Tests.csproj)");
-        (ProjectLabels.For(second, [first, second], solution)).ShouldBe("Tests (Two/Tests.csproj)");
+        Assert.Equal("Tests (One/Tests.csproj)", ProjectLabels.For(first, [first, second], solution));
+        Assert.Equal("Tests (Two/Tests.csproj)", ProjectLabels.For(second, [first, second], solution));
     }
 
     [Theory]
     [InlineData("/repo/One/Tests.csproj")]
     [InlineData(@"C:\repo\One\Tests.csproj")]
-    public void UniqueName_DoesNotShowThePath(string project) => (ProjectLabels.For(project, [project], null)).ShouldBe("Tests");
+    public void UniqueName_DoesNotShowThePath(string project) => Assert.Equal("Tests", ProjectLabels.For(project, [project], null));
 
     [Fact]
-    public void SeparatorVariantsOfOneProject_AreNotDuplicateNames() => (ProjectLabels.For(@"C:\repo\One\Tests.csproj",
-            [@"C:\repo\One\Tests.csproj", "C:/repo/One/Tests.csproj"], @"C:\repo\App.slnx")).ShouldBe("Tests");
+    public void SeparatorVariantsOfOneProject_AreNotDuplicateNames() => Assert.Equal("Tests", ProjectLabels.For(@"C:\repo\One\Tests.csproj",
+            [@"C:\repo\One\Tests.csproj", "C:/repo/One/Tests.csproj"], @"C:\repo\App.slnx"));
 
     [Fact]
-    public void WithoutASolution_DuplicateNamesShowNormalizedProjectPaths() => (ProjectLabels.For(@"C:\repo\One\Tests.csproj",
-            [@"C:\repo\One\Tests.csproj", @"C:\repo\Two\Tests.csproj"], null)).ShouldBe("Tests (C:/repo/One/Tests.csproj)");
+    public void WithoutASolution_DuplicateNamesShowNormalizedProjectPaths() => Assert.Equal("Tests (C:/repo/One/Tests.csproj)", ProjectLabels.For(@"C:\repo\One\Tests.csproj",
+            [@"C:\repo\One\Tests.csproj", @"C:\repo\Two\Tests.csproj"], null));
 
     [Theory]
     [InlineData(@"c:\REPO\One\Tests.csproj", @"C:\repo\Two\Tests.csproj", @"C:\repo\App.slnx", "One/Tests.csproj")]
@@ -38,10 +38,10 @@ public sealed class ProjectLabelsTests
     [InlineData(@"\\SERVER\Repo\One\Tests.csproj", @"\\server\repo\Two\Tests.csproj", @"\\server\repo\App.slnx", "One/Tests.csproj")]
     [InlineData(@"\\server\other\Tests.csproj", @"\\server\repo\Two\Tests.csproj", @"\\server\repo\App.slnx", "//server/other/Tests.csproj")]
     public void DuplicateLabelsRespectWindowsRootsAndCase(string first, string second, string solution, string expected) =>
-        (ProjectLabels.For(first, [first, second], solution)).ShouldBe($"Tests ({expected})");
+        Assert.Equal($"Tests ({expected})", ProjectLabels.For(first, [first, second], solution));
 
     [Fact]
     public void WindowsCaseVariantsOfOneProject_AreNotDuplicateNames() =>
-        (ProjectLabels.For(@"C:\repo\One\Tests.csproj",
-            [@"C:\repo\One\Tests.csproj", @"c:\REPO\one\Tests.csproj"], @"C:\repo\App.slnx")).ShouldBe("Tests");
+        Assert.Equal("Tests", ProjectLabels.For(@"C:\repo\One\Tests.csproj",
+            [@"C:\repo\One\Tests.csproj", @"c:\REPO\one\Tests.csproj"], @"C:\repo\App.slnx"));
 }

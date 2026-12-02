@@ -21,8 +21,8 @@ public sealed class PathNormalizerTests
             return;
         }
 
-        (PathNormalizer.GetFullPath(input)).ShouldBe(expected);
-        (PathNormalizer.GetFullPath(expected)).ShouldBe(expected);
+        Assert.Equal(expected, PathNormalizer.GetFullPath(input));
+        Assert.Equal(expected, PathNormalizer.GetFullPath(expected));
     }
 
     [Theory]
@@ -42,7 +42,7 @@ public sealed class PathNormalizerTests
             return;
         }
 
-        (PathNormalizer.GetFullPath(path)).ShouldBe(path);
+        Assert.Equal(path, PathNormalizer.GetFullPath(path));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class PathNormalizerTests
             return;
         }
 
-        (PathNormalizer.GetFullPath(@"..\..\App.slnx", @"\\?\D:\Repo\src\nested")).ShouldBe(@"D:\Repo\App.slnx");
+        Assert.Equal(@"D:\Repo\App.slnx", PathNormalizer.GetFullPath(@"..\..\App.slnx", @"\\?\D:\Repo\src\nested"));
     }
 
     [Fact]
@@ -75,13 +75,13 @@ public sealed class PathNormalizerTests
             }
             _ = Directory.CreateDirectory(path);
             var cwd = PathNormalizer.GetSdkWorkingDirectory(@"\\?\" + path);
-            (cwd.Length < 260).ShouldBeTrue();
-            (path).StartsWith(cwd + "\\", StringComparison.Ordinal).ShouldBeTrue();
-            (PathNormalizer.GetSdkWorkingDirectory(path)).ShouldBe(cwd);
+            Assert.True(cwd.Length < 260);
+            Assert.StartsWith(cwd + "\\", path, StringComparison.Ordinal);
+            Assert.Equal(cwd, PathNormalizer.GetSdkWorkingDirectory(path));
 
             File.WriteAllText(Path.Combine(path, "global.json"), """{"sdk":{"version":"11.0.100"}}""");
-            var error = (() => PathNormalizer.GetSdkWorkingDirectory(path)).ShouldThrowExactly<PathTooLongException>();
-            (error.Message).ShouldContain("SDK selection");
+            var error = Assert.Throws<PathTooLongException>(() => PathNormalizer.GetSdkWorkingDirectory(path));
+            Assert.Contains("SDK selection", error.Message);
         }
         finally
         {
@@ -98,7 +98,7 @@ public sealed class PathNormalizerTests
         }
 
         const string path = @"\\?\D:\Repo\App.slnx";
-        (PathNormalizer.GetFullPath(path)).ShouldBe(Path.GetFullPath(path));
+        Assert.Equal(Path.GetFullPath(path), PathNormalizer.GetFullPath(path));
     }
 
     [Fact]
@@ -123,16 +123,16 @@ public sealed class PathNormalizerTests
             var literal = @"\\?\" + Path.Combine(parent, "literal.");
             _ = Directory.CreateDirectory(literal);
 
-            (PathNormalizer.GetSdkWorkingDirectory(literal)).ShouldBe(parent);
+            Assert.Equal(parent, PathNormalizer.GetSdkWorkingDirectory(literal));
 
             var atLimit = Path.Combine(parent, "abc");
             var belowLimit = Path.Combine(parent, "ab");
             _ = Directory.CreateDirectory(atLimit);
             _ = Directory.CreateDirectory(belowLimit);
-            (atLimit.Length).ShouldBe(259);
-            (belowLimit.Length).ShouldBe(258);
-            (PathNormalizer.GetSdkWorkingDirectory(atLimit)).ShouldBe(parent);
-            (PathNormalizer.GetSdkWorkingDirectory(belowLimit)).ShouldBe(belowLimit);
+            Assert.Equal(259, atLimit.Length);
+            Assert.Equal(258, belowLimit.Length);
+            Assert.Equal(parent, PathNormalizer.GetSdkWorkingDirectory(atLimit));
+            Assert.Equal(belowLimit, PathNormalizer.GetSdkWorkingDirectory(belowLimit));
         }
         finally
         {

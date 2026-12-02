@@ -15,8 +15,8 @@ public sealed class NoTestsDiagnosisTests
     {
         var reason = NoTestsDiagnosis.Diagnose(Facts("Library", isMtp: true, "xunit.v3"), log: null);
 
-        (reason).Contains("<OutputType>Exe</OutputType>", StringComparison.Ordinal).ShouldBeTrue();
-        (reason).Contains("'Library'", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("<OutputType>Exe</OutputType>", reason, StringComparison.Ordinal);
+        Assert.Contains("'Library'", reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public sealed class NoTestsDiagnosisTests
     {
         var reason = NoTestsDiagnosis.Diagnose(Facts("Library", isMtp: false, "xunit", "xunit.runner.visualstudio"), log: null);
 
-        (reason).Contains("Microsoft.NET.Test.Sdk", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("Microsoft.NET.Test.Sdk", reason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public sealed class NoTestsDiagnosisTests
     {
         var reason = NoTestsDiagnosis.Diagnose(Facts("Library", isMtp: false, framework, "Microsoft.NET.Test.Sdk"), log: null);
 
-        (reason).Contains(adapter, StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains(adapter, reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class NoTestsDiagnosisTests
     {
         var reason = NoTestsDiagnosis.Diagnose(Facts("Library", isMtp: false, "Microsoft.NET.Test.Sdk"), log: null);
 
-        (reason).Contains("no known test framework", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("no known test framework", reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class NoTestsDiagnosisTests
         var facts = Facts("Exe", isMtp: true, "xunit.v3");
         var log = new ExecutionLog("/repo/T.csproj") { ExitCode = 8 };
 
-        (NoTestsDiagnosis.Diagnose(facts, log)).Contains("exit code 8", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("exit code 8", NoTestsDiagnosis.Diagnose(facts, log), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -63,14 +63,14 @@ public sealed class NoTestsDiagnosisTests
 
         var reason = NoTestsDiagnosis.Diagnose(Facts("Library", isMtp: false, "xunit", "xunit.runner.visualstudio", "Microsoft.NET.Test.Sdk"), log);
 
-        (reason).Contains("public", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("public", reason, StringComparison.Ordinal);
     }
 
     [Fact]
     public void UnknownCause_NamesTheExitCodeOrTheLog()
     {
-        (NoTestsDiagnosis.Diagnose(null, new ExecutionLog("/repo/T.csproj") { ExitCode = 3 })).Contains("code 3", StringComparison.Ordinal).ShouldBeTrue();
-        (NoTestsDiagnosis.Diagnose(null, null)).Contains("diagnostics.log", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("code 3", NoTestsDiagnosis.Diagnose(null, new ExecutionLog("/repo/T.csproj") { ExitCode = 3 }), StringComparison.Ordinal);
+        Assert.Contains("diagnostics.log", NoTestsDiagnosis.Diagnose(null, null), StringComparison.Ordinal);
     }
 
     private static TestProjectFacts Facts(string outputType, bool isMtp, params string[] packages) =>

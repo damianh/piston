@@ -27,7 +27,7 @@ public sealed class CoverageOutputIsolationTests : IDisposable
         File.WriteAllText(Path.Combine(first, "one.dll"), "one");
         File.WriteAllText(Path.Combine(second, "two.dll"), "two");
 
-        (CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct)).ShouldBeTrue(reason);
+        Assert.True(CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct), reason);
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class CoverageOutputIsolationTests : IDisposable
             "The output link check is not supported on this operating system.");
         var (first, _) = Outputs();
 
-        (CoverageOutputIsolation.CanRunConcurrently([first, first], out var reason, _ct)).ShouldBeFalse();
-        (reason).ShouldContain("repeated");
+        Assert.False(CoverageOutputIsolation.CanRunConcurrently([first, first], out var reason, _ct));
+        Assert.Contains("repeated", reason);
     }
 
     [Fact]
@@ -49,8 +49,8 @@ public sealed class CoverageOutputIsolationTests : IDisposable
         File.WriteAllText(target, "one");
         CreateHardLinkForTest(Path.Combine(second, "other-name.dll"), target);
 
-        (CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct)).ShouldBeFalse();
-        (reason).ShouldContain("links");
+        Assert.False(CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct));
+        Assert.Contains("links", reason);
     }
 
     internal static void CreateHardLinkForTest(string alias, string target)
@@ -62,7 +62,7 @@ public sealed class CoverageOutputIsolationTests : IDisposable
             : OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()
                 ? Link(target, alias) == 0
                 : false;
-        (created).ShouldBeTrue(new Win32Exception(Marshal.GetLastPInvokeError()).Message);
+        Assert.True(created, new Win32Exception(Marshal.GetLastPInvokeError()).Message);
     }
 
     [Theory]
@@ -93,8 +93,8 @@ public sealed class CoverageOutputIsolationTests : IDisposable
             Assert.Skip("Creating symbolic links is not permitted on this Windows machine.");
         }
 
-        (CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct)).ShouldBeFalse();
-        (reason).ShouldContain("symbolic link");
+        Assert.False(CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct));
+        Assert.Contains("symbolic link", reason);
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public sealed class CoverageOutputIsolationTests : IDisposable
         var (first, second) = Outputs();
         Directory.Delete(second);
 
-        (CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct)).ShouldBeFalse();
-        (reason).ShouldNotBeNull();
+        Assert.False(CoverageOutputIsolation.CanRunConcurrently([first, second], out var reason, _ct));
+        Assert.NotNull(reason);
     }
 
     [Fact]
@@ -114,7 +114,8 @@ public sealed class CoverageOutputIsolationTests : IDisposable
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         stop.Cancel();
 
-        _ = (() => CoverageOutputIsolation.CanRunConcurrently([first, second], out _, stop.Token)).ShouldThrowExactly<OperationCanceledException>();
+        _ = Assert.Throws<OperationCanceledException>(
+            () => CoverageOutputIsolation.CanRunConcurrently([first, second], out _, stop.Token));
     }
 
     private (string First, string Second) Outputs() =>

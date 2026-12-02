@@ -21,15 +21,15 @@ public sealed class WorktreePresenceMonitorTests
     public void Fires_AfterTwoConsecutiveMisses_Once()
     {
         using var monitor = Create();
-        (monitor.Check()).ShouldBeFalse();
+        Assert.False(monitor.Check());
 
         _solutionExists = false;
         _rootExists = false;
-        (monitor.Check()).ShouldBeFalse();
-        (monitor.Check()).ShouldBeTrue();
-        (monitor.Check()).ShouldBeFalse();
+        Assert.False(monitor.Check());
+        Assert.True(monitor.Check());
+        Assert.False(monitor.Check());
 
-        (_fired).ShouldBe(["/w"]);
+        Assert.Equal(["/w"], _fired);
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public sealed class WorktreePresenceMonitorTests
         _solutionExists = false;
         for (var i = 0; i < 5; i++)
         {
-            (monitor.Check()).ShouldBeFalse();
+            Assert.False(monitor.Check());
         }
 
-        (_fired).ShouldBeEmpty();
+        Assert.Empty(_fired);
     }
 
     [Fact]
@@ -51,14 +51,14 @@ public sealed class WorktreePresenceMonitorTests
         using var monitor = Create();
         _solutionExists = false;
         _rootExists = false;
-        (monitor.Check()).ShouldBeFalse();
+        Assert.False(monitor.Check());
 
         _rootExists = true;
-        (monitor.Check()).ShouldBeFalse();
+        Assert.False(monitor.Check());
 
         _rootExists = false;
-        (monitor.Check()).ShouldBeFalse();
-        (monitor.Check()).ShouldBeTrue();
+        Assert.False(monitor.Check());
+        Assert.True(monitor.Check());
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class WorktreePresenceMonitorTests
         monitor.Start();
 
         await Task.Delay(200, _ct);
-        (fired.Task.IsCompleted).ShouldBeFalse();
+        Assert.False(fired.Task.IsCompleted);
 
         Directory.Delete(root, recursive: true);
-        (await fired.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct)).ShouldBe(root);
+        Assert.Equal(root, await fired.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct));
     }
 }

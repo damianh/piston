@@ -29,18 +29,20 @@ public sealed class RuntimeStagingTests : IDisposable
     {
         var destination = RuntimeStaging.Stage(_source, Path.Combine(_runtimes, "1.0.0-abc"));
 
-        (File.ReadAllText(Path.Combine(destination, "Piston.dll"))).ShouldBe("dll");
-        (File.ReadAllText(Path.Combine(destination, "wwwroot", "index.html"))).ShouldBe("<html />");
-        (File.Exists(Path.Combine(destination, RuntimeStaging.Marker))).ShouldBeTrue();
-        (Directory.GetDirectories(_runtimes)).ShouldBe([destination]);
+        Assert.Equal("dll", File.ReadAllText(Path.Combine(destination, "Piston.dll")));
+        Assert.Equal("<html />", File.ReadAllText(Path.Combine(destination, "wwwroot", "index.html")));
+        Assert.True(File.Exists(Path.Combine(destination, RuntimeStaging.Marker)));
+        Assert.Equal([destination], Directory.GetDirectories(_runtimes));
     }
 
     [Fact]
     public void ResolveRuntimeRoot_UsesOverrideOrPerUserDataAndFailsWithoutEither()
     {
-        (RuntimeStaging.ResolveRuntimeRoot("override", "user-data")).ShouldBe(Path.Combine("override", "Piston", "runtimes"));
-        (RuntimeStaging.ResolveRuntimeRoot(null, "user-data")).ShouldBe(Path.Combine("user-data", "Piston", "runtimes"));
-        _ = (() => RuntimeStaging.ResolveRuntimeRoot(null, null)).ShouldThrowExactly<IOException>();
+        Assert.Equal(Path.Combine("override", "Piston", "runtimes"),
+            RuntimeStaging.ResolveRuntimeRoot("override", "user-data"));
+        Assert.Equal(Path.Combine("user-data", "Piston", "runtimes"),
+            RuntimeStaging.ResolveRuntimeRoot(null, "user-data"));
+        _ = Assert.Throws<IOException>(() => RuntimeStaging.ResolveRuntimeRoot(null, null));
     }
 
     [Fact]
@@ -48,8 +50,8 @@ public sealed class RuntimeStagingTests : IDisposable
     {
         var host = RuntimeStaging.GetDotnetHostPath();
 
-        (File.Exists(host)).ShouldBeTrue();
-        (Path.GetFileName(host)).ShouldBe(OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+        Assert.True(File.Exists(host));
+        Assert.Equal(OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet", Path.GetFileName(host));
     }
 
     [Fact]
@@ -76,11 +78,11 @@ public sealed class RuntimeStagingTests : IDisposable
         var error = process.StandardError.ReadToEndAsync(_ct);
         await process.WaitForExitAsync(_ct).WaitAsync(TimeSpan.FromSeconds(30), _ct);
 
-        (process.ExitCode).ShouldBe(1);
-        (await error).Contains("not enforced", StringComparison.Ordinal).ShouldBeTrue();
-        (await output).ShouldBeEmpty();
-        (Directory.Exists(Path.Combine(_runtimes, "test"))).ShouldBeFalse();
-        (Directory.Exists(stale)).ShouldBeTrue();
+        Assert.Equal(1, process.ExitCode);
+        Assert.Contains("not enforced", await error, StringComparison.Ordinal);
+        Assert.Empty(await output);
+        Assert.False(Directory.Exists(Path.Combine(_runtimes, "test")));
+        Assert.True(Directory.Exists(stale));
     }
 
     [Fact]
@@ -105,10 +107,10 @@ public sealed class RuntimeStagingTests : IDisposable
         var error = process.StandardError.ReadToEndAsync(_ct);
         await process.WaitForExitAsync(_ct).WaitAsync(TimeSpan.FromSeconds(30), _ct);
 
-        (process.ExitCode).ShouldBe(1);
-        (await error).Contains("cannot claim the runtime copy", StringComparison.Ordinal).ShouldBeTrue();
-        (await output).ShouldBeEmpty();
-        (File.Exists(Path.Combine(runtime, RuntimeStaging.Marker))).ShouldBeTrue();
+        Assert.Equal(1, process.ExitCode);
+        Assert.Contains("cannot claim the runtime copy", await error, StringComparison.Ordinal);
+        Assert.Empty(await output);
+        Assert.True(File.Exists(Path.Combine(runtime, RuntimeStaging.Marker)));
     }
 
     [Fact]
@@ -119,7 +121,7 @@ public sealed class RuntimeStagingTests : IDisposable
 
         _ = RuntimeStaging.Stage(_source, destination);
 
-        (File.ReadAllText(Path.Combine(destination, "Piston.dll"))).ShouldBe("dll");
+        Assert.Equal("dll", File.ReadAllText(Path.Combine(destination, "Piston.dll")));
     }
 
     [Fact]
@@ -130,8 +132,8 @@ public sealed class RuntimeStagingTests : IDisposable
 
         _ = RuntimeStaging.Stage(_source, destination);
 
-        (File.Exists(Path.Combine(destination, "partial.dll"))).ShouldBeFalse();
-        (File.Exists(Path.Combine(destination, "Piston.dll"))).ShouldBeTrue();
+        Assert.False(File.Exists(Path.Combine(destination, "partial.dll")));
+        Assert.True(File.Exists(Path.Combine(destination, "Piston.dll")));
     }
 
     [Fact]
@@ -142,12 +144,9 @@ public sealed class RuntimeStagingTests : IDisposable
         var results = await Task.WhenAll(Enumerable.Range(0, 8)
             .Select(_ => Task.Run(() => RuntimeStaging.Stage(_source, destination), TestContext.Current.CancellationToken)));
 
-        foreach (var result in results)
-{
-    (result).ShouldBe(destination);
-};
-        (Directory.GetDirectories(_runtimes)).ShouldBe([destination]);
-        (File.Exists(Path.Combine(destination, "Piston.dll"))).ShouldBeTrue();
+        Assert.All(results, result => Assert.Equal(destination, result));
+        Assert.Equal([destination], Directory.GetDirectories(_runtimes));
+        Assert.True(File.Exists(Path.Combine(destination, "Piston.dll")));
     }
 
     [Fact]
@@ -159,13 +158,10 @@ public sealed class RuntimeStagingTests : IDisposable
         var results = await Task.WhenAll(Enumerable.Range(0, 8)
             .Select(_ => Task.Run(() => RuntimeStaging.Stage(_source, destination), TestContext.Current.CancellationToken)));
 
-        foreach (var result in results)
-{
-    (result).ShouldBe(destination);
-};
-        (Directory.GetDirectories(_runtimes)).ShouldBe([destination]);
-        (File.Exists(Path.Combine(destination, "partial.dll"))).ShouldBeFalse();
-        (File.Exists(Path.Combine(destination, "Piston.dll"))).ShouldBeTrue();
+        Assert.All(results, result => Assert.Equal(destination, result));
+        Assert.Equal([destination], Directory.GetDirectories(_runtimes));
+        Assert.False(File.Exists(Path.Combine(destination, "partial.dll")));
+        Assert.True(File.Exists(Path.Combine(destination, "Piston.dll")));
     }
 
     [Fact]
@@ -177,7 +173,7 @@ public sealed class RuntimeStagingTests : IDisposable
         _ = RuntimeStaging.Stage(_source, runtime);
         RuntimeStaging.Cleanup(_runtimes, "other", now);
 
-        (File.Exists(Path.Combine(runtime, "Piston.dll"))).ShouldBeTrue();
+        Assert.True(File.Exists(Path.Combine(runtime, "Piston.dll")));
     }
 
     [Fact]
@@ -185,10 +181,10 @@ public sealed class RuntimeStagingTests : IDisposable
     {
         var error = new StringWriter();
 
-        (RuntimeStaging.Run(["only-one"], error)).ShouldBe(2);
-        (RuntimeStaging.Run([Path.Combine(_root, "missing"), Path.Combine(_runtimes, "x")], error)).ShouldBe(1);
-        (error.ToString()).ShouldContain("Piston.dll");
-        (RuntimeStaging.Run([_source, Path.Combine(_runtimes, "1.0.0-abc")], error)).ShouldBe(0);
+        Assert.Equal(2, RuntimeStaging.Run(["only-one"], error));
+        Assert.Equal(1, RuntimeStaging.Run([Path.Combine(_root, "missing"), Path.Combine(_runtimes, "x")], error));
+        Assert.Contains("Piston.dll", error.ToString());
+        Assert.Equal(0, RuntimeStaging.Run([_source, Path.Combine(_runtimes, "1.0.0-abc")], error));
     }
 
     [Fact]
@@ -208,9 +204,11 @@ public sealed class RuntimeStagingTests : IDisposable
 
         RuntimeStaging.Cleanup(_runtimes, Path.GetFileName(current), now);
 
-        (Directory.GetDirectories(_runtimes).Order(StringComparer.Ordinal)).ShouldBe(new[] { current, inProgress, inUse, recent, unmarked }.Order(StringComparer.Ordinal));
-        (Directory.Exists(stale)).ShouldBeFalse();
-        (Directory.Exists(abandoned)).ShouldBeFalse();
+        Assert.Equal(
+            new[] { current, inProgress, inUse, recent, unmarked }.Order(StringComparer.Ordinal),
+            Directory.GetDirectories(_runtimes).Order(StringComparer.Ordinal));
+        Assert.False(Directory.Exists(stale));
+        Assert.False(Directory.Exists(abandoned));
     }
 
     [Fact]
@@ -230,10 +228,7 @@ public sealed class RuntimeStagingTests : IDisposable
         start.SetResult();
         await Task.WhenAll(cleanups);
 
-        foreach (var path in stale)
-{
-    (Directory.Exists(path)).ShouldBeFalse();
-};
+        Assert.All(stale, path => Assert.False(Directory.Exists(path)));
     }
 
     private string StageAged(string name, DateTime lastUsed)

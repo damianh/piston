@@ -13,9 +13,9 @@ public sealed class ProjectTestModelTests
     {
         var request = new ProjectTestRequest("path/to/Project.csproj", "MyFilter", true);
 
-        (request.ProjectPath).ShouldBe("path/to/Project.csproj");
-        (request.Filter).ShouldBe("MyFilter");
-        (request.CollectCoverage).ShouldBeTrue();
+        Assert.Equal("path/to/Project.csproj", request.ProjectPath);
+        Assert.Equal("MyFilter", request.Filter);
+        Assert.True(request.CollectCoverage);
     }
 
     [Fact]
@@ -23,8 +23,8 @@ public sealed class ProjectTestModelTests
     {
         var request = new ProjectTestRequest("path/to/Project.csproj", null, false);
 
-        (request.Filter).ShouldBeNull();
-        (request.CollectCoverage).ShouldBeFalse();
+        Assert.Null(request.Filter);
+        Assert.False(request.CollectCoverage);
     }
 
     [Fact]
@@ -32,11 +32,11 @@ public sealed class ProjectTestModelTests
     {
         var result = new ProjectTestResult("path/to/Project.csproj", [], null, [], Crashed: false);
 
-        (result.ProjectPath).ShouldBe("path/to/Project.csproj");
-        (result.Suites).ShouldBeEmpty();
-        (result.RunnerError).ShouldBeNull();
-        (result.CoverageReportPaths).ShouldBeEmpty();
-        (result.Crashed).ShouldBeFalse();
+        Assert.Equal("path/to/Project.csproj", result.ProjectPath);
+        Assert.Empty(result.Suites);
+        Assert.Null(result.RunnerError);
+        Assert.Empty(result.CoverageReportPaths);
+        Assert.False(result.Crashed);
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public sealed class ProjectTestModelTests
     {
         var result = new ProjectTestResult("path/to/Project.csproj", [], "Something exploded", [], Crashed: true);
 
-        (result.Crashed).ShouldBeTrue();
-        (result.RunnerError).ShouldBe("Something exploded");
+        Assert.True(result.Crashed);
+        Assert.Equal("Something exploded", result.RunnerError);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class ProjectTestModelTests
         var a = new ProjectTestResult("proj.csproj", [], null, [], Crashed: false);
         var b = new ProjectTestResult("proj.csproj", [], null, [], Crashed: false);
 
-        (b).ShouldBe(a);
+        Assert.Equal(a, b);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ProjectTestModelTests
 
         var result = new ProjectTestResult("proj.csproj", suites, null, [], Crashed: false);
 
-        _ = (result.Suites).ShouldHaveSingleItem();
-        (result.Suites[0].Name).ShouldBe("MySuite");
+        _ = Assert.Single(result.Suites);
+        Assert.Equal("MySuite", result.Suites[0].Name);
     }
 }

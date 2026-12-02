@@ -173,7 +173,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     [Fact]
     public async Task CoordinatedProject_DoesNotRetainAHost_AfterDiscoveryOrExecution()
     {
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         await using var warmHosts = new MtpWarmHostPool();
         var app = Path.Combine(_root, "bin", "Debug", "net10.0", "MtpE2E.dll");
         var strategy = new MtpTestExecutionStrategy(
@@ -181,14 +181,14 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         const string filter = "FullyQualifiedName=MtpE2E.SampleTests.PassingTest";
 
         var discovered = await strategy.DiscoverAsync(_testCsproj, filter, null, _ct);
-        _ = (discovered).ShouldHaveSingleItem();
-        (warmHosts.Count).ShouldBe(0);
+        _ = Assert.Single(discovered);
+        Assert.Equal(0, warmHosts.Count);
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest(_testCsproj, filter, false), null, _ct);
 
-        (result.RunnerError).ShouldBeNull();
-        ((result.Suites.SelectMany(s => s.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Passed);
-        (warmHosts.Count).ShouldBe(0);
+        Assert.Null(result.RunnerError);
+        Assert.Equal(TestStatus.Passed, Assert.Single(result.Suites.SelectMany(s => s.Tests)).Status);
+        Assert.Equal(0, warmHosts.Count);
     }
 
     [Theory]
@@ -203,19 +203,19 @@ public sealed class MtpExecutionTests : IAsyncLifetime
 
         var result = await RunAsync(serverMode, filter: null);
 
-        (result).ShouldNotBeNull();
-        (result.Crashed).ShouldBeFalse();
+        Assert.NotNull(result);
+        Assert.False(result.Crashed);
 
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
 
         var passing = allTests.Where(t => t.Status == TestStatus.Passed).ToList();
         var failing = allTests.Where(t => t.Status == TestStatus.Failed).ToList();
 
-        _ = (passing).ShouldHaveSingleItem();
-        _ = (failing).ShouldHaveSingleItem();
+        _ = Assert.Single(passing);
+        _ = Assert.Single(failing);
 
-        (passing).Any(t => t.FullyQualifiedName.Contains("PassingTest", StringComparison.Ordinal)).ShouldBeTrue();
-        (failing).Any(t => t.FullyQualifiedName.Contains("FailingTest", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Contains(passing, t => t.FullyQualifiedName.Contains("PassingTest", StringComparison.Ordinal));
+        Assert.Contains(failing, t => t.FullyQualifiedName.Contains("FailingTest", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -234,8 +234,8 @@ public sealed class MtpExecutionTests : IAsyncLifetime
             .SelectMany(s => s.Tests)
             .Single(t => t.Status == TestStatus.Failed);
 
-        (failing.ErrorMessage).ShouldNotBeNull();
-        (string.IsNullOrWhiteSpace(failing.ErrorMessage)).ShouldBeFalse();
+        Assert.NotNull(failing.ErrorMessage);
+        Assert.False(string.IsNullOrWhiteSpace(failing.ErrorMessage));
     }
 
     [Theory]
@@ -251,11 +251,12 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         var result = await RunAsync(serverMode, filter: null);
 
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
-        (allTests).ShouldNotBeEmpty();
+        Assert.NotEmpty(allTests);
 
         foreach (var test in allTests)
         {
-            (test.Duration >= TimeSpan.Zero).ShouldBeTrue($"Expected non-negative duration for {test.FullyQualifiedName}");
+            Assert.True(test.Duration >= TimeSpan.Zero,
+                $"Expected non-negative duration for {test.FullyQualifiedName}");
         }
     }
 
@@ -269,9 +270,9 @@ public sealed class MtpExecutionTests : IAsyncLifetime
 
         var result = await RunAsync(serverMode: true, filter: "PassingTest");
 
-        var test = (result.Suites.SelectMany(s => s.Tests)).ShouldHaveSingleItem();
-        (test.FullyQualifiedName).Contains("PassingTest", StringComparison.Ordinal).ShouldBeTrue();
-        (test.Status).ShouldBe(TestStatus.Passed);
+        var test = Assert.Single(result.Suites.SelectMany(s => s.Tests));
+        Assert.Contains("PassingTest", test.FullyQualifiedName, StringComparison.Ordinal);
+        Assert.Equal(TestStatus.Passed, test.Status);
     }
 
     [Fact]
@@ -284,8 +285,8 @@ public sealed class MtpExecutionTests : IAsyncLifetime
 
         var result = await RunAsync(serverMode: true, filter: "FullyQualifiedName=Nope");
 
-        (result.Suites.SelectMany(s => s.Tests)).ShouldBeEmpty();
-        (result.RunnerError).ShouldBeNull();
+        Assert.Empty(result.Suites.SelectMany(s => s.Tests));
+        Assert.Null(result.RunnerError);
     }
 
     [Fact]
@@ -313,16 +314,10 @@ public sealed class MtpExecutionTests : IAsyncLifetime
             },
             ct: CancellationToken.None);
 
-        (result.Suites.SelectMany(s => s.Tests).Count()).ShouldBe(2);
-        (snapshots).ShouldNotBeEmpty();
-        foreach (var name in suiteNames)
-{
-    (name).ShouldBe("MtpE2E");
-};
-        foreach (var t in snapshots[^1])
-{
-    (t.Status).ShouldNotBe(TestStatus.Running);
-};
+        Assert.Equal(2, result.Suites.SelectMany(s => s.Tests).Count());
+        Assert.NotEmpty(snapshots);
+        Assert.All(suiteNames, name => Assert.Equal("MtpE2E", name));
+        Assert.All(snapshots[^1], t => Assert.NotEqual(TestStatus.Running, t.Status));
     }
 
     [Theory]
@@ -335,22 +330,21 @@ public sealed class MtpExecutionTests : IAsyncLifetime
             return; // packages unavailable — skip gracefully
         }
 
-        (!serverMode || File.Exists(AppPath)).ShouldBeTrue($"Test app not found: {AppPath}");
+        Assert.True(!serverMode || File.Exists(AppPath), $"Test app not found: {AppPath}");
         var partials = new List<int>();
         var discovered = await MtpTestProcessRunner.DiscoverAsync(
             _testCsproj, serverMode ? AppPath : null, _root, filter: null, tests => partials.Add(tests.Count), CancellationToken.None);
         var result = await RunAsync(serverMode, filter: null);
 
-        (discovered.Count).ShouldBe(2);
-        (partials).ShouldNotBeEmpty();
-        foreach (var t in discovered)
-{
-    (t.Status).ShouldBe(TestStatus.NotRun);
-};
-        (discovered.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal)).ShouldBe(result.Suites.SelectMany(s => s.Tests).Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal));
+        Assert.Equal(2, discovered.Count);
+        Assert.NotEmpty(partials);
+        Assert.All(discovered, t => Assert.Equal(TestStatus.NotRun, t.Status));
+        Assert.Equal(
+            result.Suites.SelectMany(s => s.Tests).Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal),
+            discovered.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal));
 
-        var suite = (result.Suites).ShouldHaveSingleItem();
-        (suite.Name).ShouldBe("MtpE2E");
+        var suite = Assert.Single(result.Suites);
+        Assert.Equal("MtpE2E", suite.Name);
     }
 
     [Fact]
@@ -364,8 +358,8 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         var discovered = await MtpTestProcessRunner.DiscoverAsync(
             _testCsproj, AppPath, _root, filter: "Name=FailingTest", onPartial: null, CancellationToken.None);
 
-        var test = (discovered).ShouldHaveSingleItem();
-        (test.FullyQualifiedName).Contains("FailingTest", StringComparison.Ordinal).ShouldBeTrue();
+        var test = Assert.Single(discovered);
+        Assert.Contains("FailingTest", test.FullyQualifiedName, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -381,7 +375,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         var result = await RunAsync(serverMode, filter: null);
 
         var passing = result.Suites.SelectMany(s => s.Tests).Single(t => t.Status == TestStatus.Passed);
-        (passing.Output).Contains("hello from PassingTest", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("hello from PassingTest", passing.Output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -396,15 +390,15 @@ public sealed class MtpExecutionTests : IAsyncLifetime
 
         var result = await RunAsync(serverMode, filter: null);
 
-        var log = (result.Suites).ShouldHaveSingleItem().ExecutionLog;
-        (log).ShouldNotBeNull();
-        (log.Runner).ShouldBe(runner);
-        (log.ProjectPath).ShouldBe(_testCsproj);
-        _ = (log.CompletedAt).ShouldNotBeNull();
-        (log.Entries).Any(e => e.Message.Contains(_testCsproj, StringComparison.Ordinal)).ShouldBeTrue();
+        var log = Assert.Single(result.Suites).ExecutionLog;
+        Assert.NotNull(log);
+        Assert.Equal(runner, log.Runner);
+        Assert.Equal(_testCsproj, log.ProjectPath);
+        _ = Assert.NotNull(log.CompletedAt);
+        Assert.Contains(log.Entries, e => e.Message.Contains(_testCsproj, StringComparison.Ordinal));
         if (!serverMode)
         {
-            _ = (log.ExitCode).ShouldNotBeNull();
+            _ = Assert.NotNull(log.ExitCode);
         }
     }
 
@@ -418,16 +412,16 @@ public sealed class MtpExecutionTests : IAsyncLifetime
             return; // packages unavailable — skip gracefully
         }
 
-        (MtpTestExecutionStrategy.HasCoverageExtension(AppPath)).ShouldBeTrue();
+        Assert.True(MtpTestExecutionStrategy.HasCoverageExtension(AppPath));
         var result = await RunAsync(serverMode, filter: null, MtpCoverage.Collect);
         try
         {
-            (result.Suites.SelectMany(s => s.Tests).Count()).ShouldBe(2);
-            ((result.Suites).ShouldHaveSingleItem().ExecutionLog!.Runner).ShouldBe(runner);
-            var report = (result.CoverageReportPaths).ShouldHaveSingleItem();
-            (await File.ReadAllTextAsync(report, _ct)).Contains("<coverage", StringComparison.Ordinal).ShouldBeTrue();
-            var directory = (result.TemporaryDirectories).ShouldHaveSingleItem();
-            (Path.GetRelativePath(directory, report).StartsWith("..", StringComparison.Ordinal)).ShouldBeFalse();
+            Assert.Equal(2, result.Suites.SelectMany(s => s.Tests).Count());
+            Assert.Equal(runner, Assert.Single(result.Suites).ExecutionLog!.Runner);
+            var report = Assert.Single(result.CoverageReportPaths);
+            Assert.Contains("<coverage", await File.ReadAllTextAsync(report, _ct), StringComparison.Ordinal);
+            var directory = Assert.Single(result.TemporaryDirectories);
+            Assert.False(Path.GetRelativePath(directory, report).StartsWith("..", StringComparison.Ordinal));
         }
         finally
         {
@@ -442,9 +436,9 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     public async Task MultiTargetCoverageProducesDistinctReportsAndFrameworkQualifiedResults()
     {
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var runtimes = await TestProcess.RunDotnetResultAsync("--list-runtimes", _root);
-        (runtimes.ExitCode == 0).ShouldBeTrue(runtimes.Output);
+        Assert.True(runtimes.ExitCode == 0, runtimes.Output);
         Assert.SkipUnless(runtimes.Output.Split('\n')
             .Any(line => line.Contains("Microsoft.NETCore.App 9.", StringComparison.Ordinal)),
             "The .NET 9 runtime is not installed.");
@@ -467,16 +461,14 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         Assert.SkipWhen(runtimeProbe.ExitCode == 150
             && runtimeProbe.Output.Contains("You must install or update .NET to run this application.", StringComparison.Ordinal),
             "The .NET 9 runtime is unavailable to the test host.");
-        (runtimeProbe.ExitCode == 2 && runtimeProbe.Output.Contains("PassingTest", StringComparison.Ordinal)).ShouldBeTrue(runtimeProbe.Output);
+        Assert.True(runtimeProbe.ExitCode == 2 && runtimeProbe.Output.Contains("PassingTest", StringComparison.Ordinal),
+            runtimeProbe.Output);
         var outputs = new[]
         {
             Path.Combine(_root, "bin", "Debug", "net9.0", "MtpE2E.dll"),
             AppPath,
         };
-        foreach (var output in outputs)
-{
-    (MtpTestExecutionStrategy.HasCoverageExtension(output)).ShouldBeTrue();
-};
+        Assert.All(outputs, output => Assert.True(MtpTestExecutionStrategy.HasCoverageExtension(output)));
         var strategy = new MtpTestExecutionStrategy(_ => AppPath, _root,
             isMultiTargeted: _ => true,
             getMtpTargetOutputs: _ => [("net9.0", outputs[0]), ("net10.0", outputs[1])]);
@@ -487,71 +479,64 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         var results = new List<ProjectTestResult> { result };
         try
         {
-            (result.RunnerError is null).ShouldBeTrue($"{result.RunnerError}\n{string.Join("\n", result.Log!.Entries.Select(entry => entry.Message))}");
-            (result.CoverageIssue).ShouldBeNull();
-            (result.CoverageReportPaths.Count).ShouldBe(2);
+            Assert.True(result.RunnerError is null,
+                $"{result.RunnerError}\n{string.Join("\n", result.Log!.Entries.Select(entry => entry.Message))}");
+            Assert.Null(result.CoverageIssue);
+            Assert.Equal(2, result.CoverageReportPaths.Count);
             var tests = result.Suites.SelectMany(suite => suite.Tests).ToList();
-            (tests.Count).ShouldBe(4);
-            (tests.Select(test => test.TargetFramework).Distinct().Order(StringComparer.Ordinal)).ShouldBe(["net10.0", "net9.0"]);
-            foreach (var framework in new[] { "net9.0", "net10.0" })
-{
-    {
-                (tests).Any(test => test.TargetFramework == framework && test.Status == TestStatus.Passed).ShouldBeTrue();
-                (tests).Any(test => test.TargetFramework == framework && test.Status == TestStatus.Failed).ShouldBeTrue();
-            }
-};
-            (snapshots).Any(snapshot =>
+            Assert.Equal(4, tests.Count);
+            Assert.Equal(["net10.0", "net9.0"], tests.Select(test => test.TargetFramework).Distinct().Order(StringComparer.Ordinal));
+            Assert.All(new[] { "net9.0", "net10.0" }, framework =>
+            {
+                Assert.Contains(tests, test => test.TargetFramework == framework && test.Status == TestStatus.Passed);
+                Assert.Contains(tests, test => test.TargetFramework == framework && test.Status == TestStatus.Failed);
+            });
+            Assert.Contains(snapshots, snapshot =>
                 snapshot.Any(test => test.TargetFramework == "net9.0")
-                && snapshot.Any(test => test.TargetFramework == "net10.0")).ShouldBeTrue();
-            foreach (var report in result.CoverageReportPaths)
-{
-    {
+                && snapshot.Any(test => test.TargetFramework == "net10.0"));
+            Assert.All(result.CoverageReportPaths, report =>
+            {
                 var coverage = new CoberturaParser().Parse(report);
                 var source = Path.Combine(_root, "Lib", "CoveredCode.cs");
-                var file = (coverage.Files).Where(file => file.FilePath == source).ShouldHaveSingleItem();
-                (file.Lines).Any(line => line.BranchesTotal > 0).ShouldBeTrue();
-            }
-};
+                var file = Assert.Single(coverage.Files, file => file.FilePath == source);
+                Assert.Contains(file.Lines, line => line.BranchesTotal > 0);
+            });
 
             var filtered = await strategy.ExecuteAsync(new ProjectTestRequest(
                 _testCsproj, "FullyQualifiedName=MtpE2E.SampleTests.PassingTest", CollectCoverage: true), null, _ct);
             results.Add(filtered);
-            (filtered.RunnerError is null).ShouldBeTrue($"{filtered.RunnerError}\n{string.Join("\n", filtered.Log!.Entries.Select(entry => entry.Message))}");
-            (filtered.CoverageIssue).ShouldBeNull();
-            (filtered.CoverageReportPaths.Count).ShouldBe(2);
+            Assert.True(filtered.RunnerError is null,
+                $"{filtered.RunnerError}\n{string.Join("\n", filtered.Log!.Entries.Select(entry => entry.Message))}");
+            Assert.Null(filtered.CoverageIssue);
+            Assert.Equal(2, filtered.CoverageReportPaths.Count);
             var filteredTests = filtered.Suites.SelectMany(suite => suite.Tests).ToList();
-            (filteredTests.Count).ShouldBe(2);
-            foreach (var test in filteredTests)
-{
-    (test.Status).ShouldBe(TestStatus.Passed);
-};
-            (filteredTests.Select(test => test.TargetFramework).Order(StringComparer.Ordinal)).ShouldBe(["net10.0", "net9.0"]);
+            Assert.Equal(2, filteredTests.Count);
+            Assert.All(filteredTests, test => Assert.Equal(TestStatus.Passed, test.Status));
+            Assert.Equal(["net10.0", "net9.0"], filteredTests.Select(test => test.TargetFramework).Order(StringComparer.Ordinal));
 
             var projectContent = await File.ReadAllTextAsync(_testCsproj, _ct);
             var conditionalCollector = projectContent.Replace(
                 """<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />""",
                 """<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" Condition="'$(TargetFramework)' == 'net10.0'" />""",
                 StringComparison.Ordinal);
-            (conditionalCollector).ShouldNotBe(projectContent);
+            Assert.NotEqual(projectContent, conditionalCollector);
             await File.WriteAllTextAsync(_testCsproj, conditionalCollector, _ct);
             _ = await TestProcess.RunDotnetAsync("restore", _root);
             _ = await TestProcess.RunDotnetAsync("build --no-restore", _root);
             File.Delete(Path.Combine(Path.GetDirectoryName(outputs[0])!, MtpTestExecutionStrategy.CoverageExtensionAssembly));
-            (MtpTestExecutionStrategy.HasCoverageExtension(outputs[0])).ShouldBeFalse();
-            (MtpTestExecutionStrategy.HasCoverageExtension(outputs[1])).ShouldBeTrue();
+            Assert.False(MtpTestExecutionStrategy.HasCoverageExtension(outputs[0]));
+            Assert.True(MtpTestExecutionStrategy.HasCoverageExtension(outputs[1]));
 
             var withoutCollector = await strategy.ExecuteAsync(new ProjectTestRequest(
                 _testCsproj, "FullyQualifiedName=MtpE2E.SampleTests.PassingTest", CollectCoverage: true), null, _ct);
-            (withoutCollector.RunnerError is null).ShouldBeTrue($"{withoutCollector.RunnerError}\n{string.Join("\n", withoutCollector.Log!.Entries.Select(entry => entry.Message))}");
-            (withoutCollector.CoverageReportPaths).ShouldBeEmpty();
-            (withoutCollector.CoverageIssue).Contains("coverage was skipped", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.True(withoutCollector.RunnerError is null,
+                $"{withoutCollector.RunnerError}\n{string.Join("\n", withoutCollector.Log!.Entries.Select(entry => entry.Message))}");
+            Assert.Empty(withoutCollector.CoverageReportPaths);
+            Assert.Contains("coverage was skipped", withoutCollector.CoverageIssue, StringComparison.Ordinal);
             var unmeasuredTests = withoutCollector.Suites.SelectMany(suite => suite.Tests).ToList();
-            (unmeasuredTests.Count).ShouldBe(2);
-            foreach (var test in unmeasuredTests)
-{
-    (test.Status).ShouldBe(TestStatus.Passed);
-};
-            (unmeasuredTests.Select(test => test.TargetFramework).Order(StringComparer.Ordinal)).ShouldBe(["net10.0", "net9.0"]);
+            Assert.Equal(2, unmeasuredTests.Count);
+            Assert.All(unmeasuredTests, test => Assert.Equal(TestStatus.Passed, test.Status));
+            Assert.Equal(["net10.0", "net9.0"], unmeasuredTests.Select(test => test.TargetFramework).Order(StringComparer.Ordinal));
         }
         finally
         {
@@ -566,7 +551,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     public async Task MultiTargetMissingAReportPreservesOtherFrameworkResults()
     {
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var result = await MtpTestProcessRunner.RunAsync(
             _testCsproj, appPath: null, _root, "FullyQualifiedName=MtpE2E.SampleTests.PassingTest",
             onProgress: null, _ct, MtpCoverage.Collect, expectedCoverageReports: 2,
@@ -574,17 +559,18 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         try
         {
             var tests = result.Suites.SelectMany(suite => suite.Tests).ToList();
-            (tests.Count == 1).ShouldBeTrue($"{result.RunnerError}\n{string.Join("\n", result.Log!.Entries.Select(entry => entry.Message))}");
-            var test = (tests).ShouldHaveSingleItem();
-            (test.Status).ShouldBe(TestStatus.Passed);
-            (test.TargetFramework).ShouldBe("net10.0");
-            (result.RunnerError).ShouldNotBeNull();
-            (result.RunnerError).Contains("net9.0", StringComparison.Ordinal).ShouldBeTrue();
-            (result.CoverageIssue).Contains("no Cobertura coverage report for net9.0", StringComparison.Ordinal).ShouldBeTrue();
-            var report = (result.CoverageReportPaths).ShouldHaveSingleItem();
-            (File.Exists(report)).ShouldBeTrue();
-            (result.Log!.Entries).Any(entry => entry.Message == "Running target framework net10.0").ShouldBeTrue();
-            (result.Log.Entries).Any(entry => entry.Message == "Running target framework net9.0").ShouldBeTrue();
+            Assert.True(tests.Count == 1,
+                $"{result.RunnerError}\n{string.Join("\n", result.Log!.Entries.Select(entry => entry.Message))}");
+            var test = Assert.Single(tests);
+            Assert.Equal(TestStatus.Passed, test.Status);
+            Assert.Equal("net10.0", test.TargetFramework);
+            Assert.NotNull(result.RunnerError);
+            Assert.Contains("net9.0", result.RunnerError, StringComparison.Ordinal);
+            Assert.Contains("no Cobertura coverage report for net9.0", result.CoverageIssue, StringComparison.Ordinal);
+            var report = Assert.Single(result.CoverageReportPaths);
+            Assert.True(File.Exists(report));
+            Assert.Contains(result.Log!.Entries, entry => entry.Message == "Running target framework net10.0");
+            Assert.Contains(result.Log.Entries, entry => entry.Message == "Running target framework net9.0");
         }
         finally
         {
@@ -599,21 +585,21 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     public async Task DotnetTestFallbackParsesStdoutResults()
     {
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var result = await MtpTestProcessRunner.RunAsync(
             _testCsproj, appPath: null, _root, "FullyQualifiedName=MtpE2E.SampleTests.PassingTest",
             onProgress: null, _ct);
 
-        (result.RunnerError).ShouldBeNull();
-        (result.Log!.ExitCode).ShouldBe(0);
-        ((result.Suites.SelectMany(s => s.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Passed);
+        Assert.Null(result.RunnerError);
+        Assert.Equal(0, result.Log!.ExitCode);
+        Assert.Equal(TestStatus.Passed, Assert.Single(result.Suites.SelectMany(s => s.Tests)).Status);
     }
 
     [Fact]
     public async Task SequentialFilteredCoverage_ReusesDiscoveryAndKeepsReportsSeparate()
     {
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var cache = new MtpDiscoveryCache();
         var strategy = new MtpTestExecutionStrategy(_ => AppPath, _root, discoveryCache: cache);
         const string passing = "FullyQualifiedName=MtpE2E.SampleTests.PassingTest";
@@ -628,47 +614,45 @@ public sealed class MtpExecutionTests : IAsyncLifetime
                 new ProjectTestRequest(_testCsproj, failing, true) { ReuseDiscovery = true }, null, _ct);
             results.Add(failResult);
 
-            var passed = (passResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem();
-            (passed.Status == TestStatus.Passed).ShouldBeTrue($"{passed.Status}: {passed.ErrorMessage}");
-            ((failResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
-            foreach (var result in new[] { passResult, failResult })
-{
-    {
-                (result.RunnerError).ShouldBeNull();
-                (result.Crashed).ShouldBeFalse();
-                (result.Log!.Runner).ShouldBe("MTP server");
-                _ = (result.CoverageReportPaths).ShouldHaveSingleItem();
-            }
-};
-            (failResult.Log!.Entries).Any(entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal)).ShouldBeTrue();
+            var passed = Assert.Single(passResult.Suites.SelectMany(suite => suite.Tests));
+            Assert.True(passed.Status == TestStatus.Passed, $"{passed.Status}: {passed.ErrorMessage}");
+            Assert.Equal(TestStatus.Failed, Assert.Single(failResult.Suites.SelectMany(suite => suite.Tests)).Status);
+            Assert.All(new[] { passResult, failResult }, result =>
+            {
+                Assert.Null(result.RunnerError);
+                Assert.False(result.Crashed);
+                Assert.Equal("MTP server", result.Log!.Runner);
+                _ = Assert.Single(result.CoverageReportPaths);
+            });
+            Assert.Contains(failResult.Log!.Entries, entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal));
 
             var source = Path.Combine(_root, "Lib", "CoveredCode.cs");
             var lines = await File.ReadAllLinesAsync(source, _ct);
             var passLine = Array.FindIndex(lines, line => line.Contains("return 11;", StringComparison.Ordinal)) + 1;
             var failLine = Array.FindIndex(lines, line => line.Contains("return 22;", StringComparison.Ordinal)) + 1;
-            (passLine > 0 && failLine > 0).ShouldBeTrue();
+            Assert.True(passLine > 0 && failLine > 0);
 
             var passHits = CoverageHits(passResult, source);
             var failHits = CoverageHits(failResult, source);
-            var passReport = new CoberturaParser().Parse((passResult.CoverageReportPaths).ShouldHaveSingleItem());
-            var libraryCoverage = (passReport.Files).Where(file => file.FilePath == source).ShouldHaveSingleItem();
-            (libraryCoverage.Lines).Any(line => line.BranchesTotal > 0 && line.BranchesCovered > 0).ShouldBeTrue();
-            (passHits).ShouldContain(passLine);
-            (passHits).ShouldNotContain(failLine);
-            (failHits).ShouldContain(failLine);
-            (failHits).ShouldNotContain(passLine);
+            var passReport = new CoberturaParser().Parse(Assert.Single(passResult.CoverageReportPaths));
+            var libraryCoverage = Assert.Single(passReport.Files, file => file.FilePath == source);
+            Assert.Contains(libraryCoverage.Lines, line => line.BranchesTotal > 0 && line.BranchesCovered > 0);
+            Assert.Contains(passLine, passHits);
+            Assert.DoesNotContain(failLine, passHits);
+            Assert.Contains(failLine, failHits);
+            Assert.DoesNotContain(passLine, failHits);
 
             var foreground = await strategy.ExecuteAsync(new ProjectTestRequest(_testCsproj, passing, false), null, _ct);
-            (foreground.Log!.Entries).Any(entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal)).ShouldBeFalse();
+            Assert.DoesNotContain(foreground.Log!.Entries, entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal));
             var cachedRun = await strategy.ExecuteAsync(
                 new ProjectTestRequest(_testCsproj, passing, false) { ReuseDiscovery = true }, null, _ct);
-            (cachedRun.Log!.Entries).Any(entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal)).ShouldBeTrue();
+            Assert.Contains(cachedRun.Log!.Entries, entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal));
             var build = await new BuildService(warmHosts: null, discoveryCache: cache).BuildAsync(_testCsproj, _ct);
-            (build.Status == BuildStatus.Succeeded).ShouldBeTrue(string.Join(Environment.NewLine, build.Errors));
+            Assert.True(build.Status == BuildStatus.Succeeded, string.Join(Environment.NewLine, build.Errors));
             var afterBuild = await strategy.ExecuteAsync(
                 new ProjectTestRequest(_testCsproj, passing, false) { ReuseDiscovery = true }, null, _ct);
-            (afterBuild.Log!.Entries).Any(entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal)).ShouldBeFalse();
-            ((afterBuild.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Passed);
+            Assert.DoesNotContain(afterBuild.Log!.Entries, entry => entry.Message.Contains("(cached discovery)", StringComparison.Ordinal));
+            Assert.Equal(TestStatus.Passed, Assert.Single(afterBuild.Suites.SelectMany(suite => suite.Tests)).Status);
         }
         finally
         {
@@ -683,7 +667,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     public async Task ParallelCoverageFromDifferentOutputs_RecordsOnlyEachProjectsHits()
     {
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var otherRoot = Directory.CreateTempSubdirectory("piston-mtp-other-").FullName;
         var otherProject = Path.Combine(otherRoot, "OtherTests.csproj");
         var otherApp = Path.Combine(otherRoot, "bin", "Debug", "net10.0", "OtherTests.dll");
@@ -711,8 +695,8 @@ public sealed class MtpExecutionTests : IAsyncLifetime
                   </ItemGroup>
                 </Project>
                 """, _ct);
-            (await TryRunDotnetAsync("restore", otherRoot)).ShouldBeTrue();
-            (await TryRunDotnetAsync("build --configuration Debug --no-restore", otherRoot)).ShouldBeTrue();
+            Assert.True(await TryRunDotnetAsync("restore", otherRoot));
+            Assert.True(await TryRunDotnetAsync("build --configuration Debug --no-restore", otherRoot));
             await File.WriteAllTextAsync(gate, "", _ct);
 
             var strategy = new MtpTestExecutionStrategy(
@@ -737,34 +721,32 @@ public sealed class MtpExecutionTests : IAsyncLifetime
                 stop.Token);
             tasks.Add(failTask);
             var failResult = await failTask.WaitAsync(TimeSpan.FromSeconds(60), _ct);
-            (passTask.IsCompleted).ShouldBeFalse();
+            Assert.False(passTask.IsCompleted);
             File.Delete(gate);
             var passResult = await passTask.WaitAsync(TimeSpan.FromSeconds(60), _ct);
 
-            var passed = (passResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem();
-            (passed.Status == TestStatus.Passed).ShouldBeTrue($"{passed.Status}: {passed.ErrorMessage}");
-            ((failResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
-            foreach (var result in new[] { passResult, failResult })
-{
-    {
-                (result.RunnerError).ShouldBeNull();
-                (result.Crashed).ShouldBeFalse();
-                _ = (result.CoverageReportPaths).ShouldHaveSingleItem();
-            }
-};
-            (failResult.CoverageReportPaths[0]).ShouldNotBe(passResult.CoverageReportPaths[0]);
+            var passed = Assert.Single(passResult.Suites.SelectMany(suite => suite.Tests));
+            Assert.True(passed.Status == TestStatus.Passed, $"{passed.Status}: {passed.ErrorMessage}");
+            Assert.Equal(TestStatus.Failed, Assert.Single(failResult.Suites.SelectMany(suite => suite.Tests)).Status);
+            Assert.All(new[] { passResult, failResult }, result =>
+            {
+                Assert.Null(result.RunnerError);
+                Assert.False(result.Crashed);
+                _ = Assert.Single(result.CoverageReportPaths);
+            });
+            Assert.NotEqual(passResult.CoverageReportPaths[0], failResult.CoverageReportPaths[0]);
 
             var source = Path.Combine(_root, "Lib", "CoveredCode.cs");
             var lines = await File.ReadAllLinesAsync(source, _ct);
             var passLine = Array.FindIndex(lines, line => line.Contains("return 11;", StringComparison.Ordinal)) + 1;
             var failLine = Array.FindIndex(lines, line => line.Contains("return 22;", StringComparison.Ordinal)) + 1;
-            (passLine > 0 && failLine > 0).ShouldBeTrue();
+            Assert.True(passLine > 0 && failLine > 0);
             var passHits = CoverageHits(passResult, source);
             var failHits = CoverageHits(failResult, source);
-            (passHits).ShouldContain(passLine);
-            (passHits).ShouldNotContain(failLine);
-            (failHits).ShouldContain(failLine);
-            (failHits).ShouldNotContain(passLine);
+            Assert.Contains(passLine, passHits);
+            Assert.DoesNotContain(failLine, passHits);
+            Assert.Contains(failLine, failHits);
+            Assert.DoesNotContain(passLine, failHits);
         }
         finally
         {
@@ -796,7 +778,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         Assert.SkipUnless(OperatingSystem.IsWindows(),
             "Concurrent same-output MTP dynamic code coverage is verified on Windows.");
         Assert.SkipUnless(_restored, "MTP fixture packages could not be restored.");
-        (_available).ShouldBeTrue("The MTP fixture must restore and build.");
+        Assert.True(_available, "The MTP fixture must restore and build.");
         var gate = Path.Combine(_root, "progress-gate");
         var tasks = new List<Task<ProjectTestResult>>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_ct);
@@ -824,34 +806,32 @@ public sealed class MtpExecutionTests : IAsyncLifetime
                 stop.Token);
             tasks.Add(failTask);
             var failResult = await failTask.WaitAsync(TimeSpan.FromSeconds(60), _ct);
-            (passTask.IsCompleted).ShouldBeFalse();
+            Assert.False(passTask.IsCompleted);
             File.Delete(gate);
             var passResult = await passTask.WaitAsync(TimeSpan.FromSeconds(60), _ct);
 
-            var passed = (passResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem();
-            (passed.Status == TestStatus.Passed).ShouldBeTrue($"{passed.Status}: {passed.ErrorMessage}");
-            ((failResult.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
-            foreach (var result in new[] { passResult, failResult })
-{
-    {
-                (result.RunnerError).ShouldBeNull();
-                (result.Crashed).ShouldBeFalse();
-                _ = (result.CoverageReportPaths).ShouldHaveSingleItem();
-            }
-};
-            (failResult.CoverageReportPaths[0]).ShouldNotBe(passResult.CoverageReportPaths[0]);
+            var passed = Assert.Single(passResult.Suites.SelectMany(suite => suite.Tests));
+            Assert.True(passed.Status == TestStatus.Passed, $"{passed.Status}: {passed.ErrorMessage}");
+            Assert.Equal(TestStatus.Failed, Assert.Single(failResult.Suites.SelectMany(suite => suite.Tests)).Status);
+            Assert.All(new[] { passResult, failResult }, result =>
+            {
+                Assert.Null(result.RunnerError);
+                Assert.False(result.Crashed);
+                _ = Assert.Single(result.CoverageReportPaths);
+            });
+            Assert.NotEqual(passResult.CoverageReportPaths[0], failResult.CoverageReportPaths[0]);
 
             var source = Path.Combine(_root, "Lib", "CoveredCode.cs");
             var lines = await File.ReadAllLinesAsync(source, _ct);
             var passLine = Array.FindIndex(lines, line => line.Contains("return 11;", StringComparison.Ordinal)) + 1;
             var failLine = Array.FindIndex(lines, line => line.Contains("return 22;", StringComparison.Ordinal)) + 1;
-            (passLine > 0 && failLine > 0).ShouldBeTrue();
+            Assert.True(passLine > 0 && failLine > 0);
             var passHits = CoverageHits(passResult, source);
             var failHits = CoverageHits(failResult, source);
-            (passHits).ShouldContain(passLine);
-            (passHits).ShouldNotContain(failLine);
-            (failHits).ShouldContain(failLine);
-            (failHits).ShouldNotContain(passLine);
+            Assert.Contains(passLine, passHits);
+            Assert.DoesNotContain(failLine, passHits);
+            Assert.Contains(failLine, failHits);
+            Assert.DoesNotContain(passLine, failHits);
         }
         finally
         {
@@ -915,17 +895,14 @@ public sealed class MtpExecutionTests : IAsyncLifetime
         try
         {
             await partialResults.Task.WaitAsync(TimeSpan.FromSeconds(30), _ct);
-            (runTask.IsCompleted).ShouldBeFalse();
+            Assert.False(runTask.IsCompleted);
             File.Delete(gate);
             result = await runTask.WaitAsync(TimeSpan.FromSeconds(30), _ct);
-            ((result.Suites).ShouldHaveSingleItem().ExecutionLog!.Runner).ShouldBe("MTP server");
-            (snapshots).Any(s => s.Any(t => t.Status == TestStatus.Running)
-                || s.Count == 1 && s[0].Status == TestStatus.Failed).ShouldBeTrue();
-            foreach (var t in snapshots[^1])
-{
-    (t.Status).ShouldNotBe(TestStatus.Running);
-};
-            _ = (result.CoverageReportPaths).ShouldHaveSingleItem();
+            Assert.Equal("MTP server", Assert.Single(result.Suites).ExecutionLog!.Runner);
+            Assert.Contains(snapshots, s => s.Any(t => t.Status == TestStatus.Running)
+                || s.Count == 1 && s[0].Status == TestStatus.Failed);
+            Assert.All(snapshots[^1], t => Assert.NotEqual(TestStatus.Running, t.Status));
+            _ = Assert.Single(result.CoverageReportPaths);
         }
         finally
         {
@@ -949,11 +926,12 @@ public sealed class MtpExecutionTests : IAsyncLifetime
 
         var result = await RunAsync(serverMode: true, filter: null, MtpCoverage.ExtensionMissing);
 
-        (result.CoverageReportPaths).ShouldBeEmpty();
-        (result.Suites.SelectMany(s => s.Tests).Count()).ShouldBe(2);
-        (result.RunnerError).ShouldBeNull();
-        (result.CoverageIssue).ShouldBe("The test app does not include Microsoft.Testing.Extensions.CodeCoverage.");
-        ((result.Suites).ShouldHaveSingleItem().ExecutionLog!.Entries).Any(e => e.Message == result.CoverageIssue).ShouldBeTrue();
+        Assert.Empty(result.CoverageReportPaths);
+        Assert.Equal(2, result.Suites.SelectMany(s => s.Tests).Count());
+        Assert.Null(result.RunnerError);
+        Assert.Equal("The test app does not include Microsoft.Testing.Extensions.CodeCoverage.", result.CoverageIssue);
+        Assert.Contains(Assert.Single(result.Suites).ExecutionLog!.Entries,
+            e => e.Message == result.CoverageIssue);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -961,7 +939,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     private string AppPath => Path.Combine(_root, "bin", "Debug", "net10.0", "MtpE2E.dll");
 
     private static HashSet<int> CoverageHits(ProjectTestResult result, string source) => new CoberturaParser()
-        .Parse((result.CoverageReportPaths).ShouldHaveSingleItem()).Files
+        .Parse(Assert.Single(result.CoverageReportPaths)).Files
         .Where(file => string.Equals(file.FilePath, source, StringComparison.OrdinalIgnoreCase))
         .SelectMany(file => file.Lines)
         .Where(line => line.HitCount > 0)
@@ -971,7 +949,7 @@ public sealed class MtpExecutionTests : IAsyncLifetime
     // Server mode needs the built test app; without it the runner falls back to dotnet test.
     private Task<ProjectTestResult> RunAsync(bool serverMode, string? filter, MtpCoverage coverage = MtpCoverage.Off)
     {
-        (!serverMode || File.Exists(AppPath)).ShouldBeTrue($"Test app not found: {AppPath}");
+        Assert.True(!serverMode || File.Exists(AppPath), $"Test app not found: {AppPath}");
         return MtpTestProcessRunner.RunAsync(
             projectPath: _testCsproj,
             appPath: serverMode ? AppPath : null,

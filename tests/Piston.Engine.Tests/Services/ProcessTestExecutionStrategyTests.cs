@@ -14,9 +14,9 @@ public sealed class ProcessTestExecutionStrategyTests
     {
         var strategy = new ProcessTestExecutionStrategy(new TrxResultParser());
 
-        (strategy.CanExecute("any.csproj")).ShouldBeTrue();
-        (strategy.CanExecute("another/path/project.csproj")).ShouldBeTrue();
-        (strategy.CanExecute(string.Empty)).ShouldBeTrue();
+        Assert.True(strategy.CanExecute("any.csproj"));
+        Assert.True(strategy.CanExecute("another/path/project.csproj"));
+        Assert.True(strategy.CanExecute(string.Empty));
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class ProcessTestExecutionStrategyTests
 
         // The result may have no suites and may have a runner error or no error;
         // the key invariant is that no exception is thrown.
-        (result).ShouldNotBeNull();
-        (result.ProjectPath).ShouldBe("nonexistent.csproj");
+        Assert.NotNull(result);
+        Assert.Equal("nonexistent.csproj", result.ProjectPath);
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public sealed class ProcessTestExecutionStrategyTests
         var request = new ProjectTestRequest("any.csproj", null, false);
         var result = await strategy.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        (result).ShouldNotBeNull();
-        (result.Suites).ShouldBeEmpty();
-        (result.Crashed).ShouldBeFalse();
+        Assert.NotNull(result);
+        Assert.Empty(result.Suites);
+        Assert.False(result.Crashed);
     }
 }

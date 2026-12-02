@@ -23,7 +23,7 @@ public sealed class ActivityHistoryTests
         history.Add(second);
         history.Add(third);
 
-        (history.Snapshot()).ShouldBe([second, third]);
+        Assert.Equal([second, third], history.Snapshot());
     }
 
     [Fact]
@@ -44,10 +44,10 @@ public sealed class ActivityHistoryTests
         var snapshot = history.Snapshot();
         var response = JsonSerializer.SerializeToUtf8Bytes(new ActivityLogResponse(snapshot), JsonRpcSerializer.Options);
 
-        (response.LongLength).ShouldBeInRange(1, ActivityHistory.DefaultByteBudget + 64);
-        (snapshot.Count).ShouldBeInRange(2, 250);
-        (snapshot[^1]).ShouldBeSameAs(latest);
-        (snapshot[^2].Data!["durationMs"]!.GetValue<double>()).ShouldBe(249);
+        Assert.InRange(response.LongLength, 1, ActivityHistory.DefaultByteBudget + 64);
+        Assert.InRange(snapshot.Count, 2, 250);
+        Assert.Same(latest, snapshot[^1]);
+        Assert.Equal(249, snapshot[^2].Data!["durationMs"]!.GetValue<double>());
     }
 
     [Fact]
@@ -63,6 +63,6 @@ public sealed class ActivityHistoryTests
         history.Add(large);
         history.Add(small);
 
-        (history.Snapshot()).ShouldBe([small]);
+        Assert.Equal([small], history.Snapshot());
     }
 }

@@ -24,9 +24,9 @@ public sealed class ContentSecurityPolicyTests
         var policy = ContentSecurityPolicy.Build(html);
 
         var expected = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(importMap)));
-        (policy).Contains($"script-src 'self' 'wasm-unsafe-eval' 'sha256-{expected}'", StringComparison.Ordinal).ShouldBeTrue();
-        _ = (ContentSecurityPolicy.InlineScriptHashes(html)).ShouldHaveSingleItem();
-        (policy.Split("style-src")[0]).Contains("'unsafe-inline'; ", StringComparison.Ordinal).ShouldBeFalse();
+        Assert.Contains($"script-src 'self' 'wasm-unsafe-eval' 'sha256-{expected}'", policy, StringComparison.Ordinal);
+        _ = Assert.Single(ContentSecurityPolicy.InlineScriptHashes(html));
+        Assert.DoesNotContain("'unsafe-inline'; ", policy.Split("style-src")[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -34,9 +34,9 @@ public sealed class ContentSecurityPolicyTests
     {
         var policy = ContentSecurityPolicy.Build(null);
 
-        (policy).Contains("script-src 'self' 'wasm-unsafe-eval';", StringComparison.Ordinal).ShouldBeTrue();
-        (policy).Contains("object-src 'none'", StringComparison.Ordinal).ShouldBeTrue();
-        (policy).Contains("frame-ancestors", StringComparison.Ordinal).ShouldBeFalse();
+        Assert.Contains("script-src 'self' 'wasm-unsafe-eval';", policy, StringComparison.Ordinal);
+        Assert.Contains("object-src 'none'", policy, StringComparison.Ordinal);
+        Assert.DoesNotContain("frame-ancestors", policy, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -51,6 +51,6 @@ public sealed class ContentSecurityPolicyTests
 
         var policy = ContentSecurityPolicy.Build($"<script type=\"importmap\">{importMap}</script>");
 
-        (policy).Contains($"'sha256-{expected}'", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains($"'sha256-{expected}'", policy, StringComparison.Ordinal);
     }
 }

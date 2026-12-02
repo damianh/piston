@@ -32,15 +32,10 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
     private readonly MtpWarmHostPool? _warmHosts;
     private readonly string? _historyDirectory;
     private readonly bool _persistResults;
-    private readonly bool _requireTrust;
-    private readonly bool _trustOnStart;
-    private readonly RepositoryTrustStore? _repositoryTrustStore;
     private readonly SemaphoreSlim _startGate = new(1, 1);
-    private CloneIdentity? _cloneIdentity;
     private WorktreeOwnership? _ownership;
     private RunHistoryStore? _history;
     private SavedResultsStore? _savedResults;
-    private volatile bool _orchestratorStarted;
     private int _disposeRequested;
     private bool _disposed;
 
@@ -79,15 +74,6 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         _historyEnabled = options.HistoryEnabled;
         _historyDirectory = options.HistoryDirectory;
         _persistResults = options.PersistResults;
-        _requireTrust = options.RequireTrust;
-        _trustOnStart = options.TrustOnStart;
-        if (_requireTrust && options.TrustOnStart)
-        {
-            throw new ArgumentException("TrustOnStart cannot be combined with RequireTrust.", nameof(options));
-        }
-        _repositoryTrustStore = _requireTrust || options.TrustOnStart
-            ? new RepositoryTrustStore(options.RepositoryTrustStorePath ?? RepositoryTrustStore.ResolveDefaultPath())
-            : null;
 
         // Register MSBuild before any Microsoft.Build.* types are loaded.
         // This must happen before MsBuildSolutionGraph (or any class referencing MSBuild) is JIT-compiled.
@@ -290,12 +276,6 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
 
     public PistonState State => _state;
 
-    /// <summary>Raised after explicit or external approval starts a previously gated engine.</summary>
-    public event Action? RepositoryTrustGranted;
-
-    /// <summary>Canonical clone path displayed while the engine is awaiting trust.</summary>
-    public string? RepositoryTrustPath => _cloneIdentity?.RootPath;
-
     /// <summary>Worktree ownership held by this engine; null before <see cref="StartAsync"/>.</summary>
     internal WorktreeOwnership? Ownership => _ownership;
 
@@ -352,34 +332,14 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         try
         {
             var displayPath = _ownership.Worktree.GetSolutionDisplayPath(solutionPath);
-            _cloneIdentity = CloneIdentity.FromWorktreePath(_ownership.Worktree.RootPath);
-            var trustPath = _cloneIdentity.RootPath;
-            _state.UpdateSnapshot(snapshot => snapshot with
-            {
-                SolutionDisplayPath = displayPath,
-                RepositoryTrustPath = trustPath,
-            });
-            if (_repositoryTrustStore is not null && _trustOnStart)
-            {
-                _repositoryTrustStore.Trust(_cloneIdentity);
-            }
-
-            var awaitingTrust = _requireTrust && !_repositoryTrustStore!.IsTrusted(_cloneIdentity);
-            if (awaitingTrust)
-            {
-                _state.UpdateSnapshot(snapshot => snapshot with { Phase = PistonPhase.AwaitingTrust });
-                _state.NotifyChanged();
-            }
+            _state.UpdateSnapshot(snapshot => snapshot with { SolutionDisplayPath = displayPath });
 
             if (beforeRunsStart is not null)
             {
                 await beforeRunsStart().ConfigureAwait(false);
             }
 
-            if (!awaitingTrust)
-            {
-                await StartOrchestratorUnderGateAsync().ConfigureAwait(false);
-            }
+            await StartOrchestratorAsync().ConfigureAwait(false);
         }
         catch
         {
@@ -393,14 +353,8 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
 
     }
 
-    private async Task StartOrchestratorUnderGateAsync()
+    private async Task StartOrchestratorAsync()
     {
-        if (_orchestratorStarted)
-        {
-            return;
-        }
-
-        // Only a trusted owner may touch the solution's .piston directory or evaluate its MSBuild projects.
         _diagnosticLog.Open();
         _diagnosticLog.Write("Engine",
             $"Worktree ownership: {_ownership!.Worktree.RootPath} (key {_ownership.Worktree.Key}); " +
@@ -408,70 +362,10 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         OpenHistory(_solutionPath);
         OpenSavedResults(_solutionPath);
         await _orchestrator.StartAsync(_solutionPath).ConfigureAwait(false);
-        _orchestratorStarted = true;
         _activitySink.Emit(new SolutionLoadedActivityEvent(_solutionPath, 0));
-        RepositoryTrustGranted?.Invoke();
-    }
-
-    /// <summary>Grants trust for this clone and starts the deferred engine.</summary>
-    public async Task GrantTrustAsync()
-    {
-        ThrowIfDisposing();
-        await _startGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            ThrowIfDisposing();
-            if (!_requireTrust || _repositoryTrustStore is null || _cloneIdentity is null)
-            {
-                throw new InvalidOperationException("This engine is not awaiting repository trust.");
-            }
-
-            _repositoryTrustStore.Trust(_cloneIdentity);
-            await StartOrchestratorUnderGateAsync().ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _startGate.Release();
-        }
-    }
-
-    /// <summary>Starts the deferred engine if another process has granted trust.</summary>
-    public async Task<bool> RefreshTrustAsync()
-    {
-        ThrowIfDisposing();
-        await _startGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            ThrowIfDisposing();
-            if (!_requireTrust || _repositoryTrustStore is null || _cloneIdentity is null || _orchestratorStarted)
-            {
-                return true;
-            }
-
-            if (!_repositoryTrustStore.IsTrusted(_cloneIdentity))
-            {
-                return false;
-            }
-
-            await StartOrchestratorUnderGateAsync().ConfigureAwait(false);
-            return true;
-        }
-        finally
-        {
-            _ = _startGate.Release();
-        }
     }
 
     private void ThrowIfDisposing() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeRequested) != 0, this);
-
-    private void ThrowIfTrustRequired()
-    {
-        if (_requireTrust && !_orchestratorStarted)
-        {
-            throw new RepositoryNotTrustedException(_cloneIdentity?.RootPath ?? _solutionDirectory);
-        }
-    }
-
 
     // Only the worktree owner writes history; a failure to open it leaves the engine without history.
     private void OpenHistory(string solutionPath)
@@ -550,27 +444,14 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         return attachment is null ? null : _artifactStore.Resolve(attachment);
     }
 
-    public Task ForceRunAsync()
-    {
-        ThrowIfTrustRequired();
-        return _orchestrator.ForceRunAsync();
-    }
+    public Task ForceRunAsync() => _orchestrator.ForceRunAsync();
 
-    public Task<TestRunRecord?> RequestRunAsync()
-    {
-        ThrowIfTrustRequired();
-        return _orchestrator.RequestRunAsync();
-    }
+    public Task<TestRunRecord?> RequestRunAsync() => _orchestrator.RequestRunAsync();
 
-    public Task<TestRunRecord> RunSelectedAsync(TestSelection selection)
-    {
-        ThrowIfTrustRequired();
-        return _orchestrator.RunSelectedAsync(selection);
-    }
+    public Task<TestRunRecord> RunSelectedAsync(TestSelection selection) => _orchestrator.RunSelectedAsync(selection);
 
     public async Task ResetAsync()
     {
-        ThrowIfTrustRequired();
         await _orchestrator.ResetAsync().ConfigureAwait(false);
         if (_state.SolutionPath is { } solutionPath)
         {
@@ -578,29 +459,14 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         }
     }
 
-    public void Stop()
-    {
-        if (!_requireTrust || _orchestratorStarted)
-        {
-            _orchestrator.Stop();
-        }
-    }
+    public void Stop() => _orchestrator.Stop();
 
-    public void Pause()
-    {
-        ThrowIfTrustRequired();
-        _orchestrator.Pause();
-    }
+    public void Pause() => _orchestrator.Pause();
 
-    public void Resume()
-    {
-        ThrowIfTrustRequired();
-        _orchestrator.Resume();
-    }
+    public void Resume() => _orchestrator.Resume();
 
     public StopTestResult StopTest(string? projectPath = null)
     {
-        ThrowIfTrustRequired();
         var result = _timeoutStrategy.Stop(projectPath);
         _diagnosticLog.Write("Engine", result.Stopped
             ? $"Stop requested for {Path.GetFileName(result.ProjectPath)}{(result.TestName is null ? "" : $" ({result.TestName})")}"
@@ -608,11 +474,8 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         return result;
     }
 
-    public Task<Verification.VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct)
-    {
-        ThrowIfTrustRequired();
-        return _orchestrator.VerifyAsync(timeout, ct);
-    }
+    public Task<Verification.VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct) =>
+        _orchestrator.VerifyAsync(timeout, ct);
 
     public void SetFilter(string? filter)
     {
@@ -620,11 +483,7 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         _state.NotifyChanged();
     }
 
-    public void ClearResults()
-    {
-        ThrowIfTrustRequired();
-        _orchestrator.ClearResults(_solutionDirectory, _solutionPath);
-    }
+    public void ClearResults() => _orchestrator.ClearResults(_solutionDirectory, _solutionPath);
 
     public CoverageReportSnapshot? GetCoverageReport() => _orchestrator.GetCoverageReport();
 

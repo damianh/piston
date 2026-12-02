@@ -29,12 +29,16 @@ public sealed class ChildProcessEnvironmentTests
 
         var removed = ChildProcessEnvironment.Sanitize(environment, []);
 
-        (removed).ShouldBe([
+        Assert.Equal(
+            [
                 "ASPIRE_BACKCHANNEL_PATH", "ASPNETCORE_URLS", "DCP_SESSION_FOLDER", "DEBUG_SESSION_PORT",
                 "DOTNET_HOTRELOAD_NAMEDPIPE_NAME", "DOTNET_HTTP_PORTS", "DOTNET_LAUNCH_PROFILE",
                 "DOTNET_MODIFIABLE_ASSEMBLIES", "DOTNET_WATCH", "DOTNET_WATCH_ITERATION",
-            ]);
-        (environment.Keys.Order(StringComparer.Ordinal)).ShouldBe(["DOTNET_ROOT", "OTEL_EXPORTER_OTLP_ENDPOINT", "PATH", "PISTON_EXECUTION_DIRECTORY"]);
+            ],
+            removed);
+        Assert.Equal(
+            ["DOTNET_ROOT", "OTEL_EXPORTER_OTLP_ENDPOINT", "PATH", "PISTON_EXECUTION_DIRECTORY"],
+            environment.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -44,7 +48,7 @@ public sealed class ChildProcessEnvironmentTests
 
         ChildProcessEnvironment.DisableDiffTools(environment);
 
-        (environment[ChildProcessEnvironment.DiffEngineDisabled]).ShouldBe("true");
+        Assert.Equal("true", environment[ChildProcessEnvironment.DiffEngineDisabled]);
     }
 
     [Fact]
@@ -54,7 +58,7 @@ public sealed class ChildProcessEnvironmentTests
 
         ChildProcessEnvironment.DisableDiffTools(environment);
 
-        (environment[ChildProcessEnvironment.DiffEngineDisabled]).ShouldBe("false");
+        Assert.Equal("false", environment[ChildProcessEnvironment.DiffEngineDisabled]);
     }
 
     [Fact]
@@ -62,8 +66,8 @@ public sealed class ChildProcessEnvironmentTests
     {
         var environment = Environment(("ASPIRE_CONTAINER_RUNTIME", "podman"));
 
-        (ChildProcessEnvironment.Sanitize(environment, [])).ShouldBeEmpty();
-        (environment["ASPIRE_CONTAINER_RUNTIME"]).ShouldBe("podman");
+        Assert.Empty(ChildProcessEnvironment.Sanitize(environment, []));
+        Assert.Equal("podman", environment["ASPIRE_CONTAINER_RUNTIME"]);
     }
 
     [Fact]
@@ -77,12 +81,12 @@ public sealed class ChildProcessEnvironmentTests
         var removed = ChildProcessEnvironment.Sanitize(
             environment, ChildProcessEnvironment.ParsePassThrough("aspnetcore_urls; ASPIRE_DASHBOARD_*"));
 
-        (removed).ShouldBe(["ASPIRE_BACKCHANNEL_PATH"]);
-        (environment.Keys.Order(StringComparer.Ordinal)).ShouldBe(["ASPIRE_DASHBOARD_URL", "ASPNETCORE_URLS"]);
+        Assert.Equal(["ASPIRE_BACKCHANNEL_PATH"], removed);
+        Assert.Equal(["ASPIRE_DASHBOARD_URL", "ASPNETCORE_URLS"], environment.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public void ParsePassThrough_IgnoresKeepEverything() => (ChildProcessEnvironment.ParsePassThrough(" A ,*; B* ;a")).ShouldBe(["A", "B*"]);
+    public void ParsePassThrough_IgnoresKeepEverything() => Assert.Equal(["A", "B*"], ChildProcessEnvironment.ParsePassThrough(" A ,*; B* ;a"));
 
     [Fact]
     public void Sanitize_DropsOnlyTheHotReloadStartupHook()
@@ -93,8 +97,8 @@ public sealed class ChildProcessEnvironmentTests
 
         var removed = ChildProcessEnvironment.Sanitize(environment, []);
 
-        (removed).ShouldBe(["DOTNET_STARTUP_HOOKS (hot reload hook)"]);
-        (environment["DOTNET_STARTUP_HOOKS"]).ShouldBe("/app/MyHook.dll");
+        Assert.Equal(["DOTNET_STARTUP_HOOKS (hot reload hook)"], removed);
+        Assert.Equal("/app/MyHook.dll", environment["DOTNET_STARTUP_HOOKS"]);
     }
 
     [Fact]
@@ -102,17 +106,17 @@ public sealed class ChildProcessEnvironmentTests
     {
         var environment = Environment(("DOTNET_STARTUP_HOOKS", "/sdk/Microsoft.Extensions.DotNetDeltaApplier.dll"));
 
-        (ChildProcessEnvironment.Sanitize(environment, [])).ShouldBe(["DOTNET_STARTUP_HOOKS"]);
-        (environment.ContainsKey("DOTNET_STARTUP_HOOKS")).ShouldBeFalse();
+        Assert.Equal(["DOTNET_STARTUP_HOOKS"], ChildProcessEnvironment.Sanitize(environment, []));
+        Assert.False(environment.ContainsKey("DOTNET_STARTUP_HOOKS"));
     }
 
     [Fact]
     public void Describe_NamesThePassThroughVariable()
     {
-        (ChildProcessEnvironment.Describe([])).ShouldBeNull();
+        Assert.Null(ChildProcessEnvironment.Describe([]));
         var note = ChildProcessEnvironment.Describe(["ASPNETCORE_URLS"]);
-        (note).ShouldContain("ASPNETCORE_URLS");
-        (note).ShouldContain(ChildProcessEnvironment.PassThroughVariable);
+        Assert.Contains("ASPNETCORE_URLS", note);
+        Assert.Contains(ChildProcessEnvironment.PassThroughVariable, note);
     }
 
     [Fact]
@@ -124,7 +128,7 @@ public sealed class ChildProcessEnvironmentTests
         {
             var psi = MtpServerSession.CreateStartInfo("/sln/bin/Tests.dll", "/sln", 1234);
 
-            (psi.Environment.ContainsKey(name)).ShouldBeFalse();
+            Assert.False(psi.Environment.ContainsKey(name));
         }
         finally
         {

@@ -24,6 +24,6 @@ public sealed class TestProjectNamesTests
             return;
         }
 
-        (TestProjectNames.ProjectId(solutionDirectory, projectPath)).ShouldBe(expected);
+        Assert.Equal(expected, TestProjectNames.ProjectId(solutionDirectory, projectPath));
     }
 }

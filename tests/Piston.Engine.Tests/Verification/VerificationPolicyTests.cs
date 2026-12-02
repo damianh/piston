@@ -48,8 +48,8 @@ public sealed class VerificationPolicyTests
     {
         var run = Run();
         var decision = VerificationPolicy.Decide(Source, null, [run], null, false);
-        (decision.Action).ShouldBe(VerificationAction.Reuse);
-        (decision.Run).ShouldBeSameAs(run);
+        Assert.Equal(VerificationAction.Reuse, decision.Action);
+        Assert.Same(run, decision.Run);
     }
 
     [Theory]
@@ -66,11 +66,11 @@ public sealed class VerificationPolicyTests
 
         var decision = VerificationPolicy.Decide(Source, null, [restored], null, false);
 
-        (decision.Action).ShouldBe(VerificationAction.RequestForced);
-        (restored.IsCurrentFullResult).ShouldBeFalse();
+        Assert.Equal(VerificationAction.RequestForced, decision.Action);
+        Assert.False(restored.IsCurrentFullResult);
         var evaluation = VerificationPolicy.Evaluate(restored, Source);
-        (evaluation.Verdict).ShouldBe(VerificationVerdict.Stale);
-        (evaluation.Reason).ShouldBe(restored.FreshnessReason);
+        Assert.Equal(VerificationVerdict.Stale, evaluation.Verdict);
+        Assert.Equal(restored.FreshnessReason, evaluation.Reason);
     }
 
     [Theory]
@@ -79,22 +79,22 @@ public sealed class VerificationPolicyTests
     public void Decide_DoesNotReuseRunWithoutItsOwnInputCoverage(TestRunStatus status)
     {
         var decision = VerificationPolicy.Decide(Source, null, [Run(status, coverageVerified: false)], null, false);
-        (decision.Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, decision.Action);
     }
 
     [Fact]
     public void Evaluate_RunWithoutItsOwnInputCoverageIsRetryableStale()
     {
         var evaluation = VerificationPolicy.Evaluate(Run(coverageVerified: false), Source);
-        (evaluation.Verdict).ShouldBe(VerificationVerdict.Stale);
-        (evaluation.Retryable).ShouldBeTrue();
+        Assert.Equal(VerificationVerdict.Stale, evaluation.Verdict);
+        Assert.True(evaluation.Retryable);
     }
 
     [Fact]
     public void Decide_ReusesBuildFailedForSameSource()
     {
         var decision = VerificationPolicy.Decide(Source, null, [Run(TestRunStatus.BuildFailed)], null, false);
-        (decision.Action).ShouldBe(VerificationAction.Reuse);
+        Assert.Equal(VerificationAction.Reuse, decision.Action);
     }
 
     [Theory]
@@ -111,12 +111,12 @@ public sealed class VerificationPolicyTests
         var active = status == TestRunStatus.Running ? run : null;
         var decision = VerificationPolicy.Decide(Source, active, [run], null, false, required);
 
-        (decision.Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, decision.Action);
         if (run.IsTerminal)
         {
             var evaluation = VerificationPolicy.Evaluate(run, Source, required);
-            (evaluation.Verdict).ShouldBe(VerificationVerdict.Stale);
-            (evaluation.Retryable).ShouldBeTrue();
+            Assert.Equal(VerificationVerdict.Stale, evaluation.Verdict);
+            Assert.True(evaluation.Retryable);
         }
     }
 
@@ -128,9 +128,12 @@ public sealed class VerificationPolicyTests
         {
             Context = Run().Context! with { TestProjects = ["/A.Tests.csproj", "/B.Tests.csproj"] },
         };
-        (VerificationPolicy.Decide(Source, null, [run], null, false, required).Action).ShouldBe(VerificationAction.Reuse);
-        (VerificationPolicy.Decide(Source, null, [Run()], null, false, required).Action).ShouldBe(VerificationAction.RequestForced);
-        (VerificationPolicy.Decide(Source, Run(TestRunStatus.Queued, scope: null), [], null, false, required).Action).ShouldBe(VerificationAction.AwaitActive);
+        Assert.Equal(VerificationAction.Reuse,
+            VerificationPolicy.Decide(Source, null, [run], null, false, required).Action);
+        Assert.Equal(VerificationAction.RequestForced,
+            VerificationPolicy.Decide(Source, null, [Run()], null, false, required).Action);
+        Assert.Equal(VerificationAction.AwaitActive,
+            VerificationPolicy.Decide(Source, Run(TestRunStatus.Queued, scope: null), [], null, false, required).Action);
     }
 
     [Fact]
@@ -145,8 +148,8 @@ public sealed class VerificationPolicyTests
         var decision = VerificationPolicy.Decide(Source, null, [run], null, false, required);
         var evaluation = VerificationPolicy.Evaluate(run, Source, required);
 
-        (decision.Action).ShouldBe(OperatingSystem.IsWindows() ? VerificationAction.Reuse : VerificationAction.RequestForced);
-        (evaluation.Verdict).ShouldBe(OperatingSystem.IsWindows() ? VerificationVerdict.Passed : VerificationVerdict.Stale);
+        Assert.Equal(OperatingSystem.IsWindows() ? VerificationAction.Reuse : VerificationAction.RequestForced, decision.Action);
+        Assert.Equal(OperatingSystem.IsWindows() ? VerificationVerdict.Passed : VerificationVerdict.Stale, evaluation.Verdict);
     }
 
     public static TheoryData<TestRunRecord> NonReusable => new()
@@ -164,45 +167,46 @@ public sealed class VerificationPolicyTests
     [Theory]
     [MemberData(nameof(NonReusable))]
     public void Decide_RequestsForcedRunWhenLatestDoesNotQualify(TestRunRecord run) =>
-        (VerificationPolicy.Decide(Source, null, [run], null, false).Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced,
+            VerificationPolicy.Decide(Source, null, [run], null, false).Action);
 
     [Fact]
     public void Decide_NewerFailureForSameSourceIsNotHiddenByOlderPass()
     {
         var newerIncomplete = Run(TestRunStatus.Incomplete, runId: "run-2");
         var decision = VerificationPolicy.Decide(Source, null, [newerIncomplete, Run()], null, false);
-        (decision.Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, decision.Action);
     }
 
     [Fact]
     public void Decide_PendingChangesOrUnknownSourceForceRun()
     {
-        (VerificationPolicy.Decide(Source, null, [Run()], null, true).Action).ShouldBe(VerificationAction.RequestForced);
-        (VerificationPolicy.Decide(null, null, [Run()], null, false).Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, VerificationPolicy.Decide(Source, null, [Run()], null, true).Action);
+        Assert.Equal(VerificationAction.RequestForced, VerificationPolicy.Decide(null, null, [Run()], null, false).Action);
     }
 
     [Fact]
     public void Decide_UserFilterIsFinalNotFullScope()
     {
         var decision = VerificationPolicy.Decide(Source, null, [Run()], "Category=Fast", false);
-        (decision.Action).ShouldBe(VerificationAction.Final);
-        (decision.Verdict).ShouldBe(VerificationVerdict.NotFullScope);
+        Assert.Equal(VerificationAction.Final, decision.Action);
+        Assert.Equal(VerificationVerdict.NotFullScope, decision.Verdict);
     }
 
     [Fact]
     public void Decide_AwaitsActiveFullRunButSupersedesSelectiveWatcherRun()
     {
         var full = Run(TestRunStatus.Running, scope: null, trigger: TestRunTrigger.Forced);
-        (VerificationPolicy.Decide(Source, full, [], null, false).Action).ShouldBe(VerificationAction.AwaitActive);
+        Assert.Equal(VerificationAction.AwaitActive, VerificationPolicy.Decide(Source, full, [], null, false).Action);
 
         var watcherFull = Run(TestRunStatus.Running, trigger: TestRunTrigger.FileChange);
-        (VerificationPolicy.Decide(Source, watcherFull, [], null, false).Action).ShouldBe(VerificationAction.AwaitActive);
+        Assert.Equal(VerificationAction.AwaitActive, VerificationPolicy.Decide(Source, watcherFull, [], null, false).Action);
 
         var watcherUnknown = Run(TestRunStatus.Queued, scope: null, trigger: TestRunTrigger.FileChange);
-        (VerificationPolicy.Decide(Source, watcherUnknown, [], null, false).Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, VerificationPolicy.Decide(Source, watcherUnknown, [], null, false).Action);
 
         var selective = Run(TestRunStatus.Running, scope: TestRunScope.Selective, trigger: TestRunTrigger.FileChange);
-        (VerificationPolicy.Decide(Source, selective, [], null, false).Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, VerificationPolicy.Decide(Source, selective, [], null, false).Action);
     }
 
     [Theory]
@@ -215,19 +219,23 @@ public sealed class VerificationPolicyTests
     public void Evaluate_MapsTerminalStatus(TestRunStatus status, bool failing, VerificationVerdict verdict, bool retryable)
     {
         var evaluation = VerificationPolicy.Evaluate(Run(status, failing: failing), Source);
-        (evaluation.Verdict).ShouldBe(verdict);
-        (evaluation.Retryable).ShouldBe(retryable);
+        Assert.Equal(verdict, evaluation.Verdict);
+        Assert.Equal(retryable, evaluation.Retryable);
     }
 
     [Fact]
     public void Evaluate_NeverPassesNonCurrentResults()
     {
-        (VerificationPolicy.Evaluate(Run(after: Other), Source).Verdict).ShouldBe(VerificationVerdict.Stale);
-        (VerificationPolicy.Evaluate(Run(), null).Verdict).ShouldBe(VerificationVerdict.Stale);
-        (VerificationPolicy.Evaluate(Run(freshness: ResultFreshness.Stale), Source).Verdict).ShouldBe(VerificationVerdict.Stale);
-        (VerificationPolicy.Evaluate(Run(scope: TestRunScope.Selective), Source).Verdict).ShouldBe(VerificationVerdict.NotFullScope);
-        (VerificationPolicy.Evaluate(Run(filter: "X"), Source).Verdict).ShouldBe(VerificationVerdict.NotFullScope);
-        (VerificationPolicy.Evaluate(Run(duplicate: true), Source).Verdict).ShouldBe(VerificationVerdict.Incomplete);
+        Assert.Equal(VerificationVerdict.Stale, VerificationPolicy.Evaluate(Run(after: Other), Source).Verdict);
+        Assert.Equal(VerificationVerdict.Stale, VerificationPolicy.Evaluate(Run(), null).Verdict);
+        Assert.Equal(VerificationVerdict.Stale,
+            VerificationPolicy.Evaluate(Run(freshness: ResultFreshness.Stale), Source).Verdict);
+        Assert.Equal(VerificationVerdict.NotFullScope,
+            VerificationPolicy.Evaluate(Run(scope: TestRunScope.Selective), Source).Verdict);
+        Assert.Equal(VerificationVerdict.NotFullScope,
+            VerificationPolicy.Evaluate(Run(filter: "X"), Source).Verdict);
+        Assert.Equal(VerificationVerdict.Incomplete,
+            VerificationPolicy.Evaluate(Run(duplicate: true), Source).Verdict);
     }
 
     [Theory]
@@ -242,8 +250,9 @@ public sealed class VerificationPolicyTests
                 DateTimeOffset.UtcNow, TimeSpan.Zero)],
         };
 
-        (run.IsCurrentFullResult).ShouldBeFalse();
-        (VerificationPolicy.Evaluate(run, Source).Verdict).ShouldBe(VerificationVerdict.Incomplete);
-        (VerificationPolicy.Decide(Source, null, [run], null, false).Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.False(run.IsCurrentFullResult);
+        Assert.Equal(VerificationVerdict.Incomplete, VerificationPolicy.Evaluate(run, Source).Verdict);
+        Assert.Equal(VerificationAction.RequestForced,
+            VerificationPolicy.Decide(Source, null, [run], null, false).Action);
     }
 }

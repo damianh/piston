@@ -35,15 +35,15 @@ public sealed class TrxResultParserTests
         File.WriteAllText(path, trx);
         try
         {
-            var result = (new TrxResultParser().Parse(path)[0].Tests).ShouldHaveSingleItem();
-            (result.Output!.Length).ShouldBeInRange(1, limit);
-            (result.Output).StartsWith(new string('x', 100), StringComparison.Ordinal).ShouldBeTrue();
-            (result.Output).EndsWith(new string('x', 100), StringComparison.Ordinal).ShouldBeTrue();
-            (result.Output).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
-            (result.ErrorMessage!.Length).ShouldBeInRange(1, limit);
-            (result.ErrorMessage).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
-            (result.StackTrace!.Length).ShouldBeInRange(1, limit);
-            (result.StackTrace).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+            var result = Assert.Single(new TrxResultParser().Parse(path)[0].Tests);
+            Assert.InRange(result.Output!.Length, 1, limit);
+            Assert.StartsWith(new string('x', 100), result.Output, StringComparison.Ordinal);
+            Assert.EndsWith(new string('x', 100), result.Output, StringComparison.Ordinal);
+            Assert.Contains("characters truncated", result.Output, StringComparison.Ordinal);
+            Assert.InRange(result.ErrorMessage!.Length, 1, limit);
+            Assert.Contains("characters truncated", result.ErrorMessage, StringComparison.Ordinal);
+            Assert.InRange(result.StackTrace!.Length, 1, limit);
+            Assert.Contains("characters truncated", result.StackTrace, StringComparison.Ordinal);
         }
         finally
         {
@@ -58,7 +58,7 @@ public sealed class TrxResultParserTests
 
         var suites = sut.Parse(FixturePath("sample-mixed.trx"));
 
-        _ = (suites).ShouldHaveSingleItem();
+        _ = Assert.Single(suites);
     }
 
     [Fact]
@@ -68,10 +68,10 @@ public sealed class TrxResultParserTests
 
         var suite = sut.Parse(FixturePath("sample-mixed.trx"))[0];
 
-        (suite.Tests.Count).ShouldBe(3);
-        _ = (suite.Tests).Where(t => t.Status == TestStatus.Passed).ShouldHaveSingleItem();
-        _ = (suite.Tests).Where(t => t.Status == TestStatus.Failed).ShouldHaveSingleItem();
-        _ = (suite.Tests).Where(t => t.Status == TestStatus.Skipped).ShouldHaveSingleItem();
+        Assert.Equal(3, suite.Tests.Count);
+        _ = Assert.Single(suite.Tests, t => t.Status == TestStatus.Passed);
+        _ = Assert.Single(suite.Tests, t => t.Status == TestStatus.Failed);
+        _ = Assert.Single(suite.Tests, t => t.Status == TestStatus.Skipped);
     }
 
     [Fact]
@@ -82,12 +82,12 @@ public sealed class TrxResultParserTests
         var suite = sut.Parse(FixturePath("sample-mixed.trx"))[0];
         var passed = suite.Tests.Single(t => t.Status == TestStatus.Passed);
 
-        (passed.DisplayName).ShouldBe("AddNumbers_ReturnsCorrectSum");
-        (passed.FullyQualifiedName).ShouldBe("MyProject.Tests.MathTests.AddNumbers_ReturnsCorrectSum");
-        (passed.Duration).ShouldBe(TimeSpan.FromMilliseconds(23));
-        (passed.Output).ShouldBe("Adding 2 + 3");
-        (passed.ErrorMessage).ShouldBeNull();
-        (passed.StackTrace).ShouldBeNull();
+        Assert.Equal("AddNumbers_ReturnsCorrectSum", passed.DisplayName);
+        Assert.Equal("MyProject.Tests.MathTests.AddNumbers_ReturnsCorrectSum", passed.FullyQualifiedName);
+        Assert.Equal(TimeSpan.FromMilliseconds(23), passed.Duration);
+        Assert.Equal("Adding 2 + 3", passed.Output);
+        Assert.Null(passed.ErrorMessage);
+        Assert.Null(passed.StackTrace);
     }
 
     [Fact]
@@ -98,11 +98,11 @@ public sealed class TrxResultParserTests
         var suite = sut.Parse(FixturePath("sample-mixed.trx"))[0];
         var failed = suite.Tests.Single(t => t.Status == TestStatus.Failed);
 
-        (failed.DisplayName).ShouldBe("Subtract_ThrowsOnNegative");
-        (failed.ErrorMessage).ShouldNotBeNull();
-        (failed.ErrorMessage).ShouldContain("Assert.Equal() Failure");
-        (failed.StackTrace).ShouldNotBeNull();
-        (failed.StackTrace).ShouldContain("MathTests.cs:line 42");
+        Assert.Equal("Subtract_ThrowsOnNegative", failed.DisplayName);
+        Assert.NotNull(failed.ErrorMessage);
+        Assert.Contains("Assert.Equal() Failure", failed.ErrorMessage);
+        Assert.NotNull(failed.StackTrace);
+        Assert.Contains("MathTests.cs:line 42", failed.StackTrace);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class TrxResultParserTests
         var suite = sut.Parse(FixturePath("sample-mixed.trx"))[0];
 
         // start=10:00:00.200, finish=10:00:01.000 => 800ms
-        (suite.TotalDuration).ShouldBe(TimeSpan.FromMilliseconds(800));
+        Assert.Equal(TimeSpan.FromMilliseconds(800), suite.TotalDuration);
     }
 
     [Fact]
@@ -123,11 +123,8 @@ public sealed class TrxResultParserTests
 
         var suite = sut.Parse(FixturePath("sample-all-passed.trx"))[0];
 
-        (suite.Tests.Count).ShouldBe(2);
-        foreach (var t in suite.Tests)
-{
-    (t.Status).ShouldBe(TestStatus.Passed);
-};
+        Assert.Equal(2, suite.Tests.Count);
+        Assert.All(suite.Tests, t => Assert.Equal(TestStatus.Passed, t.Status));
     }
 
     [Fact]
@@ -137,10 +134,8 @@ public sealed class TrxResultParserTests
 
         var suite = sut.Parse(FixturePath("sample-all-passed.trx"))[0];
 
-        foreach (var t in suite.Tests)
-{
-    (t.FullyQualifiedName).ShouldStartsWith("MyProject.Tests.SuiteA.");
-};
+        Assert.All(suite.Tests, t =>
+            Assert.StartsWith("MyProject.Tests.SuiteA.", t.FullyQualifiedName));
     }
 
     [Fact]
@@ -162,8 +157,8 @@ public sealed class TrxResultParserTests
         File.WriteAllText(path, trx);
         try
         {
-            var test = (new TrxResultParser().Parse(path)[0].Tests).ShouldHaveSingleItem();
-            (test.FullyQualifiedName).ShouldBe("Shop.Tests.PriceTests.Boundary(amount: 1)");
+            var test = Assert.Single(new TrxResultParser().Parse(path)[0].Tests);
+            Assert.Equal("Shop.Tests.PriceTests.Boundary(amount: 1)", test.FullyQualifiedName);
         }
         finally
         {
@@ -189,9 +184,9 @@ public sealed class TrxResultParserTests
         File.WriteAllText(path, trx);
         try
         {
-            var test = (new TrxResultParser().Parse(path)[0].Tests).ShouldHaveSingleItem();
-            (test.FullyQualifiedName).ShouldBe("Shop.Tests.PriceTests.nice name");
-            (test.Method).ShouldBe("Shop.Tests.PriceTests.Boundary");
+            var test = Assert.Single(new TrxResultParser().Parse(path)[0].Tests);
+            Assert.Equal("Shop.Tests.PriceTests.nice name", test.FullyQualifiedName);
+            Assert.Equal("Shop.Tests.PriceTests.Boundary", test.Method);
         }
         finally
         {
@@ -232,12 +227,12 @@ public sealed class TrxResultParserTests
         {
             var tests = new TrxResultParser().Parse(path)[0].Tests;
             var logs = tests.Single(t => t.FullyQualifiedName.EndsWith(".Logs", StringComparison.Ordinal));
-            (logs.Output).ShouldBe(string.Join(Environment.NewLine, "to stdout", "to trace"));
-            (logs.ErrorOutput).ShouldBe("to stderr");
+            Assert.Equal(string.Join(Environment.NewLine, "to stdout", "to trace"), logs.Output);
+            Assert.Equal("to stderr", logs.ErrorOutput);
 
             var errorOnly = tests.Single(t => t.FullyQualifiedName.EndsWith(".ErrOnly", StringComparison.Ordinal));
-            (errorOnly.Output).ShouldBeNull();
-            (errorOnly.ErrorOutput).ShouldBe("only stderr");
+            Assert.Null(errorOnly.Output);
+            Assert.Equal("only stderr", errorOnly.ErrorOutput);
         }
         finally
         {
@@ -266,10 +261,10 @@ public sealed class TrxResultParserTests
         File.WriteAllText(Path.Combine(directory, "attachment.txt"), "artifact");
         try
         {
-            var attachment = (new TrxResultParser().Parse(trxPath)[0].Tests[0].Attachments).ShouldHaveSingleItem();
+            var attachment = Assert.Single(new TrxResultParser().Parse(trxPath)[0].Tests[0].Attachments);
 
-            (attachment.Path).ShouldBe(Path.Combine(directory, "attachment.txt"));
-            (attachment.DisplayName).ShouldBe("attachment.txt");
+            Assert.Equal(Path.Combine(directory, "attachment.txt"), attachment.Path);
+            Assert.Equal("attachment.txt", attachment.DisplayName);
         }
         finally
         {
@@ -303,15 +298,15 @@ public sealed class TrxResultParserTests
                 """);
 
             var suites = new TrxResultParser().Parse(trxPath);
-            var attachment = (suites[0].Tests[0].Attachments).ShouldHaveSingleItem();
+            var attachment = Assert.Single(suites[0].Tests[0].Attachments);
 
-            (attachment.Path).ShouldBe(source);
+            Assert.Equal(source, attachment.Path);
             var store = new TestArtifactStore(directory);
             var retained = store.Retain("0123456789abcdef0123456789abcdef", suites);
-            var copied = (retained[0].Tests[0].Attachments).ShouldHaveSingleItem();
-            (copied.Retained).ShouldBeTrue();
+            var copied = Assert.Single(retained[0].Tests[0].Attachments);
+            Assert.True(copied.Retained);
             Directory.Delete(Path.Combine(directory, "run"), recursive: true);
-            (File.ReadAllText(store.Resolve(copied)!)).ShouldBe("test artifact");
+            Assert.Equal("test artifact", File.ReadAllText(store.Resolve(copied)!));
         }
         finally
         {

@@ -16,7 +16,7 @@ public sealed class TestProcessRunnerTrxNameTests
     [InlineData("/tmp/r/piston-results.trx", null)]
     [InlineData("/tmp/r/other_net8.0_20261011101112.trx", null)]
     public void TargetFrameworkOfTrx_ReadsTheFrameworkFromTheLoggerFileName(string path, string? expected) =>
-        (TestProcessRunner.TargetFrameworkOfTrx(path)).ShouldBe(expected);
+        Assert.Equal(expected, TestProcessRunner.TargetFrameworkOfTrx(path));
 
     [Fact]
     public void WorkingDirectoryFor_IsTheProjectDirectory_SoItsGlobalJsonApplies()
@@ -24,8 +24,8 @@ public sealed class TestProcessRunnerTrxNameTests
         var dir = Directory.CreateTempSubdirectory("piston-wd-").FullName;
         try
         {
-            (TestProcessRunner.WorkingDirectoryFor(Path.Combine(dir, "A.Tests.csproj"))).ShouldBe(dir);
-            (TestProcessRunner.WorkingDirectoryFor(Path.Combine(dir, "missing", "A.Tests.csproj"))).ShouldBeNull();
+            Assert.Equal(dir, TestProcessRunner.WorkingDirectoryFor(Path.Combine(dir, "A.Tests.csproj")));
+            Assert.Null(TestProcessRunner.WorkingDirectoryFor(Path.Combine(dir, "missing", "A.Tests.csproj")));
         }
         finally
         {
@@ -46,7 +46,7 @@ public sealed class TestProcessRunnerTrxNameTests
         try
         {
             var sdkVersionResult = await TestProcess.RunDotnetResultAsync("--version", Environment.CurrentDirectory);
-            (sdkVersionResult.ExitCode == 0).ShouldBeTrue(sdkVersionResult.Output);
+            Assert.True(sdkVersionResult.ExitCode == 0, sdkVersionResult.Output);
             var sdkVersion = sdkVersionResult.Output
                 .Split(Environment.NewLine)
                 .Single(line => line.StartsWith("[stdout] ", StringComparison.Ordinal))["[stdout] ".Length..];
@@ -77,16 +77,16 @@ public sealed class TestProcessRunnerTrxNameTests
                 _ = Directory.CreateDirectory(projectDirectory);
             }
 
-            (projectDirectory.Length > 260).ShouldBeTrue();
+            Assert.True(projectDirectory.Length > 260);
             var projectPath = Path.Combine(projectDirectory, "LongPathTests.csproj");
             var workingDirectory = TestProcessRunner.WorkingDirectoryFor(projectPath);
-            (workingDirectory).ShouldNotBeNull();
-            (workingDirectory.Length < 259).ShouldBeTrue();
-            (Path.GetRelativePath(sdkDirectory, workingDirectory).StartsWith("..", StringComparison.Ordinal)).ShouldBeFalse();
+            Assert.NotNull(workingDirectory);
+            Assert.True(workingDirectory.Length < 259);
+            Assert.False(Path.GetRelativePath(sdkDirectory, workingDirectory).StartsWith("..", StringComparison.Ordinal));
 
             var selectedSdk = await TestProcess.RunDotnetResultAsync("--version", workingDirectory);
-            (selectedSdk.ExitCode == 0).ShouldBeTrue(selectedSdk.Output);
-            (selectedSdk.Output).Contains($"[stdout] {sdkVersion}", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.True(selectedSdk.ExitCode == 0, selectedSdk.Output);
+            Assert.Contains($"[stdout] {sdkVersion}", selectedSdk.Output, StringComparison.Ordinal);
         }
         finally
         {
@@ -104,16 +104,17 @@ public sealed class TestProcessRunnerTrxNameTests
                 Path.Combine(root, "Missing.csproj"), filter: null, collectCoverage: true,
                 onProgress: null, parser: new TrxResultParser(), ct: TestContext.Current.CancellationToken);
 
-            var args = (result.Log!.Entries).Where(entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).ShouldHaveSingleItem().Message;
+            var args = Assert.Single(result.Log!.Entries,
+                entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).Message;
             const string marker = "--results-directory \"";
             var start = args.IndexOf(marker, StringComparison.Ordinal);
-            (start >= 0).ShouldBeTrue();
+            Assert.True(start >= 0);
             var directory = args[(start + marker.Length)..].Split('"')[0];
-            (directory).StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
-            (args).Contains("--collect \"XPlat Code Coverage\"", StringComparison.Ordinal).ShouldBeTrue();
-            (result.CoverageReportPaths).ShouldBeEmpty();
-            (result.CoverageIssue).ShouldBe("The test run produced no Cobertura coverage report.");
-            (Directory.Exists(directory)).ShouldBeFalse();
+            Assert.StartsWith(Path.GetTempPath(), directory, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("--collect \"XPlat Code Coverage\"", args, StringComparison.Ordinal);
+            Assert.Empty(result.CoverageReportPaths);
+            Assert.Equal("The test run produced no Cobertura coverage report.", result.CoverageIssue);
+            Assert.False(Directory.Exists(directory));
         }
         finally
         {
@@ -130,36 +131,36 @@ public sealed class TestProcessRunnerTrxNameTests
         // Host startup failure (non-zero exit, no TRX) flags Crashed + RunnerError + CoverageIssue.
         var startupFailure = TestProcessRunner.EvaluateShadowTargetOutcome(
             "net8.0", multiTargeted: true, exitCode: 1, targetSuites: [], targetStderr: ["Unable to start testhost"], trxParseError: null);
-        (startupFailure.Crashed).ShouldBeTrue();
-        (startupFailure.RunnerError).ShouldContain("Unable to start testhost");
-        (startupFailure.CoverageIssue).ShouldContain("net8.0");
+        Assert.True(startupFailure.Crashed);
+        Assert.Contains("Unable to start testhost", startupFailure.RunnerError);
+        Assert.Contains("net8.0", startupFailure.CoverageIssue);
 
         // Mid-run host crash (non-zero exit with only passing tests in TRX) flags Crashed + CoverageIssue.
         var midRunCrash = TestProcessRunner.EvaluateShadowTargetOutcome(
             "net8.0", multiTargeted: true, exitCode: -1, targetSuites: [passedSuite], targetStderr: [], trxParseError: null);
-        (midRunCrash.Crashed).ShouldBeTrue();
-        (midRunCrash.RunnerError).ShouldNotBeNull();
-        (midRunCrash.CoverageIssue).ShouldNotBeNull();
+        Assert.True(midRunCrash.Crashed);
+        Assert.NotNull(midRunCrash.RunnerError);
+        Assert.NotNull(midRunCrash.CoverageIssue);
 
         // Unreadable TRX flags Crashed + CoverageIssue even on exit code 0.
         var badTrx = TestProcessRunner.EvaluateShadowTargetOutcome(
             "net10.0", multiTargeted: true, exitCode: 0, targetSuites: [], targetStderr: [], trxParseError: "Invalid XML");
-        (badTrx.Crashed).ShouldBeTrue();
-        (badTrx.RunnerError).ShouldContain("Invalid XML");
-        (badTrx.CoverageIssue).ShouldContain("net10.0");
+        Assert.True(badTrx.Crashed);
+        Assert.Contains("Invalid XML", badTrx.RunnerError);
+        Assert.Contains("net10.0", badTrx.CoverageIssue);
 
         // Valid empty filtered run (exit code 0, no suites, no stderr, no TRX error) is NOT a crash.
         var emptyFilter = TestProcessRunner.EvaluateShadowTargetOutcome(
             "net10.0", multiTargeted: true, exitCode: 0, targetSuites: [], targetStderr: [], trxParseError: null);
-        (emptyFilter.Crashed).ShouldBeFalse();
-        (emptyFilter.RunnerError).ShouldBeNull();
-        (emptyFilter.CoverageIssue).ShouldBeNull();
+        Assert.False(emptyFilter.Crashed);
+        Assert.Null(emptyFilter.RunnerError);
+        Assert.Null(emptyFilter.CoverageIssue);
 
         // Normal failing test run (exit code 1 with a Failed test in TRX) is NOT a crash.
         var normalFailure = TestProcessRunner.EvaluateShadowTargetOutcome(
             "net10.0", multiTargeted: false, exitCode: 1, targetSuites: [failedSuite], targetStderr: [], trxParseError: null);
-        (normalFailure.Crashed).ShouldBeFalse();
-        (normalFailure.RunnerError).ShouldBeNull();
-        (normalFailure.CoverageIssue).ShouldBeNull();
+        Assert.False(normalFailure.Crashed);
+        Assert.Null(normalFailure.RunnerError);
+        Assert.Null(normalFailure.CoverageIssue);
     }
 }

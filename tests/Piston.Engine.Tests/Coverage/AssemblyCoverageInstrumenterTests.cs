@@ -35,7 +35,7 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
     public async Task InstrumentOrGetCached_RewritesComplexCSharpAndCapturesPerTestLineAndBranchHits()
     {
         var runtimePath = CoveragePayloadReader.RuntimeAssemblyPath!;
-        (runtimePath).ShouldNotBeNull();
+        Assert.NotNull(runtimePath);
 
         var srcDir = Directory.CreateDirectory(Path.Combine(_root, "src")).FullName;
         var testDir = Directory.CreateDirectory(Path.Combine(_root, "tests")).FullName;
@@ -208,23 +208,23 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
 
         var libResult = AssemblyCoverageInstrumenter.InstrumentOrGetCached(
             libDll, cacheDir, runtimePath, [buildDir], _root, includeAllWatchedSources: false, [testDir]);
-        (libResult.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Instrumented);
-        (libResult.Manifest).ShouldNotBeNull();
-        (libResult.InstrumentedAssemblyPath).ShouldNotBeNull();
+        Assert.Equal(AssemblyInstrumentationOutcome.Instrumented, libResult.Outcome);
+        Assert.NotNull(libResult.Manifest);
+        Assert.NotNull(libResult.InstrumentedAssemblyPath);
 
         // Second call hits MVID cache directly and returns identical paths/manifest.
         var cachedLibResult = AssemblyCoverageInstrumenter.InstrumentOrGetCached(
             libDll, cacheDir, runtimePath, [buildDir], _root, includeAllWatchedSources: false, [testDir]);
-        (cachedLibResult.InstrumentedAssemblyPath).ShouldBe(libResult.InstrumentedAssemblyPath);
-        (cachedLibResult.Manifest!.Points.Count).ShouldBe(libResult.Manifest!.Points.Count);
+        Assert.Equal(libResult.InstrumentedAssemblyPath, cachedLibResult.InstrumentedAssemblyPath);
+        Assert.Equal(libResult.Manifest!.Points.Count, cachedLibResult.Manifest!.Points.Count);
 
         var testResult = AssemblyCoverageInstrumenter.InstrumentOrGetCached(
             testDll, cacheDir, runtimePath, [buildDir, Path.GetDirectoryName(typeof(FactAttribute).Assembly.Location)!], _root,
             includeAllWatchedSources: false, [testDir]);
-        (testResult.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Instrumented);
-        (testResult.Manifest!.WrappedTestMethodCount).ShouldBe(2);
-        (testResult.Manifest.WrappedLifecycleMethodCount >= 1).ShouldBeTrue();
-        (testResult.Manifest.Points).ShouldBeEmpty();
+        Assert.Equal(AssemblyInstrumentationOutcome.Instrumented, testResult.Outcome);
+        Assert.Equal(2, testResult.Manifest!.WrappedTestMethodCount);
+        Assert.True(testResult.Manifest.WrappedLifecycleMethodCount >= 1);
+        Assert.Empty(testResult.Manifest.Points);
 
         // Execute the instrumented assemblies inside an isolated collectible AssemblyLoadContext.
         var alc = new AssemblyLoadContext("instrumented-exec", isCollectible: true);
@@ -256,46 +256,49 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
         }
 
         var manifest = libResult.Manifest!;
-        var moduleHits = (payload.Modules).Where(m => m.Mvid == manifest.OriginalMvid).ShouldHaveSingleItem();
+        var moduleHits = Assert.Single(payload.Modules, m => m.Mvid == manifest.OriginalMvid);
 
         // ExcludedAsync lines must NOT appear anywhere in the manifest!
         var excludedLine = FindLineNumber(libSource, "return 999;");
-        (manifest.Points).Any(p => p.Lines.Contains(excludedLine)).ShouldBeFalse();
+        Assert.DoesNotContain(manifest.Points, p => p.Lines.Contains(excludedLine));
 
         // Multi-line call continuation line IS covered, while unexecuted inner lambda line is NOT hit!
         var multiContinuationLine = FindLineNumber(libSource, "seed + 2);");
         var unexecutedLambdaLine = FindLineNumber(libSource, "item * 100).ToArray();");
-        (manifest.Points).Any(p => p.Lines.Contains(multiContinuationLine)).ShouldBeTrue();
-        (IsLineHit(manifest, moduleHits.Points, multiContinuationLine)).ShouldBeTrue();
-        (manifest.Points).Any(p => p.Lines.Contains(unexecutedLambdaLine)).ShouldBeTrue();
-        (IsLineHit(manifest, moduleHits.Points, unexecutedLambdaLine)).ShouldBeFalse();
+        Assert.Contains(manifest.Points, p => p.Lines.Contains(multiContinuationLine));
+        Assert.True(IsLineHit(manifest, moduleHits.Points, multiContinuationLine));
+        Assert.Contains(manifest.Points, p => p.Lines.Contains(unexecutedLambdaLine));
+        Assert.False(IsLineHit(manifest, moduleHits.Points, unexecutedLambdaLine));
 
         // Base constructor SetupPing() attributed to DerivedCalculatorTests class scope (via this.GetType()).
-        var classScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Class && s.UnitKey == "SampleTests.DerivedCalculatorTests").ShouldHaveSingleItem();
+        var classScope = Assert.Single(payload.Scopes,
+            s => s.Kind == CoverageScopeKind.Class && s.UnitKey == "SampleTests.DerivedCalculatorTests");
         var setupPingLine = FindLineNumber(libSource, "public static int SetupPing() => 7;");
-        (IsLineHit(manifest, classScope.Modules[0].Points, setupPingLine)).ShouldBeTrue();
+        Assert.True(IsLineHit(manifest, classScope.Modules[0].Points, setupPingLine));
 
         // Per-test isolation across concurrent async tests:
-        var nanTestScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "SampleTests.DerivedCalculatorTests.NanComparisonAndSwitchTest").ShouldHaveSingleItem();
-        var excTestScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "SampleTests.DerivedCalculatorTests.ExceptionAndMultiLineTest").ShouldHaveSingleItem();
+        var nanTestScope = Assert.Single(payload.Scopes,
+            s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "SampleTests.DerivedCalculatorTests.NanComparisonAndSwitchTest");
+        var excTestScope = Assert.Single(payload.Scopes,
+            s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "SampleTests.DerivedCalculatorTests.ExceptionAndMultiLineTest");
 
         var evalFallbackLine = FindLineNumber(libSource, "return x + 1;");
         var catchLine = FindLineNumber(libSource, "result = 20;");
-        (IsLineHit(manifest, nanTestScope.Modules[0].Points, evalFallbackLine)).ShouldBeTrue();
-        (IsLineHit(manifest, excTestScope.Modules[0].Points, evalFallbackLine)).ShouldBeFalse();
-        (IsLineHit(manifest, excTestScope.Modules[0].Points, catchLine)).ShouldBeTrue();
-        (IsLineHit(manifest, nanTestScope.Modules[0].Points, catchLine)).ShouldBeFalse();
+        Assert.True(IsLineHit(manifest, nanTestScope.Modules[0].Points, evalFallbackLine));
+        Assert.False(IsLineHit(manifest, excTestScope.Modules[0].Points, evalFallbackLine));
+        Assert.True(IsLineHit(manifest, excTestScope.Modules[0].Points, catchLine));
+        Assert.False(IsLineHit(manifest, nanTestScope.Modules[0].Points, catchLine));
 
         // Switch & conditional branches: EvaluateAsync had 1 of 2 branches taken, ClassifySwitch had 1 of 3 arms taken.
         var ifLine = FindLineNumber(libSource, "if (ratio >= 0.5)");
         var ifBranches = manifest.Branches.Select((b, idx) => (b, idx)).Where(x => x.b.Line == ifLine).ToList();
-        (ifBranches.Count).ShouldBe(2);
-        (ifBranches.Count(x => nanTestScope.Modules[0].Branches[x.idx])).ShouldBe(1);
+        Assert.Equal(2, ifBranches.Count);
+        Assert.Equal(1, ifBranches.Count(x => nanTestScope.Modules[0].Branches[x.idx]));
 
         var switchLine = FindLineNumber(libSource, "switch (code)");
         var switchBranches = manifest.Branches.Select((b, idx) => (b, idx)).Where(x => x.b.Line == switchLine).ToList();
-        (switchBranches.Count).ShouldBe(4);
-        (switchBranches.Count(x => nanTestScope.Modules[0].Branches[x.idx])).ShouldBe(1);
+        Assert.Equal(4, switchBranches.Count);
+        Assert.Equal(1, switchBranches.Count(x => nanTestScope.Modules[0].Branches[x.idx]));
     }
 
     [Fact]
@@ -312,8 +315,8 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             _root,
             includeAllWatchedSources: true);
 
-        (result.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Unsupported);
-        (result.UnsupportedReason).Contains(".NET Framework", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(AssemblyInstrumentationOutcome.Unsupported, result.Outcome);
+        Assert.Contains(".NET Framework", result.UnsupportedReason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -343,10 +346,10 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             dllPath, cacheDir, CoveragePayloadReader.RuntimeAssemblyPath!, [outDir], _root,
             includeAllWatchedSources: true, excludedSourceDirectories: [testDir]);
 
-        (filtered.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Unchanged);
-        (includeAll.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Instrumented);
-        (includeAll.Manifest).ShouldNotBeNull();
-        (includeAll.Manifest.Points).ShouldNotBeEmpty();
+        Assert.Equal(AssemblyInstrumentationOutcome.Unchanged, filtered.Outcome);
+        Assert.Equal(AssemblyInstrumentationOutcome.Instrumented, includeAll.Outcome);
+        Assert.NotNull(includeAll.Manifest);
+        Assert.NotEmpty(includeAll.Manifest.Points);
     }
 
     [Fact]
@@ -377,16 +380,14 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
                 includeAllWatchedSources: true);
         });
 
-        foreach (var r in results)
-{
-    {
-            (r.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Instrumented);
-            (r.InstrumentedAssemblyPath).ShouldNotBeNull();
-            (File.Exists(r.InstrumentedAssemblyPath)).ShouldBeTrue();
-            (r.InstrumentedPdbPath).ShouldNotBeNull();
-            (File.Exists(r.InstrumentedPdbPath)).ShouldBeTrue();
-        }
-};
+        Assert.All(results, r =>
+        {
+            Assert.Equal(AssemblyInstrumentationOutcome.Instrumented, r.Outcome);
+            Assert.NotNull(r.InstrumentedAssemblyPath);
+            Assert.True(File.Exists(r.InstrumentedAssemblyPath));
+            Assert.NotNull(r.InstrumentedPdbPath);
+            Assert.True(File.Exists(r.InstrumentedPdbPath));
+        });
     }
 
     [Fact]
@@ -422,10 +423,10 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
                 peStream,
                 options: new EmitOptions(debugInformationFormat: DebugInformationFormat.Embedded),
                 cancellationToken: ct);
-            (emitResult.Success).ShouldBeTrue(string.Join(Environment.NewLine, emitResult.Diagnostics));
+            Assert.True(emitResult.Success, string.Join(Environment.NewLine, emitResult.Diagnostics));
         }
 
-        (File.Exists(Path.ChangeExtension(dllPath, ".pdb"))).ShouldBeFalse();
+        Assert.False(File.Exists(Path.ChangeExtension(dllPath, ".pdb")));
 
         var stager = new ShadowCoverageStager();
         var staged = stager.TryStage(
@@ -436,10 +437,10 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
 
         try
         {
-            (staged.IsSupported).ShouldBeTrue(staged.UnsupportedReason);
-            (staged.ShadowTargetAssemblyPath).ShouldNotBeNull();
+            Assert.True(staged.IsSupported, staged.UnsupportedReason);
+            Assert.NotNull(staged.ShadowTargetAssemblyPath);
             var shadowPdbPath = Path.ChangeExtension(staged.ShadowTargetAssemblyPath, ".pdb");
-            (File.Exists(shadowPdbPath)).ShouldBeTrue($"Expected shadow PDB at '{shadowPdbPath}' for embedded-PDB assembly.");
+            Assert.True(File.Exists(shadowPdbPath), $"Expected shadow PDB at '{shadowPdbPath}' for embedded-PDB assembly.");
         }
         finally
         {
@@ -470,8 +471,14 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             {
                 public sealed class CustomTestAttribute : NUnit.Framework.TestAttribute { }
 
-                public sealed class WidgetSpec
+                public sealed class WidgetSpec<T>
                 {
+                    private readonly string _value = $"{DateTime.UtcNow}";
+
+                    public WidgetSpec() : this(0) { _ = _value.Length; }
+
+                    private WidgetSpec(int offset) { _ = _value.Length + offset; }
+
                     [NUnit.Framework.OneTimeSetUp]
                     public void OneTimeInit() { }
 
@@ -502,12 +509,12 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             dllPath, cacheDir, CoveragePayloadReader.RuntimeAssemblyPath!, [outDir], _root,
             includeAllWatchedSources: true);
 
-        (result.Outcome).ShouldBe(AssemblyInstrumentationOutcome.Instrumented);
-        (result.InstrumentedAssemblyPath).ShouldNotBeNull();
+        Assert.Equal(AssemblyInstrumentationOutcome.Instrumented, result.Outcome);
+        Assert.NotNull(result.InstrumentedAssemblyPath);
 
         using var module = Mono.Cecil.ModuleDefinition.ReadModule(result.InstrumentedAssemblyPath);
-        var specType = module.GetType("SampleNUnitTests.WidgetSpec");
-        (specType).ShouldNotBeNull();
+        var specType = module.GetType("SampleNUnitTests.WidgetSpec`1");
+        Assert.NotNull(specType);
 
         static IReadOnlyList<string> ProbeCalls(Mono.Cecil.MethodDefinition method) =>
             [.. method.Body.Instructions
@@ -515,20 +522,36 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
                 .Select(i => ((Mono.Cecil.MethodReference)i.Operand).Name)];
 
         // Lifecycle hooks must enter Class scope, never Test scope.
-        ("EnterInstanceClass").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "OneTimeInit"))).ShouldBeTrue();
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "OneTimeInit"))).ShouldBeFalse();
-        ("EnterInstanceClass").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "Setup"))).ShouldBeTrue();
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "Setup"))).ShouldBeFalse();
-        ("EnterInstanceClass").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown"))).ShouldBeTrue();
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown"))).ShouldBeFalse();
+        Assert.Contains("EnterInstanceClass", ProbeCalls(specType.Methods.Single(m => m.Name == "OneTimeInit")));
+        Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "OneTimeInit")));
+        Assert.Contains("EnterInstanceClass", ProbeCalls(specType.Methods.Single(m => m.Name == "Setup")));
+        Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "Setup")));
+        Assert.Contains("EnterInstanceClass", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
+        Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
+
+        foreach (var constructor in specType.Methods.Where(method => method.IsConstructor && !method.IsStatic))
+        {
+            var chainedType = constructor.HasParameters ? "System.Object" : specType.FullName;
+            var chainedCall = constructor.Body.Instructions.Single(instruction =>
+                instruction.OpCode == Mono.Cecil.Cil.OpCodes.Call
+                && instruction.Operand is Mono.Cecil.MethodReference { Name: ".ctor" } calledConstructor
+                && calledConstructor.DeclaringType.GetElementType().FullName == chainedType);
+            var instructions = constructor.Body.Instructions;
+            var enterClass = instructions.Single(instruction =>
+                instruction.Operand is Mono.Cecil.MethodReference { Name: "EnterInstanceClass" } probe
+                && probe.DeclaringType.Name == "CoverageProbe");
+            var constructorScope = Assert.Single(constructor.Body.ExceptionHandlers).TryStart;
+            Assert.True(instructions.IndexOf(chainedCall) < instructions.IndexOf(enterClass));
+            Assert.True(instructions.IndexOf(enterClass) < instructions.IndexOf(constructorScope));
+        }
 
         // Metadata-only NUnitAttribute subclass on a helper method must not enter a test scope.
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory"))).ShouldBeFalse();
-        ("EnterTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory"))).ShouldBeFalse();
+        Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory")));
+        Assert.DoesNotContain("EnterTest", ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory")));
 
         // Real NUnit [Test] and derived [CustomTest] must enter Test scope.
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "DirectTest"))).ShouldBeTrue();
-        ("EnterInstanceTest").Any(ProbeCalls(specType.Methods.Single(m => m.Name == "DerivedTest"))).ShouldBeTrue();
+        Assert.Contains("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "DirectTest")));
+        Assert.Contains("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "DerivedTest")));
     }
 
     private static bool IsLineHit(ModuleCoverageManifest manifest, bool[] pointHits, int line) =>
@@ -540,7 +563,7 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
     {
         var lines = source.Split('\n');
         var idx = Array.FindIndex(lines, line => line.Contains(snippet, StringComparison.Ordinal));
-        (idx >= 0).ShouldBeTrue($"Snippet not found: {snippet}");
+        Assert.True(idx >= 0, $"Snippet not found: {snippet}");
         return idx + 1;
     }
 
@@ -580,7 +603,7 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
             peStream,
             pdbStream,
             options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
-        (emitResult.Success).ShouldBeTrue(string.Join(Environment.NewLine, emitResult.Diagnostics));
+        Assert.True(emitResult.Success, string.Join(Environment.NewLine, emitResult.Diagnostics));
     }
 
     private static void EmitNetFrameworkStubAssembly(string outputPath)

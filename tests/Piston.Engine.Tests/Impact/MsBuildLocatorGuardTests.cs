@@ -13,9 +13,9 @@ public sealed class MsBuildLocatorGuardTests
     public void RestoreOriginalEnvironment_RemovesLocatorExportsFromChildDotnet()
     {
         MsBuildLocatorGuard.EnsureRegistered();
-        var original = (MsBuildLocatorGuard.OriginalEnvironment).ShouldBeAssignableTo<IReadOnlyDictionary<string, string?>>();
+        var original = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(MsBuildLocatorGuard.OriginalEnvironment);
         // Registration exports the location of the SDK this process loaded.
-        (Environment.GetEnvironmentVariable("MSBuildSDKsPath")).ShouldNotBeNull();
+        Assert.NotNull(Environment.GetEnvironmentVariable("MSBuildSDKsPath"));
 
         var psi = new ProcessStartInfo("dotnet");
         MsBuildLocatorGuard.RestoreOriginalEnvironment(psi);
@@ -23,7 +23,7 @@ public sealed class MsBuildLocatorGuardTests
         foreach (var name in MsBuildLocatorGuard.LocatorEnvironmentVariables)
         {
             _ = psi.Environment.TryGetValue(name, out var value);
-            (value).ShouldBe(original[name]);
+            Assert.Equal(original[name], value);
         }
     }
 }

@@ -36,8 +36,8 @@ public sealed class CoverageExporterTests : IDisposable
     [InlineData("xml", CoverageExportFormat.Cobertura)]
     public void TryParseFormat_AcceptsKnownNames(string value, CoverageExportFormat expected)
     {
-        (CoverageExporter.TryParseFormat(value, out var format)).ShouldBeTrue();
-        (format).ShouldBe(expected);
+        Assert.True(CoverageExporter.TryParseFormat(value, out var format));
+        Assert.Equal(expected, format);
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public sealed class CoverageExporterTests : IDisposable
     [InlineData("")]
     [InlineData("html")]
     public void TryParseFormat_RejectsOthers(string? value) =>
-        (CoverageExporter.TryParseFormat(value, out _)).ShouldBeFalse();
+        Assert.False(CoverageExporter.TryParseFormat(value, out _));
 
     [Fact]
     public void Lcov_WritesRecordsForFreshFiles()
@@ -54,8 +54,8 @@ public sealed class CoverageExporterTests : IDisposable
 
         var export = CoverageExporter.Export(CoverageExportFormat.Lcov, report, p => files.GetValueOrDefault(p), _root);
 
-        (export.FileCount).ShouldBe(2);
-        (export.StaleFilesSkipped).ShouldBe(1);
+        Assert.Equal(2, export.FileCount);
+        Assert.Equal(1, export.StaleFilesSkipped);
         var expected = $"""
             TN:
             SF:{Path.Combine(_root, "src", "A.cs")}
@@ -77,7 +77,7 @@ public sealed class CoverageExporterTests : IDisposable
             end_of_record
 
             """.ReplaceLineEndings("\n");
-        (export.Content).ShouldBe(expected);
+        Assert.Equal(expected, export.Content);
     }
 
     [Fact]
@@ -90,14 +90,14 @@ public sealed class CoverageExporterTests : IDisposable
         File.WriteAllText(path, export.Content);
         var parsed = new CoberturaParser().Parse(path);
 
-        (export.Content).StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", StringComparison.Ordinal).ShouldBeTrue();
-        (export.Content).Contains("lines-valid=\"4\"", StringComparison.Ordinal).ShouldBeTrue();
-        (export.Content).Contains("filename=\"src/A.cs\"", StringComparison.Ordinal).ShouldBeTrue();
-        (parsed.Files.Count).ShouldBe(2);
-        var a = (parsed.Files).Where(f => f.FilePath == Path.Combine(_root, "src", "A.cs")).ShouldHaveSingleItem();
-        (a.Module).ShouldBe("Lib");
-        (a.Lines).ShouldBe(files[a.FilePath].Lines);
-        (parsed.Files).Any(f => f.FilePath.EndsWith("Stale.cs", StringComparison.Ordinal)).ShouldBeFalse();
+        Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", export.Content, StringComparison.Ordinal);
+        Assert.Contains("lines-valid=\"4\"", export.Content, StringComparison.Ordinal);
+        Assert.Contains("filename=\"src/A.cs\"", export.Content, StringComparison.Ordinal);
+        Assert.Equal(2, parsed.Files.Count);
+        var a = Assert.Single(parsed.Files, f => f.FilePath == Path.Combine(_root, "src", "A.cs"));
+        Assert.Equal("Lib", a.Module);
+        Assert.Equal(files[a.FilePath].Lines, a.Lines);
+        Assert.DoesNotContain(parsed.Files, f => f.FilePath.EndsWith("Stale.cs", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class CoverageExporterTests : IDisposable
     {
         var export = CoverageExporter.Export(CoverageExportFormat.Cobertura, new([]), _ => null, _root);
 
-        (export.FileCount).ShouldBe(0);
-        (export.Content).Contains("lines-valid=\"0\"", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(0, export.FileCount);
+        Assert.Contains("lines-valid=\"0\"", export.Content, StringComparison.Ordinal);
     }
 }

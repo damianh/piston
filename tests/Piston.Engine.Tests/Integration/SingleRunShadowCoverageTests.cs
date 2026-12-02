@@ -132,26 +132,23 @@ public sealed class SingleRunShadowCoverageTests : IAsyncLifetime
         await engine.StartAsync(_solutionPath);
         var verification = await engine.VerifyAsync(TimeSpan.FromSeconds(120), _ct);
 
-        (verification.Verdict).ShouldBe(VerificationVerdict.Passed);
+        Assert.Equal(VerificationVerdict.Passed, verification.Verdict);
         // Only the single startup run occurred — no idle backfill passes!
-        _ = (engine.State.RecentRuns).ShouldHaveSingleItem();
-        (engine.State.ImpactBackfill).ShouldBeNull();
+        _ = Assert.Single(engine.State.RecentRuns);
+        Assert.Null(engine.State.ImpactBackfill);
 
         var fileCoverage = engine.GetFileCoverage(_mathOpsPath);
-        (fileCoverage).ShouldNotBeNull();
-        (fileCoverage.File.IsStale).ShouldBeFalse();
-        (fileCoverage.File.LinesCovered > 0).ShouldBeTrue();
-        (fileCoverage.File.BranchesTotal).ShouldBe(2);
-        (fileCoverage.File.BranchesCovered).ShouldBe(1);
+        Assert.NotNull(fileCoverage);
+        Assert.False(fileCoverage.File.IsStale);
+        Assert.True(fileCoverage.File.LinesCovered > 0);
+        Assert.Equal(2, fileCoverage.File.BranchesTotal);
+        Assert.Equal(1, fileCoverage.File.BranchesCovered);
 
         var covering = engine.GetCoveringTests(_mathOpsPath);
-        (covering).ShouldNotBeNull();
-        foreach (var c in covering)
-{
-    (c.Granularity).ShouldBe("test");
-};
-        (covering).Any(c => c.TestFqn == "MathTests.MathOpsTests.AddPositiveTest").ShouldBeTrue();
-        (covering).Any(c => c.TestFqn == "MathTests.MathOpsTests.MultiplyTest").ShouldBeTrue();
+        Assert.NotNull(covering);
+        Assert.All(covering, c => Assert.Equal("test", c.Granularity));
+        Assert.Contains(covering, c => c.TestFqn == "MathTests.MathOpsTests.AddPositiveTest");
+        Assert.Contains(covering, c => c.TestFqn == "MathTests.MathOpsTests.MultiplyTest");
 
         // Modify ONLY Multiply(int a, int b) and verify Tier 3 selects ONLY MultiplyTest at Test granularity!
         var updatedSource = (await File.ReadAllTextAsync(_mathOpsPath, _ct))
@@ -159,11 +156,11 @@ public sealed class SingleRunShadowCoverageTests : IAsyncLifetime
         await File.WriteAllTextAsync(_mathOpsPath, updatedSource, _ct);
 
         var plan = engine.PlanAffected([_mathOpsPath]);
-        (plan.AffectedTestFqns).ShouldNotBeNull();
-        var selectedTest = (plan.AffectedTestFqns).ShouldHaveSingleItem();
-        (selectedTest).ShouldBe("MathTests.MathOpsTests.MultiplyTest");
-        var reason = (plan.SelectionReasons![selectedTest]).ShouldHaveSingleItem();
-        (reason.Granularity).ShouldBe("test");
+        Assert.NotNull(plan.AffectedTestFqns);
+        var selectedTest = Assert.Single(plan.AffectedTestFqns);
+        Assert.Equal("MathTests.MathOpsTests.MultiplyTest", selectedTest);
+        var reason = Assert.Single(plan.SelectionReasons![selectedTest]);
+        Assert.Equal("test", reason.Granularity);
     }
 
     [Fact]
@@ -271,23 +268,23 @@ public sealed class SingleRunShadowCoverageTests : IAsyncLifetime
             await engine.StartAsync(slnPath);
             var verification = await engine.VerifyAsync(TimeSpan.FromSeconds(120), _ct);
 
-            (verification.Verdict).ShouldBe(VerificationVerdict.Passed);
-            _ = (engine.State.RecentRuns).ShouldHaveSingleItem();
+            Assert.Equal(VerificationVerdict.Passed, verification.Verdict);
+            _ = Assert.Single(engine.State.RecentRuns);
 
             var cov = engine.GetFileCoverage(greeterPath);
-            (cov).ShouldNotBeNull();
-            (cov.File.BranchesTotal).ShouldBe(2);
-            (cov.File.BranchesCovered).ShouldBe(1);
+            Assert.NotNull(cov);
+            Assert.Equal(2, cov.File.BranchesTotal);
+            Assert.Equal(1, cov.File.BranchesCovered);
 
             var updated = (await File.ReadAllTextAsync(greeterPath, _ct))
                 .Replace("Bye {name}", "Goodbye {name}", StringComparison.Ordinal);
             await File.WriteAllTextAsync(greeterPath, updated, _ct);
 
             var plan = engine.PlanAffected([greeterPath]);
-            (plan.AffectedTestFqns).ShouldNotBeNull();
-            var selected = (plan.AffectedTestFqns).ShouldHaveSingleItem();
-            (selected).ShouldBe("GreeterTests.GreeterSpec.ByeWorks");
-            ((plan.SelectionReasons![selected]).ShouldHaveSingleItem().Granularity).ShouldBe("test");
+            Assert.NotNull(plan.AffectedTestFqns);
+            var selected = Assert.Single(plan.AffectedTestFqns);
+            Assert.Equal("GreeterTests.GreeterSpec.ByeWorks", selected);
+            Assert.Equal("test", Assert.Single(plan.SelectionReasons![selected]).Granularity);
         }
         finally
         {

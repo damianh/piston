@@ -26,8 +26,8 @@ public sealed class MessageFramerTests
 
         var result = await MessageFramer.ReadMessageAsync(stream, CancellationToken.None);
 
-        _ = (result).ShouldNotBeNull();
-        (result!.Value.ToArray()).ShouldBe(message);
+        _ = Assert.NotNull(result);
+        Assert.Equal(message, result!.Value.ToArray());
     }
 
     // ── Three messages — order preserved ─────────────────────────────────────
@@ -53,8 +53,8 @@ public sealed class MessageFramerTests
         for (var i = 0; i < 3; i++)
         {
             var result = await MessageFramer.ReadMessageAsync(stream, CancellationToken.None);
-            _ = (result).ShouldNotBeNull();
-            (result!.Value.ToArray()).ShouldBe(messages[i]);
+            _ = Assert.NotNull(result);
+            Assert.Equal(messages[i], result!.Value.ToArray());
         }
     }
 
@@ -66,7 +66,7 @@ public sealed class MessageFramerTests
         var stream = new MemoryStream();
         var result = await MessageFramer.ReadMessageAsync(stream, CancellationToken.None);
 
-        (result).ShouldBeNull();
+        Assert.Null(result);
     }
 
     // ── Large message round-trips ─────────────────────────────────────────────
@@ -84,8 +84,8 @@ public sealed class MessageFramerTests
 
         var result = await MessageFramer.ReadMessageAsync(stream, CancellationToken.None);
 
-        _ = (result).ShouldNotBeNull();
-        (result!.Value.ToArray()).ShouldBe(message);
+        _ = Assert.NotNull(result);
+        Assert.Equal(message, result!.Value.ToArray());
     }
 
     // ── Unicode characters preserved ──────────────────────────────────────────
@@ -101,8 +101,8 @@ public sealed class MessageFramerTests
 
         var result = await MessageFramer.ReadMessageAsync(stream, CancellationToken.None);
 
-        _ = (result).ShouldNotBeNull();
-        (result!.Value.ToArray()).ShouldBe(message);
+        _ = Assert.NotNull(result);
+        Assert.Equal(message, result!.Value.ToArray());
     }
 
     // ── Max message size throws ───────────────────────────────────────────────
@@ -116,7 +116,8 @@ public sealed class MessageFramerTests
         await MessageFramer.WriteMessageAsync(stream, message, CancellationToken.None);
         _ = stream.Seek(0, SeekOrigin.Begin);
 
-        _ = await (() => MessageFramer.ReadMessageAsync(stream, CancellationToken.None, maxMessageSize: 100)).ShouldThrowExactlyAsync<InvalidOperationException>();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => MessageFramer.ReadMessageAsync(stream, CancellationToken.None, maxMessageSize: 100));
     }
 
     // ── Concurrent write + read via Pipe ─────────────────────────────────────
@@ -146,16 +147,16 @@ public sealed class MessageFramerTests
         for (var i = 0; i < messages.Length; i++)
         {
             var result = await MessageFramer.ReadMessageAsync(reader, CancellationToken.None);
-            _ = (result).ShouldNotBeNull();
+            _ = Assert.NotNull(result);
             received.Add(result!.Value.ToArray());
         }
 
         await writeTask;
 
-        (received.Count).ShouldBe(messages.Length);
+        Assert.Equal(messages.Length, received.Count);
         for (var i = 0; i < messages.Length; i++)
         {
-            (received[i]).ShouldBe(messages[i]);
+            Assert.Equal(messages[i], received[i]);
         }
     }
 }

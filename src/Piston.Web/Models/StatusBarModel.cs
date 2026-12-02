@@ -17,7 +17,6 @@ public static class StatusBarModel
         Spin,
         Build,
         Error,
-        Trust,
     }
 
     public enum CenterKind
@@ -125,7 +124,6 @@ public static class StatusBarModel
                 "sb-tone-error",
                 PhaseIcon.Error,
                 false),
-            PistonPhaseDto.AwaitingTrust => new("Trust required", "sb-tone-warn", PhaseIcon.Trust, false),
             _ => new(snapshot.Phase.ToString(), "sb-tone-muted", PhaseIcon.Idle, false),
         };
 

@@ -20,30 +20,38 @@ public sealed class CSharpHighlighterTests
 
     [Fact]
     public void MarksKeywordsStringsNumbersAndComments() =>
-        (Render("""var total = 42 + Count("a\"b"); // sum""")).ShouldBe("""[k:var] total = [n:42] + Count([s:"a\"b"]); [c:// sum]""");
+        Assert.Equal(
+            """[k:var] total = [n:42] + Count([s:"a\"b"]); [c:// sum]""",
+            Render("""var total = 42 + Count("a\"b"); // sum"""));
 
     [Fact]
     public void LeavesKeywordsInsideIdentifiersAndEscapedNamesPlain() =>
-        (Render("int @class = intValue + x2;")).ShouldBe("[k:int] @class = intValue + x2;");
+        Assert.Equal("[k:int] @class = intValue + x2;", Render("int @class = intValue + x2;"));
 
     [Fact]
     public void HandlesVerbatimInterpolatedAndRawStrings() =>
-        (Render("@\"C:\\x\"\"y\" + $\"{a}\" + \"\"\"raw \" text\"\"\" + '\\''")).ShouldBe("[s:@\"C:\\x\"\"y\"] + [s:$\"{a}\"] + [s:\"\"\"raw \" text\"\"\"] + [s:'\\'']");
+        Assert.Equal(
+            "[s:@\"C:\\x\"\"y\"] + [s:$\"{a}\"] + [s:\"\"\"raw \" text\"\"\"] + [s:'\\'']",
+            Render("@\"C:\\x\"\"y\" + $\"{a}\" + \"\"\"raw \" text\"\"\" + '\\''"));
 
     [Fact]
     public void CarriesABlockCommentAcrossLines() =>
-        (Render("return /* one", "two */ null;")).ShouldBe("[k:return] [c:/* one]\n[c:two */] [k:null];");
+        Assert.Equal(
+            "[k:return] [c:/* one]\n[c:two */] [k:null];",
+            Render("return /* one", "two */ null;"));
 
     [Fact]
     public void CarriesARawStringAcrossLines() =>
-        (Render("Write(\"\"\"", "  <a b=\"c\" /> // not a comment", "  \"\"\"); int x;")).ShouldBe("Write([s:\"\"\"]\n[s:  <a b=\"c\" /> // not a comment]\n[s:  \"\"\"]); [k:int] x;");
+        Assert.Equal(
+            "Write([s:\"\"\"]\n[s:  <a b=\"c\" /> // not a comment]\n[s:  \"\"\"]); [k:int] x;",
+            Render("Write(\"\"\"", "  <a b=\"c\" /> // not a comment", "  \"\"\"); int x;"));
 
     [Fact]
     public void KeepsEveryCharacter()
     {
         const string line = "  if (x is not null && y > 0.5f) { s = $@\"{x}\"; } // done";
 
-        (string.Concat(CSharpHighlighter.Highlight([line])[0].Select(t => t.Text))).ShouldBe(line);
+        Assert.Equal(line, string.Concat(CSharpHighlighter.Highlight([line])[0].Select(t => t.Text)));
     }
 
     [Theory]
@@ -53,7 +61,7 @@ public sealed class CSharpHighlighterTests
     [InlineData(SourceTokenKind.Number, "text-blue-400")]
     [InlineData(SourceTokenKind.Plain, "")]
     public void UsesTheSameThemeAwarePaletteForBothSourceViews(SourceTokenKind kind, string cssClass) =>
-        (CSharpHighlighter.TokenClass(kind)).ShouldBe(cssClass);
+        Assert.Equal(cssClass, CSharpHighlighter.TokenClass(kind));
 
     [Fact]
     public void PreservesLineAlignmentAndHtmlLikeSource()
@@ -62,8 +70,8 @@ public sealed class CSharpHighlighterTests
 
         var tokens = CSharpHighlighter.Highlight(lines);
 
-        (tokens.Select(line => string.Concat(line.Select(token => token.Text)))).ShouldBe(lines);
-        ((tokens[2]).ShouldHaveSingleItem().Kind).ShouldBe(SourceTokenKind.Comment);
-        (tokens[3]).Any(token => token is { Kind: SourceTokenKind.String, Text: "\"<script>&</script>\"" }).ShouldBeTrue();
+        Assert.Equal(lines, tokens.Select(line => string.Concat(line.Select(token => token.Text))));
+        Assert.Equal(SourceTokenKind.Comment, Assert.Single(tokens[2]).Kind);
+        Assert.Contains(tokens[3], token => token is { Kind: SourceTokenKind.String, Text: "\"<script>&</script>\"" });
     }
 }

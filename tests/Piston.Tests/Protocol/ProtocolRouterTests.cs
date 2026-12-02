@@ -49,24 +49,24 @@ public sealed class ProtocolRouterTests
         await client.ConnectAsync(cts.Token);
 
         var initial = JsonRpcSerializer.DeserializeNotification(await client.ReceiveAsync(cts.Token));
-        (initial.Params!["queue"]!["version"]!.GetValue<long>()).ShouldBe(0);
-        (initial.Params["queue"]!["workers"]!["total"]!.GetValue<int>()).ShouldBe(2);
+        Assert.Equal(0, initial.Params!["queue"]!["version"]!.GetValue<long>());
+        Assert.Equal(2, initial.Params["queue"]!["workers"]!["total"]!.GetValue<int>());
         var item = initial.Params["queue"]!["items"]![0]!;
-        (item["id"]!.GetValue<long>()).ShouldBe(42);
-        (item["lane"]!.GetValue<string>()).ShouldBe("Interactive");
-        (item["state"]!.GetValue<string>()).ShouldBe("WaitingForResource");
-        (item["waitingFor"]!["item"]!.GetValue<long>()).ShouldBe(7);
-        (item["origin"]!["runId"]!.GetValue<string>()).ShouldBe("run-1");
-        (item["progress"]!["done"]!.GetValue<int>()).ShouldBe(2);
-        (item["events"]![0]!["text"]!.GetValue<string>()).ShouldBe("Queued");
-        (item["inputStamp"]!["fingerprint"]!["value"]!.GetValue<string>()).ShouldBe("abc");
-        (item["inputStamp"]!["generation"]!.GetValue<long>()).ShouldBe(9);
+        Assert.Equal(42, item["id"]!.GetValue<long>());
+        Assert.Equal("Interactive", item["lane"]!.GetValue<string>());
+        Assert.Equal("WaitingForResource", item["state"]!.GetValue<string>());
+        Assert.Equal(7, item["waitingFor"]!["item"]!.GetValue<long>());
+        Assert.Equal("run-1", item["origin"]!["runId"]!.GetValue<string>());
+        Assert.Equal(2, item["progress"]!["done"]!.GetValue<int>());
+        Assert.Equal("Queued", item["events"]![0]!["text"]!.GetValue<string>());
+        Assert.Equal("abc", item["inputStamp"]!["fingerprint"]!["value"]!.GetValue<string>());
+        Assert.Equal(9, item["inputStamp"]!["generation"]!.GetValue<long>());
 
         engine.PublishQueue(engine.Queue with { Version = 1, Paused = true });
         var update = JsonRpcSerializer.DeserializeNotification(await client.ReceiveAsync(cts.Token));
-        (update.Method).ShouldBe(ProtocolMethods.EngineQueueSnapshot);
-        (update.Params!["version"]!.GetValue<long>()).ShouldBe(1);
-        (update.Params["paused"]!.GetValue<bool>()).ShouldBeTrue();
+        Assert.Equal(ProtocolMethods.EngineQueueSnapshot, update.Method);
+        Assert.Equal(1, update.Params!["version"]!.GetValue<long>());
+        Assert.True(update.Params["paused"]!.GetValue<bool>());
 
         await cts.CancelAsync();
         await routerTask;
@@ -94,12 +94,12 @@ public sealed class ProtocolRouterTests
         proxy.Emit(activity);
 
         var notification = JsonRpcSerializer.DeserializeNotification(await client.ReceiveAsync(cts.Token));
-        (notification.Method).ShouldBe(ProtocolMethods.ActivityEvent);
-        (notification.Params!["type"]!.GetValue<string>()).ShouldBe(ActivityEventTypes.BuildCompleted);
-        (notification.Params["timestamp"]!.GetValue<DateTimeOffset>()).ShouldBe(DateTimeOffset.UnixEpoch);
-        (notification.Params["solutionPath"]!.GetValue<string>()).ShouldBe("/repo/Test.slnx");
-        (notification.Params["data"]!["succeeded"]!.GetValue<bool>()).ShouldBeFalse();
-        (notification.Params["data"]!["errors"]![0]!.GetValue<string>()).ShouldBe("CS0001");
+        Assert.Equal(ProtocolMethods.ActivityEvent, notification.Method);
+        Assert.Equal(ActivityEventTypes.BuildCompleted, notification.Params!["type"]!.GetValue<string>());
+        Assert.Equal(DateTimeOffset.UnixEpoch, notification.Params["timestamp"]!.GetValue<DateTimeOffset>());
+        Assert.Equal("/repo/Test.slnx", notification.Params["solutionPath"]!.GetValue<string>());
+        Assert.False(notification.Params["data"]!["succeeded"]!.GetValue<bool>());
+        Assert.Equal("CS0001", notification.Params["data"]!["errors"]![0]!.GetValue<string>());
 
         await cts.CancelAsync();
         await routerTask;
@@ -122,10 +122,12 @@ public sealed class ProtocolRouterTests
 
         var response = JsonRpcSerializer.DeserializeResponse(await client.ReceiveAsync(cts.Token));
 
-        (response.Error).ShouldBeNull();
+        Assert.Null(response.Error);
         var log = JsonRpcSerializer.DeserializeParams<ActivityLogResponse>(response.Result)!;
-        (log.Events.Select(e => e.Type)).ShouldBe([ActivityEventTypes.McpToolCall, ActivityEventTypes.BuildCompleted]);
-        (log.Events[0].Data!["toolName"]!.GetValue<string>()).ShouldBe("get_test_results");
+        Assert.Equal(
+            [ActivityEventTypes.McpToolCall, ActivityEventTypes.BuildCompleted],
+            log.Events.Select(e => e.Type));
+        Assert.Equal("get_test_results", log.Events[0].Data!["toolName"]!.GetValue<string>());
 
         await cts.CancelAsync();
         await routerTask;
@@ -160,8 +162,8 @@ public sealed class ProtocolRouterTests
         var response = JsonRpcSerializer.DeserializeResponse(await client.ReceiveAsync(cts.Token));
         var log = JsonRpcSerializer.DeserializeParams<ActivityLogResponse>(response.Result)!;
 
-        (liveIds[1]).ShouldNotBe(liveIds[0]);
-        (log.Events.Select(e => e.Id)).ShouldBe(liveIds);
+        Assert.NotEqual(liveIds[0], liveIds[1]);
+        Assert.Equal(liveIds, log.Events.Select(e => e.Id));
 
         await cts.CancelAsync();
         await routerTask;
@@ -216,8 +218,8 @@ public sealed class ProtocolRouterTests
         lock (received)
         {
             var first = received[0];
-            var notification = (first).ShouldBeOfType<JsonRpcNotification>();
-            (notification.Method).ShouldBe(ProtocolMethods.EngineStateSnapshot);
+            var notification = Assert.IsType<JsonRpcNotification>(first);
+            Assert.Equal(ProtocolMethods.EngineStateSnapshot, notification.Method);
         }
 
         await cts.CancelAsync();
@@ -255,12 +257,12 @@ public sealed class ProtocolRouterTests
         var responseBytes = await client.ReceiveAsync(cts.Token);
         var response = JsonRpcSerializer.DeserializeResponse(responseBytes);
 
-        (response.Id).ShouldBe("req-1");
-        (response.Error).ShouldBeNull();
-        (engine.ForceRunCalled).ShouldBe(method == ProtocolMethods.EngineForceRun);
-        (engine.ResetCalled).ShouldBe(method == ProtocolMethods.EngineReset);
-        (engine.PauseCalled).ShouldBe(method == ProtocolMethods.EnginePause);
-        (engine.ResumeCalled).ShouldBe(method == ProtocolMethods.EngineResume);
+        Assert.Equal("req-1", response.Id);
+        Assert.Null(response.Error);
+        Assert.Equal(method == ProtocolMethods.EngineForceRun, engine.ForceRunCalled);
+        Assert.Equal(method == ProtocolMethods.EngineReset, engine.ResetCalled);
+        Assert.Equal(method == ProtocolMethods.EnginePause, engine.PauseCalled);
+        Assert.Equal(method == ProtocolMethods.EngineResume, engine.ResumeCalled);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -294,8 +296,8 @@ public sealed class ProtocolRouterTests
         var responseBytes = await client.ReceiveAsync(cts.Token);
         var response = JsonRpcSerializer.DeserializeResponse(responseBytes);
 
-        (response.Error).ShouldNotBeNull();
-        (response.Error!.Code).ShouldBe(JsonRpcErrorCodes.MethodNotFound);
+        Assert.NotNull(response.Error);
+        Assert.Equal(JsonRpcErrorCodes.MethodNotFound, response.Error!.Code);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -337,7 +339,7 @@ public sealed class ProtocolRouterTests
                 .OfType<JsonRpcNotification>()
                 .Where(n => n.Method == ProtocolMethods.EngineStateSnapshot)
                 .ToList();
-            (snapshots).ShouldNotBeEmpty();
+            Assert.NotEmpty(snapshots);
         }
 
         await cts.CancelAsync();
@@ -384,8 +386,8 @@ public sealed class ProtocolRouterTests
             },
             TimeSpan.FromSeconds(5));
 
-        (received1.Count > count1).ShouldBeTrue();
-        (received2.Count > count2).ShouldBeTrue();
+        Assert.True(received1.Count > count1);
+        Assert.True(received2.Count > count2);
 
         await cts.CancelAsync();
         await client1.DisposeAsync();
@@ -430,7 +432,7 @@ public sealed class ProtocolRouterTests
             () => { lock (received2) { return received2.Count > count2; } },
             TimeSpan.FromSeconds(5));
 
-        (received2.Count > count2).ShouldBeTrue();
+        Assert.True(received2.Count > count2);
 
         await cts.CancelAsync();
         await client2.DisposeAsync();
@@ -451,7 +453,7 @@ public sealed class ProtocolRouterTests
 
             await Task.Delay(50);
         }
-        throw new InvalidOperationException("Condition was not met within timeout.");
+        Assert.Fail("Condition was not met within timeout.");
     }
 
     // ── Stub engine ───────────────────────────────────────────────────────────

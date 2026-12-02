@@ -20,7 +20,7 @@ public sealed class DiagnosticLogTests
             using (var log = new DiagnosticLog(root.FullName, maxFileBytes: 1024))
             {
                 log.Open();
-                (File.Exists(path + ".1")).ShouldBeFalse();
+                Assert.False(File.Exists(path + ".1"));
 
                 for (var i = 0; i < 100; i++)
                 {
@@ -28,14 +28,14 @@ public sealed class DiagnosticLogTests
                 }
             }
 
-            (File.Exists(path + ".1")).ShouldBeTrue();
+            Assert.True(File.Exists(path + ".1"));
             var current = File.ReadAllText(path);
             var rotated = File.ReadAllText(path + ".1");
-            (current).Contains("entry-099", StringComparison.Ordinal).ShouldBeTrue();
-            (current).Contains("Rotated diagnostics.log", StringComparison.Ordinal).ShouldBeTrue();
-            (rotated).Contains("entry-099", StringComparison.Ordinal).ShouldBeFalse();
-            (new FileInfo(path).Length).ShouldBeInRange(1, 1024);
-            (new FileInfo(path + ".1").Length).ShouldBeInRange(1, 1024);
+            Assert.Contains("entry-099", current, StringComparison.Ordinal);
+            Assert.Contains("Rotated diagnostics.log", current, StringComparison.Ordinal);
+            Assert.DoesNotContain("entry-099", rotated, StringComparison.Ordinal);
+            Assert.InRange(new FileInfo(path).Length, 1, 1024);
+            Assert.InRange(new FileInfo(path + ".1").Length, 1, 1024);
         }
         finally
         {

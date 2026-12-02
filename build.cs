@@ -331,7 +331,6 @@ async Task SmokeDistributionAsync()
     var feed = Path.Combine(root, "feed");
     var originalTool = tool;
     var originalSamples = samples;
-    var fixtureTrusted = false;
     var environment = new Dictionary<string, string?>
     {
         ["DOTNET_CLI_HOME"] = Path.Combine(root, "cli-home"),
@@ -442,10 +441,6 @@ async Task SmokeDistributionAsync()
             }
         }
 
-        _ = await ReadDistributionAsync("dotnet",
-            ["dnx", $"{PackageId}@{oldVersion}", "--source", feed, "--", "trust", samples],
-            TimeSpan.FromMinutes(2));
-        fixtureTrusted = true;
         await SmokeMcpAsync("dotnet",
             ["dnx", $"{PackageId}@{oldVersion}", "--source", feed, "--", "mcp", samples], environment,
             expectedServerVersion: oldVersion);
@@ -563,21 +558,9 @@ async Task SmokeDistributionAsync()
     }
     finally
     {
-        try
-        {
-            if (fixtureTrusted)
-            {
-                _ = await ReadDistributionAsync("dotnet",
-                    ["dnx", $"{PackageId}@{oldVersion}", "--source", feed, "--", "trust", samples, "--revoke"],
-                    TimeSpan.FromMinutes(2));
-            }
-        }
-        finally
-        {
-            tool = originalTool;
-            samples = originalSamples;
-            DeleteDirectory(root);
-        }
+        tool = originalTool;
+        samples = originalSamples;
+        DeleteDirectory(root);
     }
 }
 
@@ -593,20 +576,12 @@ async Task SmokePublicAsync()
 
     var root = Path.Combine(Path.GetTempPath(), $"piston-public-{Guid.NewGuid():N}");
     var originalSamples = samples;
-    var fixtureTrusted = false;
     var environment = new Dictionary<string, string?>
     {
         ["DOTNET_CLI_HOME"] = Path.Combine(root, "cli-home"),
         ["NUGET_PACKAGES"] = Path.Combine(root, "nuget-packages"),
         ["DOTNET_NOLOGO"] = "true",
     };
-    void Configure(IDictionary<string, string?> env)
-    {
-        foreach (var (key, value) in environment)
-        {
-            env[key] = value;
-        }
-    }
 
     _ = Directory.CreateDirectory(root);
     try
@@ -639,10 +614,6 @@ async Task SmokePublicAsync()
 
         CheckPackageContents(root, expectedVersion: version);
         samples = CreateSmokeFixture(root, originalSamples);
-        _ = await ReadAsync("dotnet",
-            ["dnx", $"{PackageId}@{version}", "--source", "https://api.nuget.org/v3/index.json", "--", "trust", samples],
-            configureEnvironment: Configure);
-        fixtureTrusted = true;
         await SmokeMcpAsync("dotnet",
             ["dnx", $"{PackageId}@{version}", "--source", "https://api.nuget.org/v3/index.json", "--", "mcp", samples],
             environment,
@@ -651,20 +622,8 @@ async Task SmokePublicAsync()
     }
     finally
     {
-        try
-        {
-            if (fixtureTrusted)
-            {
-                _ = await ReadAsync("dotnet",
-                    ["dnx", $"{PackageId}@{version}", "--source", "https://api.nuget.org/v3/index.json", "--", "trust", samples, "--revoke"],
-                    configureEnvironment: Configure);
-            }
-        }
-        finally
-        {
-            samples = originalSamples;
-            DeleteDirectory(root);
-        }
+        samples = originalSamples;
+        DeleteDirectory(root);
     }
 }
 

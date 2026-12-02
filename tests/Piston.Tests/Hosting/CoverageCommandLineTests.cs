@@ -14,17 +14,8 @@ public sealed class CoverageCommandLineTests : IDisposable
 {
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly string _root = Directory.CreateTempSubdirectory("piston-coverage-cli-").FullName;
-    private bool _fixtureTrusted;
 
-    public void Dispose()
-    {
-        if (_fixtureTrusted)
-        {
-            _ = new RepositoryTrustStore(RepositoryTrustStore.ResolveDefaultPath())
-                .Revoke(CloneIdentity.FromWorktreePath(_root));
-        }
-        Directory.Delete(_root, recursive: true);
-    }
+    public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Theory]
     [InlineData("daemon", "--coverage")]
@@ -39,13 +30,13 @@ public sealed class CoverageCommandLineTests : IDisposable
     {
         var result = await RunAsync(command, option, "--help");
 
-        (result.ExitCode).ShouldBe(0);
-        (result.Error).ShouldBeEmpty();
-        (result.Output).Contains("--coverage", StringComparison.Ordinal).ShouldBeTrue();
-        (result.Output).Contains("--no-coverage", StringComparison.Ordinal).ShouldBeTrue();
-        (result.Output.Split('\n')
-            .First(line => line.Contains("--coverage ", StringComparison.Ordinal))).Contains("default: False", StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
-        (Directory.Exists(Path.Combine(_root, ".piston"))).ShouldBeFalse();
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("--coverage", result.Output, StringComparison.Ordinal);
+        Assert.Contains("--no-coverage", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("default: False", result.Output.Split('\n')
+            .First(line => line.Contains("--coverage ", StringComparison.Ordinal)), StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".piston")));
     }
 
     [Theory]
@@ -64,10 +55,10 @@ public sealed class CoverageCommandLineTests : IDisposable
     {
         var result = await RunAsync(command, first, second);
 
-        (result.ExitCode).ShouldBe(1);
-        (result.Output).ShouldBeEmpty();
-        (result.Error).Contains("--coverage and --no-coverage cannot be used together", StringComparison.Ordinal).ShouldBeTrue();
-        (Directory.Exists(Path.Combine(_root, ".piston"))).ShouldBeFalse();
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(result.Output);
+        Assert.Contains("--coverage and --no-coverage cannot be used together", result.Error, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(_root, ".piston")));
     }
 
     [Theory]
@@ -81,11 +72,10 @@ public sealed class CoverageCommandLineTests : IDisposable
         bool configured, string option, bool expected)
     {
         WriteEmptySolutionAndConfig(configured);
-        _fixtureTrusted = true;
 
         var result = await RunAsync("daemon", "App.slnx", "--stdio", option);
 
-        (result.ExitCode).ShouldBe(0);
+        Assert.Equal(0, result.ExitCode);
         var snapshots = new List<bool>();
         foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -97,11 +87,8 @@ public sealed class CoverageCommandLineTests : IDisposable
             }
         }
 
-        (snapshots).ShouldNotBeEmpty();
-        foreach (var enabled in snapshots)
-{
-    (enabled).ShouldBe(expected);
-};
+        Assert.NotEmpty(snapshots);
+        Assert.All(snapshots, enabled => Assert.Equal(expected, enabled));
     }
 
     [Theory]
@@ -115,9 +102,6 @@ public sealed class CoverageCommandLineTests : IDisposable
         bool configured, string option, bool expected)
     {
         WriteEmptySolutionAndConfig(configured);
-        new RepositoryTrustStore(RepositoryTrustStore.ResolveDefaultPath())
-            .Trust(CloneIdentity.FromWorktreePath(_root));
-        _fixtureTrusted = true;
         using var process = Process.Start(StartInfo("mcp", "App.slnx", option))
             ?? throw new InvalidOperationException("Failed to start piston mcp.");
         var error = process.StandardError.ReadToEndAsync(_ct);
@@ -131,9 +115,9 @@ public sealed class CoverageCommandLineTests : IDisposable
             var result = await client.CallToolAsync("get_changed_line_coverage",
                 new Dictionary<string, object?> { ["base"] = "invalid" }, cancellationToken: _ct);
 
-            (result.IsError).ShouldBeTrue();
+            Assert.True(result.IsError);
             var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-            (text).Contains(expected ? "'invalid' is not a base" : "Coverage is disabled", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.Contains(expected ? "'invalid' is not a base" : "Coverage is disabled", text, StringComparison.Ordinal);
         }
         finally
         {
@@ -152,7 +136,7 @@ public sealed class CoverageCommandLineTests : IDisposable
             }
         }
 
-        (process.ExitCode).ShouldBe(0);
+        Assert.Equal(0, process.ExitCode);
         _ = await error;
     }
 
