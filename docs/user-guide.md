@@ -171,7 +171,6 @@ piston mcp [<solution>] [--debounce <ms>] [--filter <pattern>] [--coverage|--no-
 # Manage a running daemon / inspect worktree owners
 piston stop [<solution>] [--force]
 piston status [<solution>] [--all]
-piston trust [<path>] [--list|--revoke]
 
 # Export the running daemon's coverage report (stdout unless -o is given)
 piston coverage-export [<solution>] [--format lcov|cobertura] [-o <file>]
@@ -184,14 +183,9 @@ piston init copilot|claude [--write] [--scope user|repo] [--force]
 
 `piston status` prints the daemon's PID, solution, phase, web and MCP URLs, and its latest and active run. `piston stop` asks the daemon to shut down, then waits for its process to exit. It exits 0 only once the process has exited, so the ports are free; with no daemon running it prints `No daemon running` and also exits 0. Startup failures exit with code 1 and an `error:` message: a worktree that already has a daemon, or an occupied `--mcp-port`/`--web-port`. Endpoints bind after worktree ownership is taken and before the startup run, so a port conflict starts no build or test run.
 
-`piston trust` records trust for the current Git clone (or the supplied path) in the
-per-user trust store. `--list` shows trusted clones; `--revoke` removes trust for the
-current or supplied clone. Trust is shared by linked worktrees. Starting `piston daemon`
-explicitly trusts the clone and runs its normal startup build and tests.
-
 `piston coverage-export` asks the running daemon for its coverage report and writes it as LCOV (default) or Cobertura XML, for editors, CI or ReportGenerator. Files changed since they were measured are left out. Large exports are transferred in bounded chunks from one snapshot, so they can exceed the pipe's per-message size limit without mixing measurements from different runs. It exits 1 when no daemon is running or coverage is disabled.
 
-`piston init` sets up a coding agent harness without hand-editing files. It prints the MCP server entry and the files it would install. Only with `--write` does it merge the `piston` entry into the MCP config (keeping other servers) and install the `piston` skill and, for Copilot, the canvas extension. `--scope user` (default) targets `~/.copilot` or `~/.claude`; `--scope repo` targets the current directory. Content that differs from the bundled assets is reported and left alone unless `--force` is given. See [Connect the agent](agent-usage.md#3-connect-the-agent).
+`piston init` sets up a coding agent harness without hand-editing files. It prints the MCP server entry and the files it would install. Only with `--write` does it merge the `piston` entry into the MCP config (keeping other servers) and install the `piston` skill and, for Copilot, the canvas extension. `--scope user` (default) targets `~/.copilot` or `~/.claude`; `--scope repo` targets the current directory. Copilot CLI only loads project-scoped MCP servers after folder trust; user-scoped Piston starts globally and does not get that project-level gate. Content that differs from the bundled assets is reported and left alone unless `--force` is given. See [Connect the agent](agent-usage.md#3-connect-the-agent).
 
 `<solution>` is a path to a `.sln`, `.slnx`, or `.slnf` file. An explicit argument wins; otherwise Piston uses the `solution` field in the current directory's `.piston.json`, resolved relative to that file. Without a configured path, exactly one solution must exist in the current directory; multiple candidates require an explicit or configured path. A missing or invalid configured solution is an error, not a discovery fallback.
 
@@ -322,24 +316,19 @@ and tool installations use this generated file and do not require Node.js.
 
 ## MCP server (AI agents)
 
-For coding agents, use the stdio server: configure `piston mcp` once, globally, as a local MCP server. `piston init copilot --write` (or `piston init claude --write`) does this and installs the `piston` skill. Copilot CLI's `~/.copilot/mcp-config.json` would then contain:
+For coding agents, use the stdio server. `piston init copilot --scope repo --write` installs a project-scoped entry, which Copilot CLI loads only after folder trust. `piston init copilot --write` installs a global user-scoped entry instead; this starts Piston for sessions in any repository. `piston init claude --write` installs the skill and prints a command to register the MCP server. Copilot CLI's user-scoped `~/.copilot/mcp-config.json` entry is:
 
 ```json
 { "mcpServers": { "piston": { "type": "local", "command": "piston", "args": ["mcp"], "tools": ["*"] } } }
 ```
 
-The agent host starts one `piston mcp` process per session, with the working directory set to the session's worktree. In a trusted clone, that process:
+The agent host starts one `piston mcp` process per session, with the working directory set to the session's worktree. That process:
 - runs an in-process engine: a full startup run, then watcher-triggered runs;
 - logs only to stderr;
 - exits when the session ends (stdin EOF, SIGTERM, or parent death on Unix), killing build/test processes and releasing worktree ownership;
 - exits if the worktree is deleted.
 
-For an untrusted clone, MCP starts without evaluating MSBuild projects, starting watchers
-or running tests. The dashboard displays a user approval prompt; `piston trust [path]`
-also grants trust. Engine-dependent MCP requests are refused until approval. Trust is
-per clone, so linked worktrees share it, and trust persists across sessions. Review the
-clone before approving; trust also covers its future branches and worktrees. See
-[Repository trust](../SECURITY.md#repository-trust).
+Piston has no trust prompt of its own. See [Running repository code](../SECURITY.md#running-repository-code).
 
 If another Piston process already owns the worktree, or the engine cannot start, the server still answers and every tool reports the reason. Ask for explicit consent before running a separate test command as a fallback. To uninstall, run `dotnet tool uninstall -g DamianH.Piston` and remove the config entry.
 

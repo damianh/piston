@@ -64,8 +64,9 @@ model gets them without the skill. `piston init` prints what it would install
 and where; it changes nothing until you add `--write`:
 
 ```sh
-piston init copilot                  # dry run: the MCP entry and every target file
-piston init copilot --write          # install for every Copilot session (user scope)
+piston init copilot --scope repo     # dry run: project-scoped MCP entry and assets
+piston init copilot --scope repo --write  # install in this repository
+piston init copilot --write          # install globally for every Copilot session
 piston init claude --write           # Claude Code: the skill, plus the `claude mcp add` command to run
 piston init claude --write --scope repo   # this repository: .mcp.json and .claude/skills/piston
 ```
@@ -76,6 +77,10 @@ piston init claude --write --scope repo   # this repository: .mcp.json and .clau
 | `--scope user` (default) | Copilot: `$COPILOT_HOME` (default `~/.copilot`): `mcp-config.json`, `skills/piston/` and `extensions/piston-dashboard/`. Claude Code: `$CLAUDE_CONFIG_DIR/skills/piston/` (default `~/.claude`). |
 | `--scope repo` | The current directory: `.mcp.json` (shared by Copilot and Claude Code), plus `.github/skills/piston/` and `.github/extensions/piston-dashboard/` for Copilot, or `.claude/skills/piston/` for Claude Code. Commit them to share the setup. |
 | `--force` | Replace a file or `piston` entry whose content differs from the bundled one. |
+
+For Copilot CLI, project-scoped MCP servers are skipped until folder trust is confirmed.
+User-scoped servers are global and do not get that project-level trust gate; Piston will
+build and test the current repository whenever that global server starts.
 
 `piston init` merges only the `piston` entry into `mcpServers` and keeps every other
 server. Files that already match are reported `unchanged`, so rerunning is safe. A
@@ -162,10 +167,8 @@ directory, normally the worktree. Each session therefore gets its own `piston mc
 process, engine and results. Nothing needs to run before the agent starts. Per
 process:
 
-- **Startup.** In a trusted clone, it takes worktree ownership, does a full startup
-  build + test run, then reruns on file changes (the same behaviour as the daemon).
-  In an untrusted clone, it serves the dashboard but does not evaluate the solution,
-  start the watcher or run tests until the user approves trust.
+- **Startup.** It takes worktree ownership, does a full startup build + test run,
+  then reruns on file changes (the same behaviour as the daemon).
 - **Output streams.** Logs go to stderr; stdout carries only MCP JSON-RPC.
 - **Shutdown.** It exits when the session ends: stdin EOF, SIGTERM, or (on Unix)
   the parent process dying. On exit it cancels runs, kills the build/test process
@@ -180,10 +183,6 @@ process:
   solution …) … This MCP server started no engine and will not run tests here.`
 - **Startup failure.** If there is no solution or the engine cannot start, every
   tool returns `Piston could not start: …`.
-- **Trust required.** Tools that require the engine are refused until the user approves
-  the clone in the dashboard or runs `piston trust [path]`. The agent must ask the user;
-  it cannot grant trust itself. Trust is per clone, shared by linked worktrees, and can
-  be listed or revoked with `piston trust --list` or `piston trust --revoke [path]`.
 
 `verify` and `get_test_run` replies name the solution (`Solution: …` /
 `"solutionPath"`), including queued runs and runs cancelled before execution.

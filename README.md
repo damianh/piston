@@ -42,14 +42,14 @@ it reports the limitation and requires a shorter checkout path.
 To connect an MCP client, install Piston first, then run the matching setup command:
 
 ```sh
-piston init copilot --write
+piston init copilot --scope repo --write
 # or
 piston init claude --write
 ```
 
 The setup installs the MCP entry and Piston's agent instructions. The client starts a separate stdio server for each worktree. See the [agent setup guide](docs/agent-usage.md) for other clients and configuration.
 
-For safety, a new MCP session in an untrusted clone waits for user approval before evaluating the solution or running tests. The dashboard canvas itself only inspects state; see the [security policy](SECURITY.md#repository-trust) for trust scope and commands.
+Piston has no repository trust gate of its own: a session that starts `piston mcp` builds and tests the solution. Copilot CLI applies folder trust to project-scoped MCP configuration; user-scoped Piston configuration is global and can run in any repository. See the [security policy](SECURITY.md#running-repository-code).
 
 ## Coverage
 

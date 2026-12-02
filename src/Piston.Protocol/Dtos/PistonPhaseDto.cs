@@ -10,6 +10,5 @@ public enum PistonPhaseDto
     Analyzing,
     Building,
     Testing,
-    Error,
-    AwaitingTrust
+    Error
 }

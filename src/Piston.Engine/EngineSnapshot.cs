@@ -17,7 +17,6 @@ public sealed record EngineSnapshot
     public PistonPhase Phase { get; init; }
     public string? SolutionPath { get; init; }
     public string? SolutionDisplayPath { get; init; }
-    public string? RepositoryTrustPath { get; init; }
     public BuildResult? LastBuild { get; init; }
     public IReadOnlyList<TestSuite> TestSuites { get; init; } = [];
     public IReadOnlyList<TestSuite> InProgressSuites { get; init; } = [];

@@ -106,7 +106,6 @@ public static class DtoMapper
         PistonPhase.Analyzing => PistonPhaseDto.Analyzing,
         PistonPhase.Building => PistonPhaseDto.Building,
         PistonPhase.Testing => PistonPhaseDto.Testing,
-        PistonPhase.AwaitingTrust => PistonPhaseDto.AwaitingTrust,
         PistonPhase.Error => PistonPhaseDto.Error,
         _ => PistonPhaseDto.Idle,
     };
@@ -866,7 +865,6 @@ public static class DtoMapper
             CoverageError: state.CoverageError,
             IsPaused: state.IsPaused,
             PausedChangeCount: state.PausedChangeCount,
-            RepositoryTrustPath: state.RepositoryTrustPath,
             HasInterruptedRun: state.HasInterruptedRun,
             SolutionDisplayPath: state.SolutionDisplayPath
         );

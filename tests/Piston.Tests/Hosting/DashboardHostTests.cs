@@ -37,8 +37,9 @@ public sealed class DashboardHostTests
                 {
                     SolutionPath = solution,
                     ExecutionCoordinationDirectory = coordination.BaseDirectory,
-                    RequireTrust = true,
-                    RepositoryTrustStorePath = Path.Combine(root, "trust.json"),
+                    CoverageEnabled = false,
+                    HistoryEnabled = false,
+                    PersistResults = false,
                 },
                 Log = _ => { },
             });
