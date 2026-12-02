@@ -43,13 +43,13 @@ public sealed class MtpServerSessionTests
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         var ending = MtpServerSession.EndAsync(process, MtpServerSession.Outcome.Completed, null,
             new MtpServerSession.HostOutput(null), null, MtpServerSession.ControllerExitTimeout, stop.Token);
-        (ending.IsCompleted).ShouldBeFalse();
+        Assert.False(ending.IsCompleted);
         await stop.CancelAsync();
 
         var result = await ending.WaitAsync(TimeSpan.FromSeconds(20), _ct);
 
-        (result.Outcome).ShouldBe(MtpServerSession.Outcome.Cancelled);
-        (process.Process.HasExited).ShouldBeTrue();
+        Assert.Equal(MtpServerSession.Outcome.Cancelled, result.Outcome);
+        Assert.True(process.Process.HasExited);
     }
 
     [Fact]
@@ -63,9 +63,9 @@ public sealed class MtpServerSessionTests
             _ => { },
             _ct);
 
-        (result.Outcome).ShouldBe(MtpServerSession.Outcome.NotStarted);
-        (result.Error).StartsWith("Could not start the test host:", StringComparison.Ordinal).ShouldBeTrue();
-        (result.Stderr).ShouldBeEmpty();
+        Assert.Equal(MtpServerSession.Outcome.NotStarted, result.Outcome);
+        Assert.StartsWith("Could not start the test host:", result.Error, StringComparison.Ordinal);
+        Assert.Empty(result.Stderr);
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class MtpServerSessionTests
             _ => { },
             _ct);
 
-        (result.Outcome).ShouldBe(MtpServerSession.Outcome.NotStarted);
-        (result.Stderr).ShouldBe(["Test host failed before connecting."]);
+        Assert.Equal(MtpServerSession.Outcome.NotStarted, result.Outcome);
+        Assert.Equal(["Test host failed before connecting."], result.Stderr);
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public sealed class MtpServerSessionTests
             await Task.Delay(Timeout.Infinite, ct);
         }, _ct);
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.TimedOut);
-        (error).Contains("initialization", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(MtpServerSession.Outcome.TimedOut, outcome);
+        Assert.Contains("initialization", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -106,8 +106,8 @@ public sealed class MtpServerSessionTests
             await Task.Delay(Timeout.Infinite, ct);
         }, _ct);
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.TimedOut);
-        (error).Contains("discovery", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(MtpServerSession.Outcome.TimedOut, outcome);
+        Assert.Contains("discovery", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,8 +124,8 @@ public sealed class MtpServerSessionTests
             await Task.Delay(Timeout.Infinite, ct);
         }, _ct);
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.Completed);
-        (error).ShouldBeNull();
+        Assert.Equal(MtpServerSession.Outcome.Completed, outcome);
+        Assert.Null(error);
     }
 
     [Fact]
@@ -139,8 +139,8 @@ public sealed class MtpServerSessionTests
             await Task.Delay(Timeout.Infinite, ct);
         }, _ct);
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.Completed);
-        (error).ShouldBe("nope");
+        Assert.Equal(MtpServerSession.Outcome.Completed, outcome);
+        Assert.Equal("nope", error);
     }
 
     [Fact]
@@ -157,8 +157,8 @@ public sealed class MtpServerSessionTests
             },
             cts.Token);
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.Cancelled);
-        (error).ShouldBeNull();
+        Assert.Equal(MtpServerSession.Outcome.Cancelled, outcome);
+        Assert.Null(error);
     }
 
     [Fact]
@@ -189,15 +189,15 @@ public sealed class MtpServerSessionTests
 
         using var connection = new MtpServerSession.Connection(client.GetStream());
         var uids = new List<string?>();
-        ((await connection.InitializeAsync(Generous.Initialize, _ct)).Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+        Assert.Equal(MtpServerSession.Outcome.Completed, (await connection.InitializeAsync(Generous.Initialize, _ct)).Outcome);
         var first = await connection.RequestAsync(MtpServerSession.DiscoverMethod, null, n => uids.Add(n[0].GetProperty("uid").GetString()), Generous, _ct);
         var second = await connection.RequestAsync(MtpServerSession.RunMethod, null, n => uids.Add(n[0].GetProperty("uid").GetString()), Generous, _ct);
 
-        (first).ShouldBe((MtpServerSession.Outcome.Completed, (string?)null));
-        (second).ShouldBe((MtpServerSession.Outcome.Completed, (string?)null));
-        (connection.ReportedNodes).ShouldBeTrue();
-        (await hostTask.WaitAsync(TimeSpan.FromSeconds(20), _ct)).ShouldBe([2, 3]);
-        (uids).ShouldBe(["t2", "t3"]);
+        Assert.Equal((MtpServerSession.Outcome.Completed, (string?)null), first);
+        Assert.Equal((MtpServerSession.Outcome.Completed, (string?)null), second);
+        Assert.True(connection.ReportedNodes);
+        Assert.Equal([2, 3], await hostTask.WaitAsync(TimeSpan.FromSeconds(20), _ct));
+        Assert.Equal(["t2", "t3"], uids);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class MtpServerSessionTests
                 var host = server.GetStream();
                 await InitializeAsync(host, _ct);
                 using var request = await ReadAsync(host, _ct);
-                (request.RootElement.GetProperty("method").GetString()).ShouldBe(MtpServerSession.RunMethod);
+                Assert.Equal(MtpServerSession.RunMethod, request.RootElement.GetProperty("method").GetString());
                 await WriteAsync(host, """{"jsonrpc":"2.0","method":"testing/testUpdates/tests","params":{"changes":[{"node":{"uid":"t1"}}]}}""", _ct);
                 await WriteAsync(host, """{"jsonrpc":"2.0","id":2,"result":{}}""", _ct);
             }, _ct);
@@ -254,9 +254,9 @@ public sealed class MtpServerSessionTests
             .WaitAsync(TimeSpan.FromSeconds(20), _ct);
 
         using var hostServerLifetime = hostServer;
-        ((outcome, error)).ShouldBe((MtpServerSession.Outcome.Completed, (string?)null));
-        (uids).ShouldBe(["t1"]);
-        (await controllerTask.WaitAsync(TimeSpan.FromSeconds(20), _ct)).ShouldBeNull();
+        Assert.Equal((MtpServerSession.Outcome.Completed, (string?)null), (outcome, error));
+        Assert.Equal(["t1"], uids);
+        Assert.Null(await controllerTask.WaitAsync(TimeSpan.FromSeconds(20), _ct));
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class MtpServerSessionTests
             .WaitAsync(TimeSpan.FromSeconds(20), _ct);
         await controllerTask;
 
-        (outcome).ShouldBe(MtpServerSession.Outcome.NotStarted);
+        Assert.Equal(MtpServerSession.Outcome.NotStarted, outcome);
     }
 
     [Fact]
@@ -287,8 +287,8 @@ public sealed class MtpServerSessionTests
     {
         var psi = MtpServerSession.CreateStartInfo("/sln/bin/Tests.dll", "/sln", 1234, "--coverage --results-directory \"/tmp/r\"");
 
-        (psi.Arguments).EndsWith("--client-port 1234 --coverage --results-directory \"/tmp/r\"", StringComparison.Ordinal).ShouldBeTrue();
-        (psi.Environment[MtpServerSession.DotnetTestWorkingDirectoryVariable]).ShouldBe("/sln");
+        Assert.EndsWith("--client-port 1234 --coverage --results-directory \"/tmp/r\"", psi.Arguments, StringComparison.Ordinal);
+        Assert.Equal("/sln", psi.Environment[MtpServerSession.DotnetTestWorkingDirectoryVariable]);
     }
 
     [Fact]
@@ -297,7 +297,7 @@ public sealed class MtpServerSessionTests
         // Even when this test itself runs in a warm host.
         var psi = MtpServerSession.CreateStartInfo("/sln/bin/Tests.dll", "/sln", 1234);
 
-        (psi.Environment.ContainsKey(MtpServerSession.WarmHostVariable)).ShouldBeFalse();
+        Assert.False(psi.Environment.ContainsKey(MtpServerSession.WarmHostVariable));
     }
 
     [Theory]
@@ -307,10 +307,10 @@ public sealed class MtpServerSessionTests
     {
         var psi = MtpServerSession.CreateStartInfo(appPath, "/sln", 1234);
 
-        (psi.WorkingDirectory).ShouldBe("/sln");
-        (psi.Environment[MtpServerSession.DotnetTestWorkingDirectoryVariable]).ShouldBe("/sln");
-        (psi.FileName).ShouldBe(fileName);
-        (psi.Arguments).EndsWith("--server --client-host 127.0.0.1 --client-port 1234", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal("/sln", psi.WorkingDirectory);
+        Assert.Equal("/sln", psi.Environment[MtpServerSession.DotnetTestWorkingDirectoryVariable]);
+        Assert.Equal(fileName, psi.FileName);
+        Assert.EndsWith("--server --client-host 127.0.0.1 --client-port 1234", psi.Arguments, StringComparison.Ordinal);
     }
 
     // ── Fake host ─────────────────────────────────────────────────────────────
@@ -361,7 +361,7 @@ public sealed class MtpServerSessionTests
     private static async Task InitializeAsync(NetworkStream host, CancellationToken ct)
     {
         using var initialize = await ReadAsync(host, ct);
-        (initialize.RootElement.GetProperty("method").GetString()).ShouldBe("initialize");
+        Assert.Equal("initialize", initialize.RootElement.GetProperty("method").GetString());
         await WriteAsync(host, """{"jsonrpc":"2.0","id":1,"result":{}}""", ct);
     }
 

@@ -34,8 +34,8 @@ public sealed class TestOutcomeChangesTests
 
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (fixedTests).ShouldBe([new("Tests", "A.Fixed")]);
-        (newlyFailing).ShouldBe([new("Tests", "A.Broke"), new("Tests", "A.NewAndFailing")]);
+        Assert.Equal([new("Tests", "A.Fixed")], fixedTests);
+        Assert.Equal([new("Tests", "A.Broke"), new("Tests", "A.NewAndFailing")], newlyFailing);
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public sealed class TestOutcomeChangesTests
     {
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare([], Suites(Test("A.Fails", TestStatus.Failed)));
 
-        (fixedTests).ShouldBeEmpty();
-        (newlyFailing).ShouldBeEmpty();
+        Assert.Empty(fixedTests);
+        Assert.Empty(newlyFailing);
     }
 
     [Theory]
@@ -65,8 +65,8 @@ public sealed class TestOutcomeChangesTests
 
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (fixedTests).ShouldBeEmpty();
-        (newlyFailing).ShouldBeEmpty();
+        Assert.Empty(fixedTests);
+        Assert.Empty(newlyFailing);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class TestOutcomeChangesTests
 
         var (_, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (newlyFailing).ShouldBe([new("Other.Tests", "Shared.Test")]);
+        Assert.Equal([new("Other.Tests", "Shared.Test")], newlyFailing);
     }
 
     [Theory]
@@ -98,16 +98,16 @@ public sealed class TestOutcomeChangesTests
 
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (fixedTests).ShouldContain(new("A.Tests", "Shared.Test"));
+        Assert.Contains(new("A.Tests", "Shared.Test"), fixedTests);
         if (opposite)
         {
-            _ = (fixedTests).ShouldHaveSingleItem();
-            (newlyFailing).ShouldBe([new("B.Tests", "Shared.Test")]);
+            _ = Assert.Single(fixedTests);
+            Assert.Equal([new("B.Tests", "Shared.Test")], newlyFailing);
         }
         else
         {
-            (fixedTests).ShouldBe([new("A.Tests", "Shared.Test"), new("B.Tests", "Shared.Test")]);
-            (newlyFailing).ShouldBeEmpty();
+            Assert.Equal([new("A.Tests", "Shared.Test"), new("B.Tests", "Shared.Test")], fixedTests);
+            Assert.Empty(newlyFailing);
         }
     }
 
@@ -125,8 +125,8 @@ public sealed class TestOutcomeChangesTests
 
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (fixedTests).ShouldBe([new("Tests", "A.Became"), new("Tests", "A.Multi [net8.0]")]);
-        (newlyFailing).ShouldBe([new("Tests", "A.Multi [net10.0]")]);
+        Assert.Equal([new("Tests", "A.Became"), new("Tests", "A.Multi [net8.0]")], fixedTests);
+        Assert.Equal([new("Tests", "A.Multi [net10.0]")], newlyFailing);
     }
 
     [Theory]
@@ -143,7 +143,7 @@ public sealed class TestOutcomeChangesTests
 
         var (fixedTests, newlyFailing) = TestOutcomeChanges.Compare(previous, current);
 
-        (fixedTests).ShouldBeEmpty();
-        (newlyFailing).ShouldBeEmpty();
+        Assert.Empty(fixedTests);
+        Assert.Empty(newlyFailing);
     }
 }

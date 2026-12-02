@@ -101,7 +101,7 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
 
         _ = await processor.ProcessCoverageAsync(runId, [xmlPath], testFqns, _store);
 
-        (_store.HasCoverageData(_coveredFilePath)).ShouldBeTrue();
+        Assert.True(_store.HasCoverageData(_coveredFilePath));
     }
 
     [Fact]
@@ -116,9 +116,9 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
 
         var tests = _store.GetTestsCoveringFile(_coveredFilePath);
 
-        (tests.Count).ShouldBe(2);
-        (tests).ShouldContain("Lib.Tests.LibTests.Passes");
-        (tests).ShouldContain("Lib.Tests.LibTests.AlsoPasses");
+        Assert.Equal(2, tests.Count);
+        Assert.Contains("Lib.Tests.LibTests.Passes", tests);
+        Assert.Contains("Lib.Tests.LibTests.AlsoPasses", tests);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
         var dbPath = Path.Combine(_tempDir, ".piston", "piston.db");
 
         // Even before processing, the DB file must exist after InitializeAsync
-        (File.Exists(dbPath)).ShouldBeTrue();
+        Assert.True(File.Exists(dbPath));
 
         // Do a round-trip to confirm the file is a valid SQLite database
         var processor = new CoverageProcessor(new CoberturaParser());
@@ -136,7 +136,7 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
         var runId = _store.CreateRunId();
         _ = await processor.ProcessCoverageAsync(runId, [xmlPath], ["Lib.Tests.T1"], _store);
 
-        (_store.HasCoverageData(_coveredFilePath)).ShouldBeTrue();
+        Assert.True(_store.HasCoverageData(_coveredFilePath));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
                 [new CoverageRunUnit(testProject, "run", [xmlPath], testFqns, Merge: false)],
                 ImpactGranularity.Run,
                 DateTime.UtcNow.AddSeconds(1)));
-        (processing.Reports[xmlPath].Error).ShouldBeNull();
+        Assert.Null(processing.Reports[xmlPath].Error);
 
         // Create a .csproj next to the covered file so Tier 1 can find the owning project
         var libDir = Path.GetDirectoryName(_coveredFilePath)!;
@@ -182,9 +182,9 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
 
         var result = analyzer.Analyze(changes);
 
-        (result.AffectedTestFqns).ShouldNotBeNull();
-        (result.AffectedTestProjectPaths).ShouldBe([testProject]);
-        (result.AffectedTestFqns!).ShouldContain("Lib.Tests.LibTests.Passes");
+        Assert.NotNull(result.AffectedTestFqns);
+        Assert.Equal([testProject], result.AffectedTestProjectPaths);
+        Assert.Contains("Lib.Tests.LibTests.Passes", result.AffectedTestFqns!);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
         var result = analyzer.Analyze(changes);
 
         // No coverage data → Tier 3 must not activate
-        (result.AffectedTestFqns).ShouldBeNull();
+        Assert.Null(result.AffectedTestFqns);
     }
 
     [Fact]
@@ -226,14 +226,14 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
         _ = await processor.ProcessCoverageAsync(runId, [xmlPath], ["Lib.Tests.T1"], _store);
 
         // Confirm data exists
-        (_store.HasCoverageData(_coveredFilePath)).ShouldBeTrue();
+        Assert.True(_store.HasCoverageData(_coveredFilePath));
 
         // Mark stale (simulates a file change)
         await _store.MarkFileStaleAsync(_coveredFilePath);
 
         // After marking stale, HasCoverageData returns false and queries return empty
-        (_store.HasCoverageData(_coveredFilePath)).ShouldBeFalse();
-        (_store.GetTestsCoveringFile(_coveredFilePath)).ShouldBeEmpty();
+        Assert.False(_store.HasCoverageData(_coveredFilePath));
+        Assert.Empty(_store.GetTestsCoveringFile(_coveredFilePath));
     }
 
     [Fact]
@@ -248,16 +248,16 @@ public sealed class CoveragePipelineTests : IAsyncLifetime
         _ = await processor.ProcessCoverageAsync(run1, [xml1], [testFqn], _store);
 
         // Verify run 1 data
-        (_store.HasCoverageData(_coveredFilePath)).ShouldBeTrue();
-        (_store.GetTestsCoveringLines(_coveredFilePath, 1, 3)).ShouldNotBeEmpty();
+        Assert.True(_store.HasCoverageData(_coveredFilePath));
+        Assert.NotEmpty(_store.GetTestsCoveringLines(_coveredFilePath, 1, 3));
 
         // Run 2: line 10 only (run1's lines should be gone)
         var xml2 = WriteCoberturaXml(_coveredFilePath, 10);
         var run2 = _store.CreateRunId();
         _ = await processor.ProcessCoverageAsync(run2, [xml2], [testFqn], _store);
 
-        (_store.GetTestsCoveringLines(_coveredFilePath, 1, 3)).ShouldBeEmpty();
-        (_store.GetTestsCoveringLines(_coveredFilePath, 10, 10)).ShouldNotBeEmpty();
+        Assert.Empty(_store.GetTestsCoveringLines(_coveredFilePath, 1, 3));
+        Assert.NotEmpty(_store.GetTestsCoveringLines(_coveredFilePath, 10, 10));
     }
 }
 

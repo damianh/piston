@@ -50,32 +50,32 @@ public sealed partial class DogfoodSmokeTests : IDisposable
         await using var mcp = await ConnectAsync(mcpPort, daemon);
 
         var status = await RunPistonAsync(_workspace, "status");
-        (status.ExitCode).ShouldBe(0);
-        (status.Output).ShouldContain($"MCP      : http://localhost:{mcpPort}");
-        (status.Output).ShouldContain($"PID      : {daemon.Id}");
+        Assert.Equal(0, status.ExitCode);
+        Assert.Contains($"MCP      : http://localhost:{mcpPort}", status.Output);
+        Assert.Contains($"PID      : {daemon.Id}", status.Output);
 
         // Clean tree passes; a second call reuses the same run without building.
         var pass = await VerifyAsync(mcp);
-        (pass).ShouldContain("Verdict: Passed");
+        Assert.Contains("Verdict: Passed", pass);
         AssertFingerprintMatchesTree(pass);
         var reused = await VerifyAsync(mcp);
-        (reused.Contains("Reused: yes", StringComparison.Ordinal)).ShouldBeTrue(reused);
-        (RunId(reused)).ShouldBe(RunId(pass));
+        Assert.True(reused.Contains("Reused: yes", StringComparison.Ordinal), reused);
+        Assert.Equal(RunId(pass), RunId(reused));
 
         // Failing test.
         File.WriteAllText(PriceRules, original.Replace("KnownFailure = false", "KnownFailure = true"));
         var failed = await VerifyAsync(mcp);
-        (failed).ShouldContain("Verdict: TestsFailed");
-        (failed).ShouldContain("ExistingFailure");
-        (RunId(failed)).ShouldNotBe(RunId(pass));
+        Assert.Contains("Verdict: TestsFailed", failed);
+        Assert.Contains("ExistingFailure", failed);
+        Assert.NotEqual(RunId(pass), RunId(failed));
         AssertFingerprintMatchesTree(failed);
 
         // Compile error.
         File.WriteAllText(PriceRules, original.Replace(
             "public static decimal Round", "public static int Broken => undefinedName;\n    public static decimal Round"));
         var broken = await VerifyAsync(mcp);
-        (broken).ShouldContain("Verdict: BuildFailed");
-        (broken).ShouldContain("CS0103");
+        Assert.Contains("Verdict: BuildFailed", broken);
+        Assert.Contains("CS0103", broken);
 
         // Edit during execution: the result is bound to the final tree, or is honestly not a pass.
         File.WriteAllText(PriceRules, original);
@@ -105,12 +105,12 @@ public sealed partial class DogfoodSmokeTests : IDisposable
             var deadline = DateTime.UtcNow.AddMinutes(2);
             while (!File.Exists(entered))
             {
-                (during.IsCompleted).ShouldBeFalse("Verification completed before the controlled test entered.");
-                (DateTime.UtcNow < deadline).ShouldBeTrue("The controlled test never entered.");
+                Assert.False(during.IsCompleted, "Verification completed before the controlled test entered.");
+                Assert.True(DateTime.UtcNow < deadline, "The controlled test never entered.");
                 await Task.Delay(25);
             }
 
-            (during.IsCompleted).ShouldBeFalse("Verification must still be running when the edit is made.");
+            Assert.False(during.IsCompleted, "Verification must still be running when the edit is made.");
             File.WriteAllText(PriceRules, original + "\n// edited during run\n");
         }
         finally
@@ -124,13 +124,13 @@ public sealed partial class DogfoodSmokeTests : IDisposable
         }
         else
         {
-            (afterEdit).ShouldContain("Verdict: Stale");
+            Assert.Contains("Verdict: Stale", afterEdit);
         }
 
         // Startup conflicts: the same worktree is refused; an occupied MCP port fails fast and visibly.
         var second = await RunPistonAsync(_workspace, "daemon", "--web-port", FreePort().ToString());
-        (second.ExitCode).ShouldNotBe(0);
-        (second.Output).ShouldContain("error:");
+        Assert.NotEqual(0, second.ExitCode);
+        Assert.Contains("error:", second.Output);
 
         var other = Path.Combine(_root, "other");
         CopyFixture(other);
@@ -140,23 +140,23 @@ public sealed partial class DogfoodSmokeTests : IDisposable
             var port = ((IPEndPoint)occupied.LocalEndpoint).Port;
             var conflict = await RunPistonAsync(other, "daemon", "unit/Orders.slnx", "--mcp-port", port.ToString(),
                 "--web-port", FreePort().ToString());
-            (conflict.ExitCode).ShouldBe(1);
-            (conflict.Output).ShouldContain("error: Could not start the MCP server");
+            Assert.Equal(1, conflict.ExitCode);
+            Assert.Contains("error: Could not start the MCP server", conflict.Output);
             // Endpoints bind before the startup run, so the conflicting daemon never built anything.
-            (Directory.EnumerateDirectories(other, "obj", SearchOption.AllDirectories)).ShouldBeEmpty();
+            Assert.Empty(Directory.EnumerateDirectories(other, "obj", SearchOption.AllDirectories));
         }
 
         // Clean teardown.
         var stop = await RunPistonAsync(_workspace, "stop");
-        (stop.ExitCode).ShouldBe(0);
-        (daemon.WaitForExit(TimeSpan.FromSeconds(10))).ShouldBeTrue("Daemon did not exit after piston stop.");
+        Assert.Equal(0, stop.ExitCode);
+        Assert.True(daemon.WaitForExit(TimeSpan.FromSeconds(10)), "Daemon did not exit after piston stop.");
         using var released = new TcpListener(IPAddress.Loopback, mcpPort);
         released.Start();
         var after = await RunPistonAsync(_workspace, "status");
-        (after.ExitCode).ShouldBe(1);
+        Assert.Equal(1, after.ExitCode);
         var stopAgain = await RunPistonAsync(_workspace, "stop");
-        (stopAgain.ExitCode).ShouldBe(0);
-        (stopAgain.Output).ShouldContain("No daemon running");
+        Assert.Equal(0, stopAgain.ExitCode);
+        Assert.Contains("No daemon running", stopAgain.Output);
     }
 
     private static async Task<McpClient> ConnectAsync(int port, Process daemon)
@@ -164,7 +164,7 @@ public sealed partial class DogfoodSmokeTests : IDisposable
         var deadline = DateTime.UtcNow.AddMinutes(2);
         while (true)
         {
-            (daemon.HasExited).ShouldBeFalse("Daemon exited before MCP was reachable.");
+            Assert.False(daemon.HasExited, "Daemon exited before MCP was reachable.");
             try
             {
                 return await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
@@ -190,7 +190,7 @@ public sealed partial class DogfoodSmokeTests : IDisposable
     private void AssertFingerprintMatchesTree(string verifyText)
     {
         var expected = SourceFingerprinter.Compute(SolutionDir);
-        (verifyText).ShouldContain($"Source: {expected.Algorithm}:{expected.Value}");
+        Assert.Contains($"Source: {expected.Algorithm}:{expected.Value}", verifyText);
     }
 
     private static string RunId(string verifyText) => RunIdRegex().Match(verifyText).Groups[1].Value;

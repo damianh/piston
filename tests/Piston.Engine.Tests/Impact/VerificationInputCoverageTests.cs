@@ -37,7 +37,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
     public void InTreeInputsAndSdkImportsAreCovered()
     {
         var issue = new MsBuildSolutionGraph(_solution).VerificationCoverageIssue;
-        (issue is null).ShouldBeTrue(issue);
+        Assert.True(issue is null, issue);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """);
         WriteProject("""<ItemGroup><ProjectReference Include="../External.csproj" /></ItemGroup>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("outside the source fingerprint");
+        Assert.Contains("outside the source fingerprint", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """<Project><Import Project="../External.targets" /></Project>""");
         WriteProject("""<Import Project="InTree.targets" />""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("External.targets");
+        Assert.Contains("External.targets", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """<Project><ItemGroup><CustomLinkerArg Include="-Wl,--as-needed" /></ItemGroup></Project>""");
         WriteProject("""<Import Project="../User.targets" />""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("User.targets");
+        Assert.Contains("User.targets", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             </PropertyGroup>
             """);
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("User.After.targets");
+        Assert.Contains("User.After.targets", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         var target = ProjectRootElement.Create();
         _ = target.AddItemGroup().AddItem("CustomLinkerArg", "-Wl,--as-needed");
 
-        (VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target)).ShouldBeTrue();
+        Assert.True(VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target));
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         group.Condition = "Exists('/outside/enable-linker-flag')";
         _ = group.AddItem("CustomLinkerArg", "-Wl,--as-needed");
 
-        (VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target)).ShouldBeFalse();
+        Assert.False(VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         var item = target.AddItemGroup().AddItem("CustomLinkerArg", "-Wl,--as-needed");
         item.Condition = "Exists('/outside/enable-linker-flag')";
 
-        (VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target)).ShouldBeFalse();
+        Assert.False(VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             "CustomLinkerArg",
             "$([System.IO.File]::ReadAllText('/outside/linker-flags.txt'))");
 
-        (VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target)).ShouldBeFalse();
+        Assert.False(VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         var target = ProjectRootElement.Create();
         _ = target.AddItemGroup().AddItem("CustomLinkerArg", "-Wl,-rpath,/nix/store/*/lib");
 
-        (VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target)).ShouldBeFalse();
+        Assert.False(VerificationInputCoverage.HasOnlyUnconditionalLinkerArguments(target));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "Linked.cs"), "class Linked {}");
         WriteProject("""<ItemGroup><Compile Include="../Linked.cs" /></ItemGroup>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("Linked.cs");
+        Assert.Contains("Linked.cs", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         var editorConfig = Path.Combine(_root, ".editorconfig");
         File.WriteAllText(editorConfig, "root = true\n");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain(".editorconfig");
+        Assert.Contains(".editorconfig", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
     {
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(_solution)!, ".editorconfig"), "root = true\n");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldBeNull();
+        Assert.Null(new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         File.WriteAllBytes(Path.Combine(build, "Tasks.dll"), [1, 2, 3]);
         WriteProject("""<UsingTask TaskName="CustomTask" AssemblyFile="../build/Tasks.dll" />""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("Tasks.dll");
+        Assert.Contains("Tasks.dll", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
 
         var issue = new MsBuildSolutionGraph(_solution).VerificationCoverageIssue;
 
-        (issue).ShouldContain(Path.Combine(externalBuild, "Tasks.dll"));
+        Assert.Contains(Path.Combine(externalBuild, "Tasks.dll"), issue);
     }
 
     [Fact]
@@ -230,11 +230,12 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """;
         WriteProject(packageProperties);
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldBeNull();
+        Assert.Null(new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
 
         WriteProject(packageProperties +
             """<Import Project="$(NuGetPackageRoot)sample.package/1.0.0/build/Package.targets" />""");
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("cannot safely apply the package/targeting-pack exclusion");
+        Assert.Contains("cannot safely apply the package/targeting-pack exclusion",
+            new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -246,12 +247,12 @@ public sealed class VerificationInputCoverageTests : IDisposable
         var workloadImport = Path.Combine(dotnetRoot, "packs", "Microsoft.Android.Sdk.Windows",
             "36.1.69", "Sdk", "AutoImport.props");
 
-        (VerificationInputCoverage.IsInstalledPackInput(workloadImport,
+        Assert.True(VerificationInputCoverage.IsInstalledPackInput(workloadImport,
             Path.Combine(sdkRoot, "Sdks", "Microsoft.NET.Sdk", "targets", "Microsoft.NET.Sdk.ImportWorkloads.props"),
-            sdkRoot, userDotnetRoot)).ShouldBeTrue();
-        (VerificationInputCoverage.IsInstalledPackInput(workloadImport, _project, sdkRoot, userDotnetRoot)).ShouldBeFalse();
-        (VerificationInputCoverage.IsInstalledPackInput(
-            Path.Combine(dotnetRoot, "sdk", "packs", "User.props"), _project, sdkRoot, userDotnetRoot)).ShouldBeFalse();
+            sdkRoot, userDotnetRoot));
+        Assert.False(VerificationInputCoverage.IsInstalledPackInput(workloadImport, _project, sdkRoot, userDotnetRoot));
+        Assert.False(VerificationInputCoverage.IsInstalledPackInput(
+            Path.Combine(dotnetRoot, "sdk", "packs", "User.props"), _project, sdkRoot, userDotnetRoot));
     }
 
     [Fact]
@@ -259,7 +260,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
     {
         var solution = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Piston.slnx"));
         var issue = new MsBuildSolutionGraph(solution).VerificationCoverageIssue;
-        (issue is null).ShouldBeTrue(issue);
+        Assert.True(issue is null, issue);
     }
 
     [Theory]
@@ -277,7 +278,8 @@ public sealed class VerificationInputCoverageTests : IDisposable
             <ItemGroup><Compile Include="../external-inputs/External.cs" /></ItemGroup>
             """);
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("cannot safely apply the package/targeting-pack exclusion");
+        Assert.Contains("cannot safely apply the package/targeting-pack exclusion",
+            new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Theory]
@@ -298,7 +300,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             <ItemGroup><ProjectReference Include="../external-inputs/External.csproj" /></ItemGroup>
             """);
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldNotBeNull();
+        Assert.NotNull(new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -306,11 +308,11 @@ public sealed class VerificationInputCoverageTests : IDisposable
     {
         var props = Path.Combine(_root, "Directory.Build.props");
         File.WriteAllText(props, "<Project />");
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldBeNull();
+        Assert.Null(new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
         File.WriteAllText(Path.Combine(_root, "External.targets"), "<Project />");
         File.WriteAllText(props, """<Project><Import Project="External.targets" /></Project>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("External.targets");
+        Assert.Contains("External.targets", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Theory]
@@ -326,7 +328,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         File.WriteAllText(Path.Combine(directory.FullName, "config.json"), "{}");
         WriteProject($"""<ItemGroup><{itemType} Include="{excludedDirectory}/config.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("config.json");
+        Assert.Contains("config.json", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -351,7 +353,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """);
 
         var issue = new MsBuildSolutionGraph(_solution).VerificationCoverageIssue;
-        (issue is null).ShouldBeTrue(issue);
+        Assert.True(issue is null, issue);
     }
 
     [Theory]
@@ -363,7 +365,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         File.WriteAllText(Path.Combine(hidden.FullName, "Hidden.cs"), "class Hidden {}");
         WriteProject($"""<ItemGroup><Compile Include="{directory}/Hidden.cs" /></ItemGroup>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("Hidden.cs");
+        Assert.Contains("Hidden.cs", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Theory]
@@ -383,7 +385,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
 
         WriteProject($"""<ItemGroup><{itemType} Include="../config.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>""");
 
-        (new MsBuildSolutionGraph(_solution).VerificationCoverageIssue).ShouldContain("config.json");
+        Assert.Contains("config.json", new MsBuildSolutionGraph(_solution).VerificationCoverageIssue);
     }
 
     [Fact]
@@ -392,7 +394,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
         WriteProject("""<ItemGroup><Content Include="missing.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>""");
 
         var issue = new MsBuildSolutionGraph(_solution).VerificationCoverageIssue;
-        (issue is null).ShouldBeTrue(issue);
+        Assert.True(issue is null, issue);
     }
 
     [Fact]
@@ -415,7 +417,7 @@ public sealed class VerificationInputCoverageTests : IDisposable
             """);
 
         var issue = new MsBuildSolutionGraph(_solution).VerificationCoverageIssue;
-        (issue is null).ShouldBeTrue(issue);
+        Assert.True(issue is null, issue);
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

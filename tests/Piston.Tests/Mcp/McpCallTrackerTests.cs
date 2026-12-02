@@ -19,14 +19,14 @@ public sealed class McpCallTrackerTests
 
         tracker.Record("run_tests", null, "passed", 12.5, true);
 
-        var activity = (events).ShouldHaveSingleItem();
-        (activity.Type).ShouldBe(ActivityEventTypes.McpToolCall);
-        (activity.SolutionPath).ShouldBe("/repo/Test.slnx");
-        (activity.Data).ShouldNotBeNull();
+        var activity = Assert.Single(events);
+        Assert.Equal(ActivityEventTypes.McpToolCall, activity.Type);
+        Assert.Equal("/repo/Test.slnx", activity.SolutionPath);
+        Assert.NotNull(activity.Data);
         var data = activity.Data.Deserialize<McpToolCallData>(JsonRpcSerializer.Options)!;
-        (data).ShouldBe(new McpToolCallData("run_tests", null, "passed", 12.5, true));
-        ((tracker.GetCallLog()).ShouldHaveSingleItem()).ShouldBe(data);
-        (activity.Data["paramsSummary"]).ShouldBeNull();
+        Assert.Equal(new McpToolCallData("run_tests", null, "passed", 12.5, true), data);
+        Assert.Equal(data, Assert.Single(tracker.GetCallLog()));
+        Assert.Null(activity.Data["paramsSummary"]);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public sealed class McpCallTrackerTests
         }
 
         var log = tracker.GetCallLog();
-        (log.Count).ShouldBe(200);
-        (log.Select(e => e.ToolName)).ShouldBe(Enumerable.Range(5, 200).Select(i => $"Tool{i}"));
-        (events.Count).ShouldBe(205);
+        Assert.Equal(200, log.Count);
+        Assert.Equal(Enumerable.Range(5, 200).Select(i => $"Tool{i}"), log.Select(e => e.ToolName));
+        Assert.Equal(205, events.Count);
     }
 }

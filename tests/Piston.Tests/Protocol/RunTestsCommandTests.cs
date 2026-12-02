@@ -24,16 +24,16 @@ public sealed class RunTestsCommandTests
         var result = await new EngineCommandDispatcher(engine).HandleCommandAsync(
             method, JsonNode.Parse("""{"id":42}"""), _ct);
 
-        (result!["accepted"]!.GetValue<bool>()).ShouldBe(accepted);
+        Assert.Equal(accepted, result!["accepted"]!.GetValue<bool>());
         if (method == ProtocolMethods.EngineCancelQueueItem)
         {
-            (engine.LastCancelledQueueItem).ShouldBe(new WorkId(42));
-            (engine.LastPromotedQueueItem).ShouldBeNull();
+            Assert.Equal(new WorkId(42), engine.LastCancelledQueueItem);
+            Assert.Null(engine.LastPromotedQueueItem);
         }
         else
         {
-            (engine.LastPromotedQueueItem).ShouldBe(new WorkId(42));
-            (engine.LastCancelledQueueItem).ShouldBeNull();
+            Assert.Equal(new WorkId(42), engine.LastPromotedQueueItem);
+            Assert.Null(engine.LastCancelledQueueItem);
         }
     }
 
@@ -45,20 +45,20 @@ public sealed class RunTestsCommandTests
     public async Task QueueActionRejectsInvalidIds(string json)
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine());
-        var error = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.EngineCancelQueueItem, JsonNode.Parse(json), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        (error.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        var error = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.EngineCancelQueueItem, JsonNode.Parse(json), _ct));
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, error.Code);
     }
 
     [Fact]
     public async Task RunFailed_WithNoFailures_ReportsTheReasonWithoutRunning()
     {
         var engine = new StubEngine();
-        var ex = await (() => new EngineCommandDispatcher(engine)
-            .HandleCommandAsync(ProtocolMethods.EngineRunFailed, null, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        (ex.Message).ShouldBe("No failed tests to run.");
-        (engine.LastSelection).ShouldBeNull();
-        (engine.ForceRunCalled).ShouldBeFalse();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => new EngineCommandDispatcher(engine)
+            .HandleCommandAsync(ProtocolMethods.EngineRunFailed, null, _ct));
+        Assert.Equal("No failed tests to run.", ex.Message);
+        Assert.Null(engine.LastSelection);
+        Assert.False(engine.ForceRunCalled);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public sealed class RunTestsCommandTests
                 DateTimeOffset.UtcNow, TimeSpan.Zero) { ProjectId = "A.Tests/A.Tests.csproj" },
         ];
         _ = await new EngineCommandDispatcher(engine).HandleCommandAsync(ProtocolMethods.EngineRunFailed, null, _ct);
-        (engine.LastSelection!.ProjectIds).ShouldBe(["A.Tests/A.Tests.csproj"]);
-        (engine.LastSelection.Tests!).ShouldBe(["A.C.Fail"]);
+        Assert.Equal(["A.Tests/A.Tests.csproj"], engine.LastSelection!.ProjectIds);
+        Assert.Equal(["A.C.Fail"], engine.LastSelection.Tests!);
     }
 
     [Fact]
@@ -87,9 +87,9 @@ public sealed class RunTestsCommandTests
             JsonNode.Parse("""{"projectIds":["A.Tests/A.Tests.csproj"],"tests":["A.C.M"]}"""),
             _ct);
 
-        (result).ShouldBeNull();
-        (engine.LastSelection!.ProjectIds).ShouldBe(["A.Tests/A.Tests.csproj"]);
-        (engine.LastSelection.Tests!).ShouldBe(["A.C.M"]);
+        Assert.Null(result);
+        Assert.Equal(["A.Tests/A.Tests.csproj"], engine.LastSelection!.ProjectIds);
+        Assert.Equal(["A.C.M"], engine.LastSelection.Tests!);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class RunTestsCommandTests
         _ = await new EngineCommandDispatcher(engine).HandleCommandAsync(
             ProtocolMethods.EngineRunTests, JsonNode.Parse("""{"projectIds":["A.Tests/A.Tests.csproj"]}"""), _ct);
 
-        (engine.LastSelection!.Tests).ShouldBeNull();
+        Assert.Null(engine.LastSelection!.Tests);
     }
 
     [Theory]
@@ -112,10 +112,10 @@ public sealed class RunTestsCommandTests
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine());
 
-        var ex = await (() =>
-            dispatcher.HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse(json), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() =>
+            dispatcher.HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse(json), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
     }
 
     [Fact]
@@ -123,11 +123,11 @@ public sealed class RunTestsCommandTests
     {
         var engine = new StubEngine { RunSelectedError = new ArgumentException("'X' is not a test project.") };
 
-        var ex = await (() => new EngineCommandDispatcher(engine)
-            .HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse("""{"projectIds":["X"]}"""), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => new EngineCommandDispatcher(engine)
+            .HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse("""{"projectIds":["X"]}"""), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
-        (ex.Message).ShouldBe("'X' is not a test project.");
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
+        Assert.Equal("'X' is not a test project.", ex.Message);
     }
 
     [Fact]
@@ -138,10 +138,10 @@ public sealed class RunTestsCommandTests
             RunSelectedRun = Task.FromException<TestRunRecord>(new InvalidOperationException("A test run is already in progress.")),
         };
 
-        var ex = await (() => new EngineCommandDispatcher(engine)
-            .HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse("""{"projectIds":["A.Tests/A.Tests.csproj"]}"""), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => new EngineCommandDispatcher(engine)
+            .HandleCommandAsync(ProtocolMethods.EngineRunTests, JsonNode.Parse("""{"projectIds":["A.Tests/A.Tests.csproj"]}"""), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidRequest);
-        (ex.Message).ShouldBe("A test run is already in progress.");
+        Assert.Equal(JsonRpcErrorCodes.InvalidRequest, ex.Code);
+        Assert.Equal("A test run is already in progress.", ex.Message);
     }
 }

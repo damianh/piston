@@ -26,11 +26,11 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Module);
 
-        (root.Groups.Select(g => g.Name)).ShouldBe(["(unknown)", "App", "Lib"]);
+        Assert.Equal(["(unknown)", "App", "Lib"], root.Groups.Select(g => g.Name));
         var lib = root.Groups[2];
-        (lib.Files.Select(f => f.RelativePath)).ShouldBe(["src/Lib/Core/A.cs", "src/Lib/Core/B.cs", "src/Lib/Io/C.cs"]);
-        ((lib.LinesCovered, lib.LinesTotal, lib.FileCount)).ShouldBe((15, 40, 3));
-        ((root.LinesCovered, root.LinesTotal, root.FileCount)).ShouldBe((19, 45, 5));
+        Assert.Equal(["src/Lib/Core/A.cs", "src/Lib/Core/B.cs", "src/Lib/Io/C.cs"], lib.Files.Select(f => f.RelativePath));
+        Assert.Equal((15, 40, 3), (lib.LinesCovered, lib.LinesTotal, lib.FileCount));
+        Assert.Equal((19, 45, 5), (root.LinesCovered, root.LinesTotal, root.FileCount));
     }
 
     [Fact]
@@ -38,14 +38,14 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Folder);
 
-        var src = (root.Groups).ShouldHaveSingleItem();
-        (src.Name).ShouldBe("src");
-        (root.Files.Select(f => f.RelativePath)).ShouldBe(["README.cs"]);
-        (src.Groups.Select(g => g.Name)).ShouldBe(["App", "Lib"]);
+        var src = Assert.Single(root.Groups);
+        Assert.Equal("src", src.Name);
+        Assert.Equal(["README.cs"], root.Files.Select(f => f.RelativePath));
+        Assert.Equal(["App", "Lib"], src.Groups.Select(g => g.Name));
         var lib = src.Groups[1];
-        (lib.Groups.Select(g => g.Name)).ShouldBe(["Core", "Io"]);
-        (lib.Groups[0].Key).ShouldBe("src/Lib/Core");
-        ((lib.Groups[0].LinesCovered, lib.Groups[0].LinesTotal, lib.Groups[0].FileCount)).ShouldBe((15, 20, 2));
+        Assert.Equal(["Core", "Io"], lib.Groups.Select(g => g.Name));
+        Assert.Equal("src/Lib/Core", lib.Groups[0].Key);
+        Assert.Equal((15, 20, 2), (lib.Groups[0].LinesCovered, lib.Groups[0].LinesTotal, lib.Groups[0].FileCount));
     }
 
     [Fact]
@@ -53,10 +53,10 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build([File("src/Only/Deep/X.cs", "M", 1, 2)], CoverageGrouping.Folder);
 
-        var group = (root.Groups).ShouldHaveSingleItem();
-        (group.Name).ShouldBe("src/Only/Deep");
-        (group.Key).ShouldBe("src/Only/Deep");
-        _ = (group.Files).ShouldHaveSingleItem();
+        var group = Assert.Single(root.Groups);
+        Assert.Equal("src/Only/Deep", group.Name);
+        Assert.Equal("src/Only/Deep", group.Key);
+        _ = Assert.Single(group.Files);
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Module, CoverageSort.Coverage);
 
-        (root.Groups.Select(g => g.Name)).ShouldBe(["Lib", "App", "(unknown)"]);
-        (root.Groups[0].Files.Select(f => f.RelativePath)).ShouldBe(["src/Lib/Io/C.cs", "src/Lib/Core/B.cs", "src/Lib/Core/A.cs"]);
+        Assert.Equal(["Lib", "App", "(unknown)"], root.Groups.Select(g => g.Name));
+        Assert.Equal(["src/Lib/Io/C.cs", "src/Lib/Core/B.cs", "src/Lib/Core/A.cs"], root.Groups[0].Files.Select(f => f.RelativePath));
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Module, CoverageSort.Coverage, descending: true);
 
-        (root.Groups.Select(g => g.Name)).ShouldBe(["(unknown)", "App", "Lib"]);
-        (root.Groups[2].Files.Select(f => f.RelativePath)).ShouldBe(["src/Lib/Core/A.cs", "src/Lib/Core/B.cs", "src/Lib/Io/C.cs"]);
+        Assert.Equal(["(unknown)", "App", "Lib"], root.Groups.Select(g => g.Name));
+        Assert.Equal(["src/Lib/Core/A.cs", "src/Lib/Core/B.cs", "src/Lib/Io/C.cs"], root.Groups[2].Files.Select(f => f.RelativePath));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class CoverageTreeTests
             CoverageGrouping.Flat,
             CoverageSort.Coverage);
 
-        (root.Files.Select(f => f.RelativePath)).ShouldBe(["Big.cs", "Small.cs", "Empty.cs"]);
+        Assert.Equal(["Big.cs", "Small.cs", "Empty.cs"], root.Files.Select(f => f.RelativePath));
     }
 
     [Fact]
@@ -93,8 +93,8 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Module, CoverageSort.Name, descending: true);
 
-        (root.Groups.Select(g => g.Name)).ShouldBe(["Lib", "App", "(unknown)"]);
-        (root.Groups[0].Files.Select(f => f.RelativePath)).ShouldBe(["src/Lib/Io/C.cs", "src/Lib/Core/B.cs", "src/Lib/Core/A.cs"]);
+        Assert.Equal(["Lib", "App", "(unknown)"], root.Groups.Select(g => g.Name));
+        Assert.Equal(["src/Lib/Io/C.cs", "src/Lib/Core/B.cs", "src/Lib/Core/A.cs"], root.Groups[0].Files.Select(f => f.RelativePath));
     }
 
     [Fact]
@@ -102,8 +102,8 @@ public sealed class CoverageTreeTests
     {
         var root = CoverageTreeBuilder.Build(Files, CoverageGrouping.Flat);
 
-        (root.Groups).ShouldBeEmpty();
-        (root.Files.Count).ShouldBe(5);
-        (root.Files[0].RelativePath).ShouldBe("README.cs");
+        Assert.Empty(root.Groups);
+        Assert.Equal(5, root.Files.Count);
+        Assert.Equal("README.cs", root.Files[0].RelativePath);
     }
 }

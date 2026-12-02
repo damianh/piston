@@ -20,18 +20,18 @@ public sealed class McpServerVersionTests
     {
         var informationalVersion = typeof(McpServiceRegistration).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        (informationalVersion).ShouldNotBeNull();
+        Assert.NotNull(informationalVersion);
         var productVersion = informationalVersion.Split('+', 2)[0];
 
         await ConnectAsync(client =>
         {
             var serverInfo = client.ServerInfo;
-            (serverInfo).ShouldNotBeNull();
+            Assert.NotNull(serverInfo);
             var advertisedVersion = serverInfo.Version;
-            (advertisedVersion).ShouldNotBeNull();
-            (serverInfo.Name).ShouldBe("piston");
-            (advertisedVersion).ShouldBe(productVersion);
-            (advertisedVersion).ShouldNotContain("+");
+            Assert.NotNull(advertisedVersion);
+            Assert.Equal("piston", serverInfo.Name);
+            Assert.Equal(productVersion, advertisedVersion);
+            Assert.DoesNotContain("+", advertisedVersion);
         });
     }
 
@@ -39,8 +39,8 @@ public sealed class McpServerVersionTests
     public Task Initialize_TellsTheClientWhichToolsToUseAfterEditingAndBeforeFinishing() =>
         ConnectAsync(client =>
         {
-            (client.ServerInstructions).Contains("run_affected_tests", StringComparison.Ordinal).ShouldBeTrue();
-            (client.ServerInstructions).Contains("verify", StringComparison.Ordinal).ShouldBeTrue();
+            Assert.Contains("run_affected_tests", client.ServerInstructions, StringComparison.Ordinal);
+            Assert.Contains("verify", client.ServerInstructions, StringComparison.Ordinal);
         });
 
     private async Task ConnectAsync(Action<McpClient> assert)

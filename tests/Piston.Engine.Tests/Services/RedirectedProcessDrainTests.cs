@@ -45,15 +45,15 @@ public sealed class RedirectedProcessDrainTests
         var host = Path.Combine(runtimeRoot.FullName, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
         var child = ProcessHost.Program.CreateChildStartInfo([.. launcher.ArgumentList.Skip(2)]);
 
-        (launcher.FileName).ShouldBe(host);
-        (File.Exists(launcher.FileName)).ShouldBeTrue();
-        (launcher.Environment["PATH"]).ShouldBe(targetPath);
-        (Path.IsPathFullyQualified(child.FileName)).ShouldBeTrue();
-        (File.Exists(child.FileName)).ShouldBeTrue();
-        (child.Arguments).ShouldBe(targetArguments);
-        (child.ArgumentList).ShouldBe(useArgumentList ? arguments : []);
-        (child.CreateNoWindow).ShouldBeTrue();
-        (child.UseShellExecute).ShouldBeFalse();
+        Assert.Equal(host, launcher.FileName);
+        Assert.True(File.Exists(launcher.FileName));
+        Assert.Equal(targetPath, launcher.Environment["PATH"]);
+        Assert.True(Path.IsPathFullyQualified(child.FileName));
+        Assert.True(File.Exists(child.FileName));
+        Assert.Equal(targetArguments, child.Arguments);
+        Assert.Equal(useArgumentList ? arguments : [], child.ArgumentList);
+        Assert.True(child.CreateNoWindow);
+        Assert.False(child.UseShellExecute);
     }
 
     [Theory]
@@ -63,7 +63,7 @@ public sealed class RedirectedProcessDrainTests
     [InlineData("a\"b", "\"a\\\"b\"")]
     [InlineData("C:\\path with spaces\\", "\"C:\\path with spaces\\\\\"")]
     public void WindowsArgumentQuoting_PreservesArguments(string argument, string expected) =>
-        (ProcessHost.WindowsProcess.QuoteArgument(argument)).ShouldBe(expected);
+        Assert.Equal(expected, ProcessHost.WindowsProcess.QuoteArgument(argument));
 
     [Theory]
     [InlineData(false)]
@@ -123,9 +123,9 @@ public sealed class RedirectedProcessDrainTests
             var error = await stderr;
             TestContext.Current.TestOutputHelper?.WriteLine($"stdout: {output}{Environment.NewLine}stderr: {error}");
 
-            (process.ExitCode).ShouldBe(7);
-            (JsonSerializer.Deserialize<string[]>(output)).ShouldBe(arguments);
-            (error.Trim()).ShouldBe("stderr");
+            Assert.Equal(7, process.ExitCode);
+            Assert.Equal(arguments, JsonSerializer.Deserialize<string[]>(output));
+            Assert.Equal("stderr", error.Trim());
         }
         finally
         {
@@ -167,14 +167,14 @@ public sealed class RedirectedProcessDrainTests
             _ct,
             message => timeoutMessage = message);
 
-        (drained).ShouldBeFalse();
-        (process.HasExited).ShouldBeTrue();
-        (timeoutMessage).Contains("output was cut off", StringComparison.Ordinal).ShouldBeTrue();
-        (stopwatch.Elapsed < TimeSpan.FromSeconds(3)).ShouldBeTrue();
+        Assert.False(drained);
+        Assert.True(process.HasExited);
+        Assert.Contains("output was cut off", timeoutMessage, StringComparison.Ordinal);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3));
         try
         {
             using var holder = Process.GetProcessById(childId);
-            (holder.HasExited).ShouldBeTrue();
+            Assert.True(holder.HasExited);
         }
         catch (ArgumentException)
         {
@@ -190,9 +190,9 @@ public sealed class RedirectedProcessDrainTests
         ownedProcess.Process.BeginOutputReadLine();
         ownedProcess.Process.BeginErrorReadLine();
 
-        await RedirectedProcessDrain.KillAndWaitAsync(ownedProcess, _ct, message => throw new InvalidOperationException(message));
+        await RedirectedProcessDrain.KillAndWaitAsync(ownedProcess, _ct, message => Assert.Fail(message));
 
-        (ownedProcess.Process.HasExited).ShouldBeTrue();
+        Assert.True(ownedProcess.Process.HasExited);
     }
 
     [Fact]
@@ -221,12 +221,12 @@ public sealed class RedirectedProcessDrainTests
         process.BeginErrorReadLine();
 
         var drained = await RedirectedProcessDrain.WaitForExitAndDrainAsync(
-            ownedProcess, RedirectedProcessDrain.DefaultTimeout, _ct, message => throw new InvalidOperationException(message));
+            ownedProcess, RedirectedProcessDrain.DefaultTimeout, _ct, message => Assert.Fail(message));
 
-        (drained).ShouldBeTrue();
-        (process.ExitCode).ShouldBe(7);
-        (stdout).ShouldBe(["stdout"]);
-        (stderr).ShouldBe(["stderr"]);
+        Assert.True(drained);
+        Assert.Equal(7, process.ExitCode);
+        Assert.Equal(["stdout"], stdout);
+        Assert.Equal(["stderr"], stderr);
     }
 
     private static ProcessStartInfo StartInfo(string mode)

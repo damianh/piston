@@ -36,20 +36,20 @@ public sealed class SavedResultsStoreTests : IDisposable
         using var reader = Open();
         var restored = reader.TryLoad();
 
-        (restored).ShouldNotBeNull();
-        var expectedSuite = (expected.TestSuites).ShouldHaveSingleItem();
-        var restoredSuite = (restored.TestSuites).ShouldHaveSingleItem();
-        (restoredSuite.Name).ShouldBe(expectedSuite.Name);
-        (restoredSuite.ProjectId).ShouldBe(expectedSuite.ProjectId);
-        ((restoredSuite.Tests).ShouldHaveSingleItem()).ShouldBeEquivalentTo((expectedSuite.Tests).ShouldHaveSingleItem());
-        (restored.LastRun?.RunId).ShouldBe(expected.LastRun?.RunId);
-        (restored.LastRun!.FailureClassifications).ShouldBeEquivalentTo(expected.LastRun!.FailureClassifications);
-        (restored.LastRun.Projects).ShouldBeEquivalentTo(expected.LastRun.Projects);
-        (restored.LastBuild!.Status).ShouldBe(expected.LastBuild!.Status);
-        (restored.LastBuild.Duration).ShouldBe(expected.LastBuild.Duration);
-        (restored.LastBuild.Errors).ShouldBe(expected.LastBuild.Errors);
-        (restored.LastTestDuration).ShouldBe(expected.LastTestDuration);
-        (File.Exists(FilePath)).ShouldBeTrue();
+        Assert.NotNull(restored);
+        var expectedSuite = Assert.Single(expected.TestSuites);
+        var restoredSuite = Assert.Single(restored.TestSuites);
+        Assert.Equal(expectedSuite.Name, restoredSuite.Name);
+        Assert.Equal(expectedSuite.ProjectId, restoredSuite.ProjectId);
+        Assert.Equivalent(Assert.Single(expectedSuite.Tests), Assert.Single(restoredSuite.Tests), strict: true);
+        Assert.Equal(expected.LastRun?.RunId, restored.LastRun?.RunId);
+        Assert.Equivalent(expected.LastRun!.FailureClassifications, restored.LastRun!.FailureClassifications, strict: true);
+        Assert.Equivalent(expected.LastRun.Projects, restored.LastRun.Projects, strict: true);
+        Assert.Equal(expected.LastBuild!.Status, restored.LastBuild!.Status);
+        Assert.Equal(expected.LastBuild.Duration, restored.LastBuild.Duration);
+        Assert.Equal(expected.LastBuild.Errors, restored.LastBuild.Errors);
+        Assert.Equal(expected.LastTestDuration, restored.LastTestDuration);
+        Assert.True(File.Exists(FilePath));
     }
 
     [Fact]
@@ -62,10 +62,10 @@ public sealed class SavedResultsStoreTests : IDisposable
 
         var json = JsonNode.Parse(File.ReadAllText(FilePath))!;
         var run = json["LastRun"]!.AsObject();
-        (run.ContainsKey("Tests")).ShouldBeFalse();
-        _ = (run["Suites"]![0]!["Tests"]!.AsArray()).ShouldHaveSingleItem();
+        Assert.False(run.ContainsKey("Tests"));
+        _ = Assert.Single(run["Suites"]![0]!["Tests"]!.AsArray());
         using var reader = Open();
-        ((reader.TryLoad()!.LastRun!.Tests).ShouldHaveSingleItem()).ShouldBeEquivalentTo(Result);
+        Assert.Equivalent(Result, Assert.Single(reader.TryLoad()!.LastRun!.Tests), strict: true);
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public sealed class SavedResultsStoreTests : IDisposable
 
         using var reader = Open();
         var restored = reader.TryLoad();
-        (restored).ShouldNotBeNull();
-        (restored.LastRun!.Projects).ShouldBeEquivalentTo(Snapshot().LastRun!.Projects);
+        Assert.NotNull(restored);
+        Assert.Equivalent(Snapshot().LastRun!.Projects, restored.LastRun!.Projects, strict: true);
     }
 
     [Theory]
@@ -176,9 +176,9 @@ public sealed class SavedResultsStoreTests : IDisposable
         File.WriteAllText(FilePath, json.ToJsonString());
 
         using var reader = Open();
-        (reader.TryLoad()).ShouldBeNull();
-        (_messages).Any(m => m.Contains("saved results", StringComparison.Ordinal)
-            && (m.Contains("Ignoring", StringComparison.Ordinal) || m.Contains("Cannot read", StringComparison.Ordinal))).ShouldBeTrue();
+        Assert.Null(reader.TryLoad());
+        Assert.Contains(_messages, m => m.Contains("saved results", StringComparison.Ordinal)
+            && (m.Contains("Ignoring", StringComparison.Ordinal) || m.Contains("Cannot read", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class SavedResultsStoreTests : IDisposable
             await Task.Delay(10, _ct);
         }
 
-        (File.Exists(FilePath)).ShouldBeTrue();
+        Assert.True(File.Exists(FilePath));
     }
 
     [Fact]
@@ -235,19 +235,19 @@ public sealed class SavedResultsStoreTests : IDisposable
 
         using var reader = Open();
         var restored = reader.TryLoad()!;
-        var result = ((restored.TestSuites).ShouldHaveSingleItem().Tests).ShouldHaveSingleItem();
-        (result.Output).ShouldEndsWith("[truncated]");
-        (result.ErrorOutput).ShouldEndsWith("[truncated]");
-        (result.ErrorMessage).ShouldEndsWith("[truncated]");
-        (result.StackTrace).ShouldEndsWith("[truncated]");
-        var attempt = (result.Attempts).ShouldHaveSingleItem();
-        (attempt.ErrorMessage).ShouldEndsWith("[truncated]");
-        (attempt.StackTrace).ShouldEndsWith("[truncated]");
-        (restored.LastBuild!.Errors.Count).ShouldBe(100);
-        (restored.LastBuild.Errors[^1]).ShouldEndsWith("[truncated]");
-        (restored.LastBuild.OmittedErrors).ShouldBe(12);
-        (restored.LastBuild.Warnings.Count).ShouldBe(100);
-        (restored.LastBuild.OmittedWarnings).ShouldBe(5);
+        var result = Assert.Single(Assert.Single(restored.TestSuites).Tests);
+        Assert.EndsWith("[truncated]", result.Output);
+        Assert.EndsWith("[truncated]", result.ErrorOutput);
+        Assert.EndsWith("[truncated]", result.ErrorMessage);
+        Assert.EndsWith("[truncated]", result.StackTrace);
+        var attempt = Assert.Single(result.Attempts);
+        Assert.EndsWith("[truncated]", attempt.ErrorMessage);
+        Assert.EndsWith("[truncated]", attempt.StackTrace);
+        Assert.Equal(100, restored.LastBuild!.Errors.Count);
+        Assert.EndsWith("[truncated]", restored.LastBuild.Errors[^1]);
+        Assert.Equal(12, restored.LastBuild.OmittedErrors);
+        Assert.Equal(100, restored.LastBuild.Warnings.Count);
+        Assert.Equal(5, restored.LastBuild.OmittedWarnings);
     }
 
     [Fact]
@@ -257,8 +257,8 @@ public sealed class SavedResultsStoreTests : IDisposable
         File.WriteAllText(FilePath, "{ invalid");
         using var store = Open();
 
-        (store.TryLoad()).ShouldBeNull();
-        (_messages).Any(m => m.Contains("Cannot read saved results", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Null(store.TryLoad());
+        Assert.Contains(_messages, m => m.Contains("Cannot read saved results", StringComparison.Ordinal));
 
         store.Schedule(Snapshot());
         store.Dispose();
@@ -266,8 +266,8 @@ public sealed class SavedResultsStoreTests : IDisposable
         json["EngineVersion"] = "different";
         File.WriteAllText(FilePath, json.ToJsonString());
         using var wrongVersion = Open();
-        (wrongVersion.TryLoad()).ShouldBeNull();
-        (_messages).Any(m => m.Contains("engine version", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Null(wrongVersion.TryLoad());
+        Assert.Contains(_messages, m => m.Contains("engine version", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -282,15 +282,15 @@ public sealed class SavedResultsStoreTests : IDisposable
         json["SolutionPath"] = Path.Combine(_root, "Other.slnx");
         File.WriteAllText(FilePath, json.ToJsonString());
         using var wrongSolution = Open();
-        (wrongSolution.TryLoad()).ShouldBeNull();
-        (_messages).Any(m => m.Contains("solution path does not match", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Null(wrongSolution.TryLoad());
+        Assert.Contains(_messages, m => m.Contains("solution path does not match", StringComparison.Ordinal));
 
         json["SolutionPath"] = _solution;
         json["FormatVersion"] = 999;
         File.WriteAllText(FilePath, json.ToJsonString());
         using var wrongFormat = Open();
-        (wrongFormat.TryLoad()).ShouldBeNull();
-        (_messages).Any(m => m.Contains("unsupported format version", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Null(wrongFormat.TryLoad());
+        Assert.Contains(_messages, m => m.Contains("unsupported format version", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public sealed class SavedResultsStoreTests : IDisposable
         store.Clear();
         store.Dispose();
 
-        (File.Exists(FilePath)).ShouldBeFalse();
+        Assert.False(File.Exists(FilePath));
     }
 
     public void Dispose()

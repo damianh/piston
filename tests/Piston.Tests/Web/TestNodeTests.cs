@@ -17,10 +17,10 @@ public class TestNodeTests
 
         var counts = root.Counts();
 
-        (counts).ShouldBe(new NodeCounts(4, 2, 1, 1250));
-        (counts.Description).ShouldBe("4 tests: 2 passed, 1 failed");
-        (counts.DurationDescription).ShouldBe("1.2s total test time");
-        (inner.Counts()).ShouldBe(new NodeCounts(2, 0, 1, 900));
+        Assert.Equal(new NodeCounts(4, 2, 1, 1250), counts);
+        Assert.Equal("4 tests: 2 passed, 1 failed", counts.Description);
+        Assert.Equal("1.2s total test time", counts.DurationDescription);
+        Assert.Equal(new NodeCounts(2, 0, 1, 900), inner.Counts());
     }
 
     [Fact]
@@ -28,12 +28,12 @@ public class TestNodeTests
     {
         var root = Group("class:A", Leaf("A.One", TestStatusDto.Passed, 40), Leaf("A.Two", TestStatusDto.Running, 500));
 
-        (root.Counts()).ShouldBe(new NodeCounts(2, 1, 0, 40));
+        Assert.Equal(new NodeCounts(2, 1, 0, 40), root.Counts());
     }
 
     [Fact]
     public void Description_SingularTest() =>
-        (new NodeCounts(1, 1, 0).Description).ShouldBe("1 test: 1 passed, 0 failed");
+        Assert.Equal("1 test: 1 passed, 0 failed", new NodeCounts(1, 1, 0).Description);
 
     [Theory]
     [InlineData(0, "<1ms")]
@@ -43,7 +43,7 @@ public class TestNodeTests
     [InlineData(2400, "2.4s")]
     [InlineData(192_400, "3m 12s")]
     public void FormatDuration_ScalesUnits(double ms, string expected) =>
-        (TestNode.FormatDuration(ms)).ShouldBe(expected);
+        Assert.Equal(expected, TestNode.FormatDuration(ms));
 
     private static TestNode Group(string key, params TestNode[] children)
     {

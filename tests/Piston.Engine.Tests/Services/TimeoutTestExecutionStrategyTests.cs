@@ -19,16 +19,16 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result.TimedOut).ShouldBe(new TestTimeout("T.Slow", TimeSpan.FromMilliseconds(100)));
-        (inner.Cancelled).ShouldBeTrue();
-        var suite = (result.Suites).ShouldHaveSingleItem();
-        (suite.Name).ShouldBe("T");
+        Assert.Equal(new TestTimeout("T.Slow", TimeSpan.FromMilliseconds(100)), result.TimedOut);
+        Assert.True(inner.Cancelled);
+        var suite = Assert.Single(result.Suites);
+        Assert.Equal("T", suite.Name);
         var tests = suite.Tests;
-        (tests.Single(t => t.FullyQualifiedName == "T.Done").Status).ShouldBe(TestStatus.Passed);
+        Assert.Equal(TestStatus.Passed, tests.Single(t => t.FullyQualifiedName == "T.Done").Status);
         var slow = tests.Single(t => t.FullyQualifiedName == "T.Slow");
-        (slow.Status).ShouldBe(TestStatus.Failed);
-        (slow.ErrorMessage).StartsWith("Timed out after ", StringComparison.Ordinal).ShouldBeTrue();
-        (slow.ErrorMessage).Contains("test timeout (100 ms)", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(TestStatus.Failed, slow.Status);
+        Assert.StartsWith("Timed out after ", slow.ErrorMessage, StringComparison.Ordinal);
+        Assert.Contains("test timeout (100 ms)", slow.ErrorMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result.TimedOut?.Test).ShouldBe("T.Slow");
-        var tests = (result.Suites).ShouldHaveSingleItem().Tests;
-        (tests.Single(t => t.FullyQualifiedName == "T.Other").Status).ShouldBe(TestStatus.NotRun);
+        Assert.Equal("T.Slow", result.TimedOut?.Test);
+        var tests = Assert.Single(result.Suites).Tests;
+        Assert.Equal(TestStatus.NotRun, tests.Single(t => t.FullyQualifiedName == "T.Other").Status);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result).ShouldBeSameAs(inner.Result);
+        Assert.Same(inner.Result, result);
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, cts.Token);
 
-        (result.TimedOut).ShouldBeNull();
-        (result.Suites).ShouldBeEmpty();
+        Assert.Null(result.TimedOut);
+        Assert.Empty(result.Suites);
     }
 
     [Fact]
@@ -85,16 +85,16 @@ public sealed class TimeoutTestExecutionStrategyTests
         var execution = strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
         try
         {
-            (time.Timer!.AsyncDisposalStarted).ShouldBeTrue();
-            (execution.IsCompleted).ShouldBeFalse();
+            Assert.True(time.Timer!.AsyncDisposalStarted);
+            Assert.False(execution.IsCompleted);
         }
         finally
         {
             _ = time.Release.TrySetResult();
         }
 
-        (await execution.WaitAsync(TimeSpan.FromSeconds(10), _ct)).ShouldBeSameAs(inner.Result);
-        (inner.Token.IsCancellationRequested).ShouldBeTrue();
+        Assert.Same(inner.Result, await execution.WaitAsync(TimeSpan.FromSeconds(10), _ct));
+        Assert.True(inner.Token.IsCancellationRequested);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         _ = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), _ => forwarded++, _ct);
 
-        (forwarded > 0).ShouldBeTrue();
+        Assert.True(forwarded > 0);
     }
 
     [Fact]
@@ -120,20 +120,20 @@ public sealed class TimeoutTestExecutionStrategyTests
             new ProjectTestRequest("/p/T.csproj", null, false), _ => reported.TrySetResult(), _ct);
         await reported.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await Task.Delay(200, _ct);
-        (execution.IsCompleted).ShouldBeFalse();
+        Assert.False(execution.IsCompleted);
 
         var stop = strategy.Stop();
         var result = await execution.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        (stop).ShouldBe(new StopTestResult(true, "/p/T.csproj", "T.Slow"));
-        (result.TimedOut).ShouldBe(new TestTimeout("T.Slow", null, Stopped: true));
-        var suite = (result.Suites).ShouldHaveSingleItem();
-        (suite.Name).ShouldBe("T");
+        Assert.Equal(new StopTestResult(true, "/p/T.csproj", "T.Slow"), stop);
+        Assert.Equal(new TestTimeout("T.Slow", null, Stopped: true), result.TimedOut);
+        var suite = Assert.Single(result.Suites);
+        Assert.Equal("T", suite.Name);
         var tests = suite.Tests;
-        (tests.Single(t => t.FullyQualifiedName == "T.Done").Status).ShouldBe(TestStatus.Passed);
+        Assert.Equal(TestStatus.Passed, tests.Single(t => t.FullyQualifiedName == "T.Done").Status);
         var slow = tests.Single(t => t.FullyQualifiedName == "T.Slow");
-        (slow.Status).ShouldBe(TestStatus.Failed);
-        (slow.ErrorMessage).StartsWith("Stopped after ", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(TestStatus.Failed, slow.Status);
+        Assert.StartsWith("Stopped after ", slow.ErrorMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -144,19 +144,19 @@ public sealed class TimeoutTestExecutionStrategyTests
         var started = new CountdownEvent(2);
         var first = strategy.ExecuteAsync(new ProjectTestRequest(Rooted("A.csproj"), null, false), _ => Signal(started), _ct);
         var second = strategy.ExecuteAsync(new ProjectTestRequest(Rooted("B.csproj"), null, false), _ => Signal(started), _ct);
-        (started.Wait(TimeSpan.FromSeconds(10), _ct)).ShouldBeTrue();
+        Assert.True(started.Wait(TimeSpan.FromSeconds(10), _ct));
 
-        (strategy.Stop(Rooted("C.csproj")).Stopped).ShouldBeFalse();
+        Assert.False(strategy.Stop(Rooted("C.csproj")).Stopped);
         var stop = strategy.Stop(Rooted("B.csproj"));
 
-        (stop.ProjectPath).ShouldBe(Rooted("B.csproj"));
+        Assert.Equal(Rooted("B.csproj"), stop.ProjectPath);
         var secondResult = await second.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        (secondResult.TimedOut!.Stopped).ShouldBeTrue();
-        ((secondResult.Suites).ShouldHaveSingleItem().Name).ShouldBe("B");
-        (first.IsCompleted).ShouldBeFalse();
+        Assert.True(secondResult.TimedOut!.Stopped);
+        Assert.Equal("B", Assert.Single(secondResult.Suites).Name);
+        Assert.False(first.IsCompleted);
         _ = strategy.Stop();
         var firstResult = await first.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        ((firstResult.Suites).ShouldHaveSingleItem().Name).ShouldBe("A");
+        Assert.Equal("A", Assert.Single(firstResult.Suites).Name);
 
         static void Signal(CountdownEvent e)
         {
@@ -172,7 +172,7 @@ public sealed class TimeoutTestExecutionStrategyTests
     {
         var strategy = new TimeoutTestExecutionStrategy(new HangingStrategy([]), () => null);
 
-        (strategy.Stop()).ShouldBe(new StopTestResult(false));
+        Assert.Equal(new StopTestResult(false), strategy.Stop());
     }
 
     [Fact]
@@ -185,13 +185,13 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        var capture = (diagnostics.Captures).ShouldHaveSingleItem();
-        ((capture.ProjectPath, capture.Test, capture.Method)).ShouldBe(("/p/T.csproj", "T.Slow", "T.Slow()"));
-        (diagnostics.CancelledBeforeCapture).ShouldBeFalse();
-        var slow = ((result.Suites).ShouldHaveSingleItem().Tests).ShouldHaveSingleItem();
-        (slow.Status).ShouldBe(TestStatus.Failed);
-        (slow.StackTrace).ShouldBe("   at T.Slow()");
-        (slow.Attachments).ShouldContain(attachment);
+        var capture = Assert.Single(diagnostics.Captures);
+        Assert.Equal(("/p/T.csproj", "T.Slow", "T.Slow()"), (capture.ProjectPath, capture.Test, capture.Method));
+        Assert.False(diagnostics.CancelledBeforeCapture);
+        var slow = Assert.Single(Assert.Single(result.Suites).Tests);
+        Assert.Equal(TestStatus.Failed, slow.Status);
+        Assert.Equal("   at T.Slow()", slow.StackTrace);
+        Assert.Contains(attachment, slow.Attachments);
     }
 
     [Fact]
@@ -205,8 +205,8 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (inner.Cancelled).ShouldBeTrue();
-        (result.TimedOut?.Test).ShouldBe("T.Slow");
+        Assert.True(inner.Cancelled);
+        Assert.Equal("T.Slow", result.TimedOut?.Test);
     }
 
     [Fact]
@@ -221,8 +221,8 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (inner.Cancelled).ShouldBeTrue();
-        (result.TimedOut?.Test).ShouldBe("T.Slow");
+        Assert.True(inner.Cancelled);
+        Assert.Equal("T.Slow", result.TimedOut?.Test);
     }
 
     [Fact]
@@ -237,10 +237,10 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result.TimedOut?.Test).ShouldBe("T.Slow");
+        Assert.Equal("T.Slow", result.TimedOut?.Test);
         var tests = result.Suites.SelectMany(s => s.Tests).ToList();
-        (tests.Single(t => t.FullyQualifiedName == "T.Earlier").Status).ShouldBe(TestStatus.Passed);
-        (tests.Single(t => t.FullyQualifiedName == "T.Slow").Status).ShouldBe(TestStatus.Failed);
+        Assert.Equal(TestStatus.Passed, tests.Single(t => t.FullyQualifiedName == "T.Earlier").Status);
+        Assert.Equal(TestStatus.Failed, tests.Single(t => t.FullyQualifiedName == "T.Slow").Status);
     }
 
     [Fact]
@@ -255,8 +255,8 @@ public sealed class TimeoutTestExecutionStrategyTests
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
         var duplicates = result.Suites.SelectMany(s => s.Tests).Where(t => t.FullyQualifiedName == "T.Dup").ToList();
-        (duplicates.Select(t => t.Status)).ShouldBe([TestStatus.Failed, TestStatus.Passed]);
-        (duplicates[0].Output).ShouldBe("first");
+        Assert.Equal([TestStatus.Failed, TestStatus.Passed], duplicates.Select(t => t.Status));
+        Assert.Equal("first", duplicates[0].Output);
     }
 
     [Fact]
@@ -271,8 +271,8 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result.TimedOut?.Test).ShouldBe("T.Slow");
-        (result.Suites.SelectMany(s => s.Tests).Single().Status).ShouldBe(TestStatus.Passed);
+        Assert.Equal("T.Slow", result.TimedOut?.Test);
+        Assert.Equal(TestStatus.Passed, result.Suites.SelectMany(s => s.Tests).Single().Status);
     }
 
     [Fact]
@@ -289,8 +289,8 @@ public sealed class TimeoutTestExecutionStrategyTests
 
         var result = await strategy.ExecuteAsync(new ProjectTestRequest("/p/T.csproj", null, false), null, _ct);
 
-        (result.CoverageReportPaths).ShouldBeEmpty();
-        (result.TemporaryDirectories).ShouldBe([Rooted("attachments"), coverageDirectory]);
+        Assert.Empty(result.CoverageReportPaths);
+        Assert.Equal([Rooted("attachments"), coverageDirectory], result.TemporaryDirectories);
     }
 
     private static string Rooted(string file) => Path.Combine(Path.GetTempPath(), "piston-stop", file);

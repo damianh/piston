@@ -31,7 +31,7 @@ public sealed class SharedTestCoordinatorTests : IDisposable
         try
         {
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Held);
+            Assert.Equal(WorkState.Held, Assert.Single(scheduler.Snapshot.Items).State);
             var manualStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var manualProgress = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var manual = Run(runner, project, stamp, new TestRunCallbacks
@@ -42,16 +42,16 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             }, _ct);
             await Task.WhenAll(strategy.Started.Task, manualStarted.Task, manualProgress.Task).WaitAsync(Timeout, _ct);
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            var item = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
-            (item.Lane).ShouldBe(WorkLane.Interactive);
-            (item.State).ShouldBe(WorkState.Running);
+            var item = Assert.Single(scheduler.Snapshot.Items);
+            Assert.Equal(WorkLane.Interactive, item.Lane);
+            Assert.Equal(WorkState.Running, item.State);
 
             await bulkCancellation.CancelAsync();
-            (((await bulk.WaitAsync(Timeout, _ct)).Projects).ShouldHaveSingleItem().Cancelled).ShouldBeTrue();
-            (manual.IsCompleted).ShouldBeFalse();
+            Assert.True(Assert.Single((await bulk.WaitAsync(Timeout, _ct)).Projects).Cancelled);
+            Assert.False(manual.IsCompleted);
             _ = strategy.Release.TrySetResult();
-            (((await manual.WaitAsync(Timeout, _ct)).Projects).ShouldHaveSingleItem().Cancelled).ShouldBeFalse();
-            (strategy.Calls).ShouldBe(1);
+            Assert.False(Assert.Single((await manual.WaitAsync(Timeout, _ct)).Projects).Cancelled);
+            Assert.Equal(1, strategy.Calls);
         }
         finally
         {
@@ -84,14 +84,14 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             _ = strategy.Release.TrySetResult();
             var results = await Task.WhenAll(first, second).WaitAsync(Timeout, _ct);
 
-            (strategy.Calls).ShouldBe(1);
-            ((results[0].CoverageReportPaths).ShouldHaveSingleItem()).ShouldBe(report);
-            ((results[1].CoverageReportPaths).ShouldHaveSingleItem()).ShouldBe(report);
+            Assert.Equal(1, strategy.Calls);
+            Assert.Equal(report, Assert.Single(results[0].CoverageReportPaths));
+            Assert.Equal(report, Assert.Single(results[1].CoverageReportPaths));
             RunnerTemporaryDirectories.CleanUp(results[0].Projects);
             RunnerTemporaryDirectories.CleanUp(results[0].Projects);
-            (File.Exists(report)).ShouldBeTrue();
+            Assert.True(File.Exists(report));
             RunnerTemporaryDirectories.CleanUp(results[1].Projects);
-            (Directory.Exists(resultsDirectory)).ShouldBeFalse();
+            Assert.False(Directory.Exists(resultsDirectory));
         }
         finally
         {
@@ -124,14 +124,14 @@ public sealed class SharedTestCoordinatorTests : IDisposable
                 new TestRunCallbacks { Lane = WorkLane.Interactive }, explicitCancellation.Token);
             await strategy.Started.Task.WaitAsync(Timeout, _ct);
             await explicitCancellation.CancelAsync();
-            (((await explicitRun.WaitAsync(Timeout, _ct)).Projects).ShouldHaveSingleItem().Cancelled).ShouldBeTrue();
+            Assert.True(Assert.Single((await explicitRun.WaitAsync(Timeout, _ct)).Projects).Cancelled);
             await heldAgain.Task.WaitAsync(Timeout, _ct);
-            (automatic.IsCompleted).ShouldBeFalse();
+            Assert.False(automatic.IsCompleted);
 
             scheduler.SetPaused(false);
             _ = strategy.Release.TrySetResult();
             var result = await automatic.WaitAsync(Timeout, _ct);
-            ((result.Projects).ShouldHaveSingleItem().Cancelled).ShouldBeFalse();
+            Assert.False(Assert.Single(result.Projects).Cancelled);
             RunnerTemporaryDirectories.CleanUp(result.Projects);
         }
         finally
@@ -163,11 +163,11 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             }, _ct);
             await secondStarted.Task.WaitAsync(Timeout, _ct);
             _ = strategy.Release.TrySetResult();
-            var error = await (() => first.WaitAsync(Timeout, _ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
-            (error.Message).ShouldBe("progress callback");
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => first.WaitAsync(Timeout, _ct));
+            Assert.Equal("progress callback", error.Message);
             var result = await second.WaitAsync(Timeout, _ct);
-            ((result.Projects).ShouldHaveSingleItem().Cancelled).ShouldBeFalse();
-            (strategy.Calls).ShouldBe(1);
+            Assert.False(Assert.Single(result.Projects).Cancelled);
+            Assert.Equal(1, strategy.Calls);
             RunnerTemporaryDirectories.CleanUp(result.Projects);
         }
         finally
@@ -182,7 +182,7 @@ public sealed class SharedTestCoordinatorTests : IDisposable
         var (projectA, stamp, workspace) = CreateInputs();
         var projectB = Path.Combine(Path.GetDirectoryName(projectA)!, "B.Tests.csproj");
         await File.WriteAllTextAsync(projectB, "<Project />", _ct);
-        stamp = stamp with { Fingerprint = (SourceFingerprinter.TryCompute(stamp.Scope)).ShouldBeOfType<SourceFingerprint>() };
+        stamp = stamp with { Fingerprint = Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(stamp.Scope)) };
         var directories = new Dictionary<string, string>
         {
             [projectA] = Directory.CreateDirectory(Path.Combine(_root, "results-a")).FullName,
@@ -202,13 +202,10 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             },
         };
 
-        var error = await (() =>
-            runner.RunTestsAsync(projectA, [projectA, projectB], null, false, callbacks, _ct).WaitAsync(Timeout, _ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
-        (error.Message).ShouldBe("project progress failed");
-        foreach (var directory in directories.Values)
-{
-    (Directory.Exists(directory)).ShouldBeFalse();
-};
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            runner.RunTestsAsync(projectA, [projectA, projectB], null, false, callbacks, _ct).WaitAsync(Timeout, _ct));
+        Assert.Equal("project progress failed", error.Message);
+        Assert.All(directories.Values, directory => Assert.False(Directory.Exists(directory)));
     }
 
     [Fact]
@@ -221,13 +218,13 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             new ResultDirectoriesStrategy(new Dictionary<string, string> { [project] = directory }),
             scheduler, workspace, resources: null);
 
-        var error = await (() =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             runner.RunTestsAsync(project, [project], null, false, new TestRunCallbacks
             {
                 OnProjectCompleted = _ => throw new InvalidOperationException("completion callback failed"),
-            }, _ct).WaitAsync(Timeout, _ct)).ShouldThrowExactlyAsync<InvalidOperationException>();
-        (error.Message).ShouldBe("completion callback failed");
-        (Directory.Exists(directory)).ShouldBeFalse();
+            }, _ct).WaitAsync(Timeout, _ct));
+        Assert.Equal("completion callback failed", error.Message);
+        Assert.False(Directory.Exists(directory));
     }
 
     [Fact]
@@ -242,11 +239,11 @@ public sealed class SharedTestCoordinatorTests : IDisposable
         {
             var run = runner.RunTestsAsync(project, [project], null, false, new TestRunCallbacks(), _ct);
             await strategy.Started.Task.WaitAsync(Timeout, _ct);
-            var item = (scheduler.Snapshot.Items).Where(entry => entry.Kind == WorkKind.TestProject).ShouldHaveSingleItem();
-            (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
+            var item = Assert.Single(scheduler.Snapshot.Items, entry => entry.Kind == WorkKind.TestProject);
+            Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User));
             _ = strategy.Release.TrySetResult();
-            (((await run.WaitAsync(Timeout, _ct)).Projects).ShouldHaveSingleItem().Cancelled).ShouldBeTrue();
-            (Directory.Exists(directory)).ShouldBeFalse();
+            Assert.True(Assert.Single((await run.WaitAsync(Timeout, _ct)).Projects).Cancelled);
+            Assert.False(Directory.Exists(directory));
         }
         finally
         {
@@ -270,10 +267,10 @@ public sealed class SharedTestCoordinatorTests : IDisposable
             var second = Run(runner, project, stamp, new TestRunCallbacks { Lane = WorkLane.Interactive }, _ct,
                 filter: differentFilter ? "Name=Example" : null, coverage: !differentFilter);
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            (scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.TestProject)).ShouldBe(2);
+            Assert.Equal(2, scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.TestProject));
             _ = strategy.Release.TrySetResult();
             var results = await Task.WhenAll(first, second).WaitAsync(Timeout, _ct);
-            (strategy.Calls).ShouldBe(2);
+            Assert.Equal(2, strategy.Calls);
             foreach (var result in results)
             {
                 RunnerTemporaryDirectories.CleanUp(result.Projects);
@@ -303,14 +300,11 @@ public sealed class SharedTestCoordinatorTests : IDisposable
                 OnProjectStarted = _ => secondStarted.TrySetResult(),
             }, _ct);
             await secondStarted.Task.WaitAsync(Timeout, _ct);
-            var item = (scheduler.Snapshot.Items).Where(entry => entry.Kind == WorkKind.TestProject).ShouldHaveSingleItem();
-            (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
+            var item = Assert.Single(scheduler.Snapshot.Items, entry => entry.Kind == WorkKind.TestProject);
+            Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User));
             var results = await Task.WhenAll(first, second).WaitAsync(Timeout, _ct);
-            foreach (var result in results)
-{
-    ((result.Projects).ShouldHaveSingleItem().Cancelled).ShouldBeTrue();
-};
-            (strategy.Calls).ShouldBe(1);
+            Assert.All(results, result => Assert.True(Assert.Single(result.Projects).Cancelled));
+            Assert.Equal(1, strategy.Calls);
         }
         finally
         {
@@ -324,7 +318,7 @@ public sealed class SharedTestCoordinatorTests : IDisposable
         var project = Path.Combine(source, "A.Tests.csproj");
         File.WriteAllText(project, "<Project />");
         var scope = SourceInputScope.ForDirectory(source);
-        var stamp = new WorkInputStamp(scope, (SourceFingerprinter.TryCompute(scope)).ShouldBeOfType<SourceFingerprint>(), 0);
+        var stamp = new WorkInputStamp(scope, Assert.IsType<SourceFingerprint>(SourceFingerprinter.TryCompute(scope)), 0);
         return (project, stamp, new InPlaceWorkspace(new WorkspaceId(_root), _root,
             Path.Combine(_root, "App.slnx"), _root, 0));
     }

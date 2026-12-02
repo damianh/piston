@@ -65,19 +65,19 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(runId, [xmlPath], testFqns, store);
 
-        _ = (store.StoredCoverage).ShouldHaveSingleItem();
+        _ = Assert.Single(store.StoredCoverage);
         var (storedRunId, map) = store.StoredCoverage[0];
-        (storedRunId).ShouldBe(runId);
+        Assert.Equal(runId, storedRunId);
 
         // Both test FQNs should be in the map
-        (map.ContainsKey("Lib.Tests.Test1")).ShouldBeTrue();
-        (map.ContainsKey("Lib.Tests.Test2")).ShouldBeTrue();
+        Assert.True(map.ContainsKey("Lib.Tests.Test1"));
+        Assert.True(map.ContainsKey("Lib.Tests.Test2"));
 
         // Each test should cover lines 5, 6, 7
         var test1Lines = map["Lib.Tests.Test1"].Select(l => l.LineNumber).ToList();
-        (test1Lines).ShouldContain(5);
-        (test1Lines).ShouldContain(6);
-        (test1Lines).ShouldContain(7);
+        Assert.Contains(5, test1Lines);
+        Assert.Contains(6, test1Lines);
+        Assert.Contains(7, test1Lines);
     }
 
     [Fact]
@@ -91,14 +91,11 @@ public sealed class CoverageProcessorTests : IDisposable
         _ = await processor.ProcessCoverageAsync(
             store.CreateRunId(), [inside, outside], ["Lib.Tests.Test1"], store, sourceRoot: "/repo");
 
-        var report = (store.StoredReports).ShouldHaveSingleItem();
+        var report = Assert.Single(store.StoredReports);
         var expectedPath = Path.GetFullPath("/repo/src/Lib/Code.cs");
-        (report.Files.Select(f => f.Coverage.FilePath)).ShouldBe([expectedPath]);
-        var (_, map) = (store.StoredCoverage).ShouldHaveSingleItem();
-        foreach (var line in map["Lib.Tests.Test1"])
-{
-    (line.FilePath).ShouldBe(expectedPath);
-};
+        Assert.Equal([expectedPath], report.Files.Select(f => f.Coverage.FilePath));
+        var (_, map) = Assert.Single(store.StoredCoverage);
+        Assert.All(map["Lib.Tests.Test1"], line => Assert.Equal(expectedPath, line.FilePath));
     }
 
     [Fact]
@@ -114,15 +111,15 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(runId, [xml1, xml2], testFqns, store);
 
-        _ = (store.StoredCoverage).ShouldHaveSingleItem();
+        _ = Assert.Single(store.StoredCoverage);
         var (_, map) = store.StoredCoverage[0];
 
         var entries = map["Lib.Tests.Test1"];
         var files = entries.Select(e => e.FilePath).Distinct().ToList();
 
         // Both files should appear
-        (files).Any(f => f.EndsWith("File1.cs", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
-        (files).Any(f => f.EndsWith("File2.cs", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        Assert.Contains(files, f => f.EndsWith("File1.cs", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(files, f => f.EndsWith("File2.cs", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -135,11 +132,11 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(store.CreateRunId(), [first, second], ["T"], store);
 
-        var report = (store.StoredReports).ShouldHaveSingleItem();
-        (report.Files.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
-        var (_, map) = (store.StoredCoverage).ShouldHaveSingleItem();
+        var report = Assert.Single(store.StoredReports);
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, report.Files.Count);
+        var (_, map) = Assert.Single(store.StoredCoverage);
         var paths = map["T"].Select(line => line.FilePath).Distinct(StringComparer.Ordinal).ToList();
-        (paths.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, paths.Count);
     }
 
     [Theory]
@@ -165,22 +162,22 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [reportA, reportB], ["A.Test", "B.Test"], store, impact: impact);
 
-        (result.Reports[reportA].SourceChanged).ShouldBe(!expectMapped);
-        (result.Reports[reportB].SourceChanged).ShouldBe(!expectMapped);
+        Assert.Equal(!expectMapped, result.Reports[reportA].SourceChanged);
+        Assert.Equal(!expectMapped, result.Reports[reportB].SourceChanged);
         var edited = File.ReadAllText(source).Replace("line 3", "changed", StringComparison.Ordinal);
         var selection = store.SelectTests([new ChangedFile(source, edited)]);
         if (expectMapped)
         {
-            _ = (store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Run)).ShouldHaveSingleItem();
-            var (fqn, reasons) = (selection.Tests).ShouldHaveSingleItem();
-            (fqn).ShouldBe("A.Test");
-            ((reasons).ShouldHaveSingleItem().ExecutedSpan).ShouldBe(new LineSpan(2, 3));
+            _ = Assert.Single(store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Run));
+            var (fqn, reasons) = Assert.Single(selection.Tests);
+            Assert.Equal("A.Test", fqn);
+            Assert.Equal(new LineSpan(2, 3), Assert.Single(reasons).ExecutedSpan);
         }
         else
         {
-            (store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Run)).ShouldBeEmpty();
-            (selection.Tests).ShouldBeEmpty();
-            (selection.UnmappedFiles).ShouldBe([source]);
+            Assert.Empty(store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Run));
+            Assert.Empty(selection.Tests);
+            Assert.Equal([source], selection.UnmappedFiles);
         }
     }
 
@@ -210,12 +207,13 @@ public sealed class CoverageProcessorTests : IDisposable
         _ = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [xml], ["A.Test"], store, impact: impact);
 
-        var reason = (store.SelectTests([
+        var reason = Assert.Single(store.SelectTests([
             new ChangedFile(source, File.ReadAllText(source).Replace("if (x)", "if (y)", StringComparison.Ordinal)),
-        ]).Tests["A.Test"]).ShouldHaveSingleItem();
-        (reason.Branches).ShouldBe([new BranchLine(5, 1, 2), new BranchLine(6, 0, 2)]);
-        ((store.GetTestsExecuting(source)).ShouldHaveSingleItem().Branches).ShouldBe([new BranchLine(5, 1, 2), new BranchLine(6, 0, 2)]);
-        ((store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Test)).ShouldHaveSingleItem().HasBranches).ShouldBeTrue();
+        ]).Tests["A.Test"]);
+        Assert.Equal([new BranchLine(5, 1, 2), new BranchLine(6, 0, 2)], reason.Branches);
+        Assert.Equal([new BranchLine(5, 1, 2), new BranchLine(6, 0, 2)],
+            Assert.Single(store.GetTestsExecuting(source)).Branches);
+        Assert.True(Assert.Single(store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Test)).HasBranches);
     }
 
     [Fact]
@@ -235,8 +233,9 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).RecordImpactAsync(
             store.CreateRunId(), impact, store);
 
-        (result.Reports[report].Error).ShouldBeNull();
-        ((store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Test)).ShouldHaveSingleItem().TestResultKeys).ShouldBe(["A.Test [net8.0]", "A.Test [net9.0]"]);
+        Assert.Null(result.Reports[report].Error);
+        Assert.Equal(["A.Test [net8.0]", "A.Test [net9.0]"],
+            Assert.Single(store.GetUnits("/repo/A.Tests.csproj", ImpactGranularity.Test)).TestResultKeys);
     }
 
     [Fact]
@@ -248,7 +247,7 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(runId, [], ["Lib.Tests.Test1"], store);
 
-        (store.StoredCoverage).ShouldBeEmpty();
+        Assert.Empty(store.StoredCoverage);
     }
 
     [Fact]
@@ -262,7 +261,7 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(runId, [xmlPath], [], store);
 
-        (store.StoredCoverage).ShouldBeEmpty();
+        Assert.Empty(store.StoredCoverage);
     }
 
     [Fact]
@@ -296,8 +295,8 @@ public sealed class CoverageProcessorTests : IDisposable
         var (_, map) = store.StoredCoverage[0];
         var lineNumbers = map["Lib.Tests.Test1"].Select(l => l.LineNumber).ToList();
 
-        (lineNumbers).ShouldContain(5);
-        (lineNumbers).ShouldNotContain(10);
+        Assert.Contains(5, lineNumbers);
+        Assert.DoesNotContain(10, lineNumbers);
     }
 
     [Fact]
@@ -314,7 +313,7 @@ public sealed class CoverageProcessorTests : IDisposable
         _ = await processor.ProcessCoverageAsync(runId, [badXml, goodXml], ["Lib.Tests.Test1"], store);
 
         // Good file coverage is stored
-        _ = (store.StoredCoverage).ShouldHaveSingleItem();
+        _ = Assert.Single(store.StoredCoverage);
     }
 
     [Fact]
@@ -329,14 +328,14 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(store.CreateRunId(), [xml1, xml2], [], store, isFullRun: true);
 
-        var (_, files, isFullRun) = (store.StoredReports).ShouldHaveSingleItem();
-        (isFullRun).ShouldBeTrue();
-        var file = (files).ShouldHaveSingleItem();
-        (file.ContentHash).ShouldBe(CoverageReportFile.ComputeContentHash(source));
-        (file.ContentHash).ShouldNotBeNull();
-        (file.Coverage.Module).ShouldBe("Lib");
-        (file.Coverage.Lines).ShouldBe([new LineCoverage(1, 1), new LineCoverage(2, 2), new LineCoverage(3, 1)]);
-        (store.StoredCoverage).ShouldBeEmpty();
+        var (_, files, isFullRun) = Assert.Single(store.StoredReports);
+        Assert.True(isFullRun);
+        var file = Assert.Single(files);
+        Assert.Equal(CoverageReportFile.ComputeContentHash(source), file.ContentHash);
+        Assert.NotNull(file.ContentHash);
+        Assert.Equal("Lib", file.Coverage.Module);
+        Assert.Equal([new LineCoverage(1, 1), new LineCoverage(2, 2), new LineCoverage(3, 1)], file.Coverage.Lines);
+        Assert.Empty(store.StoredCoverage);
     }
 
     [Fact]
@@ -347,7 +346,7 @@ public sealed class CoverageProcessorTests : IDisposable
 
         _ = await processor.ProcessCoverageAsync(store.CreateRunId(), [WriteCoberturaXml("<not xml")], ["T"], store, isFullRun: true);
 
-        (store.StoredReports).ShouldBeEmpty();
+        Assert.Empty(store.StoredReports);
     }
 
     [Fact]
@@ -371,11 +370,11 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [reportA, reportB], ["A.Test", "B.Test"], store, impact: impact);
 
-        (result.Reports[reportA]).ShouldBe(new CoverageReportResult(1, null));
-        (result.Reports[reportB]).ShouldBe(new CoverageReportResult(1, null));
-        var (_, map) = (store.StoredCoverage).ShouldHaveSingleItem();
-        (map["A.Test"]).ShouldBe([new TestLineCoverage(sourceA, 2, 1)]);
-        (map["B.Test"]).ShouldBe([new TestLineCoverage(sourceB, 7, 1)]);
+        Assert.Equal(new CoverageReportResult(1, null), result.Reports[reportA]);
+        Assert.Equal(new CoverageReportResult(1, null), result.Reports[reportB]);
+        var (_, map) = Assert.Single(store.StoredCoverage);
+        Assert.Equal([new TestLineCoverage(sourceA, 2, 1)], map["A.Test"]);
+        Assert.Equal([new TestLineCoverage(sourceB, 7, 1)], map["B.Test"]);
     }
 
     [Fact]
@@ -396,13 +395,13 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [good, malformed], ["T"], store, isFullRun: true, sourceRoot: _tempDir);
 
-        (result.Reports[good]).ShouldBe(new CoverageReportResult(1, null));
-        (result.Reports[malformed].FileCount).ShouldBe(0);
-        (result.Reports[malformed].Error).Contains("Cannot read coverage report", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(new CoverageReportResult(1, null), result.Reports[good]);
+        Assert.Equal(0, result.Reports[malformed].FileCount);
+        Assert.Contains("Cannot read coverage report", result.Reports[malformed].Error, StringComparison.Ordinal);
         var files = store.GetReportFiles().OrderBy(file => file.FilePath, StringComparer.Ordinal).ToList();
-        (files.Select(file => file.FilePath)).ShouldBe([newSource, oldSource]);
-        (files[0].IsPartial).ShouldBeTrue();
-        (files[1].IsPartial).ShouldBeFalse();
+        Assert.Equal([newSource, oldSource], files.Select(file => file.FilePath));
+        Assert.True(files[0].IsPartial);
+        Assert.False(files[1].IsPartial);
     }
 
     [Theory]
@@ -422,9 +421,9 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [report], ["T"], store, isFullRun: true);
 
-        (result.Reports[report].FileCount == 0 || result.Reports[report].Error is not null).ShouldBeTrue();
-        (store.StoredReports).Any(stored => stored.IsFullRun).ShouldBeFalse();
-        (store.StoredCoverage).ShouldBeEmpty();
+        Assert.True(result.Reports[report].FileCount == 0 || result.Reports[report].Error is not null);
+        Assert.DoesNotContain(store.StoredReports, stored => stored.IsFullRun);
+        Assert.Empty(store.StoredCoverage);
     }
 
     [Theory]
@@ -447,8 +446,8 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).ProcessCoverageAsync(
             store.CreateRunId(), [report], ["T"], store, isFullRun: true);
 
-        (result.Reports[report].FileCount == 0 || result.Reports[report].Error is not null).ShouldBeTrue();
-        (store.StoredReports).Any(stored => stored.IsFullRun).ShouldBeFalse();
+        Assert.True(result.Reports[report].FileCount == 0 || result.Reports[report].Error is not null);
+        Assert.DoesNotContain(store.StoredReports, stored => stored.IsFullRun);
     }
 
     [Fact]
@@ -475,10 +474,11 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).RecordImpactAsync(
             store.CreateRunId(), impact, store, _tempDir);
 
-        (result.Reports[good]).ShouldBe(new CoverageReportResult(1, null));
-        (result.Reports[malformed].Error).Contains("Cannot read coverage report", StringComparison.Ordinal).ShouldBeTrue();
-        (store.GetTestsExecuting(source).Select(test => test.TestFqn).Order(StringComparer.Ordinal)).ShouldBe(["A.New", "B.Old"]);
-        (store.GetUnits("/repo/C.Tests.csproj", ImpactGranularity.Run)).ShouldBeEmpty();
+        Assert.Equal(new CoverageReportResult(1, null), result.Reports[good]);
+        Assert.Contains("Cannot read coverage report", result.Reports[malformed].Error, StringComparison.Ordinal);
+        Assert.Equal(["A.New", "B.Old"],
+            store.GetTestsExecuting(source).Select(test => test.TestFqn).Order(StringComparer.Ordinal));
+        Assert.Empty(store.GetUnits("/repo/C.Tests.csproj", ImpactGranularity.Run));
     }
 
     [Theory]
@@ -511,10 +511,10 @@ public sealed class CoverageProcessorTests : IDisposable
         var result = await new CoverageProcessor(new CoberturaParser()).RecordImpactAsync(
             store.CreateRunId(), impact, store, _tempDir);
 
-        (result.Reports[goodReport].SourceChanged).ShouldBeTrue();
-        (result.Reports[badReport].SourceChanged).ShouldBeTrue();
-        ((store.GetUnits(project, ImpactGranularity.Test)).ShouldHaveSingleItem().Tests).ShouldBe(["T.Old"]);
-        (store.GetTestsExecuting(goodSource).Select(test => test.TestFqn)).ShouldBe(["T.Old"]);
+        Assert.True(result.Reports[goodReport].SourceChanged);
+        Assert.True(result.Reports[badReport].SourceChanged);
+        Assert.Equal(["T.Old"], Assert.Single(store.GetUnits(project, ImpactGranularity.Test)).Tests);
+        Assert.Equal(["T.Old"], store.GetTestsExecuting(goodSource).Select(test => test.TestFqn));
     }
 
     [Fact]
@@ -531,7 +531,7 @@ public sealed class CoverageProcessorTests : IDisposable
         File.WriteAllText(source, content);
         var xml = WriteCoberturaXml(SimpleXml(source, 4));
         var processor = new CoverageProcessor(new CoberturaParser());
-        (processor.SupportsPreparedImpact).ShouldBeTrue();
+        Assert.True(processor.SupportsPreparedImpact);
 
         var impact = new CoverageImpactOptions(
             [new CoverageRunUnit("/repo/A.Tests.csproj", "Demo.CachedTests", [xml], ["Demo.CachedTests.T1"], Merge: false)],
@@ -540,13 +540,13 @@ public sealed class CoverageProcessorTests : IDisposable
 
         var prepared = processor.PrepareImpact(1, impact, _tempDir);
 
-        var recording = (prepared.Recordings).ShouldHaveSingleItem();
-        var file = (recording.Files).ShouldHaveSingleItem();
+        var recording = Assert.Single(prepared.Recordings);
+        var file = Assert.Single(recording.Files);
         var expectedHash = ImpactContent.Hash(content);
-        (file.ContentHash).ShouldBe(expectedHash);
+        Assert.Equal(expectedHash, file.ContentHash);
         var cachedFirst = SourceMembers.ParseCached(expectedHash, content);
         var cachedSecond = SourceMembers.ParseCached(expectedHash, content);
-        (cachedSecond).ShouldBeSameAs(cachedFirst);
-        (cachedFirst.Members).ShouldNotBeEmpty();
+        Assert.Same(cachedFirst, cachedSecond);
+        Assert.NotEmpty(cachedFirst.Members);
     }
 }

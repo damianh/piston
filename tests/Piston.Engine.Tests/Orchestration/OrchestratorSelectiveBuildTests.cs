@@ -23,7 +23,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
     {
         var result = new ImpactAnalysisResult([Lib], [LibTests], RequiresGraphRebuild: false, IsFullRun: false);
 
-        (result.BuildTargetPaths).ShouldBe([Lib, LibTests]);
+        Assert.Equal([Lib, LibTests], result.BuildTargetPaths);
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
     {
         var result = new ImpactAnalysisResult([], [LibTests], RequiresGraphRebuild: false, IsFullRun: false);
 
-        (result.BuildTargetPaths).ShouldBe([LibTests]);
+        Assert.Equal([LibTests], result.BuildTargetPaths);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
     {
         var result = new ImpactAnalysisResult([], [], RequiresGraphRebuild: false, IsFullRun: true);
 
-        (result.BuildTargetPaths).ShouldBeEmpty();
+        Assert.Empty(result.BuildTargetPaths);
     }
 
     [Theory]
@@ -54,7 +54,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var merged = PistonOrchestrator.MergeUnfinishedFullRunResults([oldA, oldB], [newB], projects, "/repo");
 
-        (merged).ShouldBe([oldA, newB]);
+        Assert.Equal([oldA, newB], merged);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var merged = PistonOrchestrator.MergeUnfinishedFullRunResults([old], [], projects, "/repo");
 
-        (merged).ShouldBe([old]);
+        Assert.Equal([old], merged);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var merged = PistonOrchestrator.MergeTestSuites(existing, results).SelectMany(s => s.Tests).Select(t => t.FullyQualifiedName);
 
-        (merged).ShouldBe(["Other.T.C", "Lib.T.A"]);
+        Assert.Equal(["Other.T.C", "Lib.T.A"], merged);
     }
 
     [Fact]
@@ -107,10 +107,10 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var merged = PistonOrchestrator.MergeTestSuites(existing, rerun).SelectMany(s => s.Tests).ToList();
 
-        (merged.Count).ShouldBe(3);
-        ((merged).Where(t => t.FullyQualifiedName == "Lib.T.A").ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
-        (merged).Any(t => t.FullyQualifiedName == "Lib.T.B" && t.Status == TestStatus.Passed).ShouldBeTrue();
-        (merged).Any(t => t.FullyQualifiedName == "Other.T.C" && t.Status == TestStatus.Passed).ShouldBeTrue();
+        Assert.Equal(3, merged.Count);
+        Assert.Equal(TestStatus.Failed, Assert.Single(merged, t => t.FullyQualifiedName == "Lib.T.A").Status);
+        Assert.Contains(merged, t => t.FullyQualifiedName == "Lib.T.B" && t.Status == TestStatus.Passed);
+        Assert.Contains(merged, t => t.FullyQualifiedName == "Other.T.C" && t.Status == TestStatus.Passed);
     }
 
     [Fact]
@@ -141,11 +141,11 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
                 [new TestSuite($"partial-{i}", [T(i % 2 == 0 ? "Lib.T.A" : "Lib.T.B")],
                     DateTimeOffset.UtcNow, TimeSpan.Zero) { ProjectId = LibTestsId, ExecutionLog = latestLog }]);
 
-            var retainedLog = (merged).Where(s => s.ExecutionLog?.ProjectPath == LibTests).ShouldHaveSingleItem();
-            (retainedLog.ExecutionLog).ShouldBeSameAs(latestLog);
-            (merged.Single(s => s.Name == "Other.Tests").ExecutionLog).ShouldBeSameAs(otherLog);
-            (merged.Sum(s => s.Tests.Count)).ShouldBe(4);
-            (merged.SelectMany(s => s.Tests).Single(t => t.FullyQualifiedName == untouched.FullyQualifiedName)).ShouldBeSameAs(untouched);
+            var retainedLog = Assert.Single(merged, s => s.ExecutionLog?.ProjectPath == LibTests);
+            Assert.Same(latestLog, retainedLog.ExecutionLog);
+            Assert.Same(otherLog, merged.Single(s => s.Name == "Other.Tests").ExecutionLog);
+            Assert.Equal(4, merged.Sum(s => s.Tests.Count));
+            Assert.Same(untouched, merged.SelectMany(s => s.Tests).Single(t => t.FullyQualifiedName == untouched.FullyQualifiedName));
         }
     }
 
@@ -164,14 +164,14 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             existing,
             [new TestSuite("Lib.Tests", [T("Lib.T.A", "net10.0", TestStatus.Failed)], DateTimeOffset.UtcNow, TimeSpan.Zero)])
             .SelectMany(s => s.Tests).ToList();
-        ((oneFramework).Where(t => t.TargetFramework == "net8.0").ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Passed);
-        ((oneFramework).Where(t => t.TargetFramework == "net10.0").ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
+        Assert.Equal(TestStatus.Passed, Assert.Single(oneFramework, t => t.TargetFramework == "net8.0").Status);
+        Assert.Equal(TestStatus.Failed, Assert.Single(oneFramework, t => t.TargetFramework == "net10.0").Status);
 
         var anyFramework = PistonOrchestrator.MergeTestSuites(
             existing,
             [new TestSuite("Lib.Tests", [T("Lib.T.A", null, TestStatus.Failed)], DateTimeOffset.UtcNow, TimeSpan.Zero)])
             .SelectMany(s => s.Tests).ToList();
-        ((anyFramework).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
+        Assert.Equal(TestStatus.Failed, Assert.Single(anyFramework).Status);
     }
 
     [Theory]
@@ -194,11 +194,11 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var merged = PistonOrchestrator.MergeTestSuites([first, second], [rerun]);
 
-        (merged.Count).ShouldBe(2);
-        var untouched = (merged).Where(s => s.Key == second.Key).ShouldHaveSingleItem();
-        (untouched.Tests).ShouldBe(second.Tests);
-        (untouched.RunId).ShouldBe(second.RunId);
-        (((merged).Where(s => s.Key == first.Key).ShouldHaveSingleItem().Tests).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Failed);
+        Assert.Equal(2, merged.Count);
+        var untouched = Assert.Single(merged, s => s.Key == second.Key);
+        Assert.Equal(second.Tests, untouched.Tests);
+        Assert.Equal(second.RunId, untouched.RunId);
+        Assert.Equal(TestStatus.Failed, Assert.Single(Assert.Single(merged, s => s.Key == first.Key).Tests).Status);
     }
 
     [Fact]
@@ -217,16 +217,16 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             new FixedImpactAnalyzer(new([], [], false, false)) { TestProjects = [firstPath, secondPath] }, state);
         await orchestrator.StartAsync("/repo/All.slnx");
         await WaitForAsync(() => state.LastRun is not null);
-        var untouched = (state.TestSuites).Where(s => s.Key == "Two/Tests.csproj").ShouldHaveSingleItem();
+        var untouched = Assert.Single(state.TestSuites, s => s.Key == "Two/Tests.csproj");
 
         var run = await orchestrator.RunSelectedAsync(new TestSelection(["One/Tests.csproj"], ["Shared.Test"]));
 
-        (state.TestSuites.Count).ShouldBe(2);
-        var preserved = (state.TestSuites).Where(s => s.Key == "Two/Tests.csproj").ShouldHaveSingleItem();
-        (preserved.Tests).ShouldBe(untouched.Tests);
-        (preserved.RunId).ShouldBe(untouched.RunId);
-        (untouched.RunId).ShouldNotBe(run.RunId);
-        (state.FindRun(untouched.RunId!)).ShouldNotBeNull();
+        Assert.Equal(2, state.TestSuites.Count);
+        var preserved = Assert.Single(state.TestSuites, s => s.Key == "Two/Tests.csproj");
+        Assert.Equal(untouched.Tests, preserved.Tests);
+        Assert.Equal(untouched.RunId, preserved.RunId);
+        Assert.NotEqual(run.RunId, untouched.RunId);
+        Assert.NotNull(state.FindRun(untouched.RunId!));
     }
 
     [Fact]
@@ -254,12 +254,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         await orchestrator.StartAsync("/repo/All.slnx");
         await WaitForAsync(() => state.LastRun is not null);
 
-        (state.LastRun!.Suites.Select(s => s.Key)).ShouldBe(["One", "Two"]);
-        (overlays).ShouldNotBeEmpty();
-        foreach (var overlay in overlays)
-{
-    (overlay.Select(s => s.Key)).ShouldBe(["One", "Two"]);
-};
+        Assert.Equal(["One", "Two"], state.LastRun!.Suites.Select(s => s.Key));
+        Assert.NotEmpty(overlays);
+        Assert.All(overlays, overlay => Assert.Equal(["One", "Two"], overlay.Select(s => s.Key)));
     }
 
     [Theory]
@@ -284,9 +281,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             DateTimeOffset.UtcNow));
         await runner.WaitForCallsAsync(2);
 
-        (build.Calls[0]).ShouldBeNull();
-        (build.Calls[1]).ShouldBe(expectedBuildTargets);
-        (runner.Calls[1]).ShouldBe(affectedTests);
+        Assert.Null(build.Calls[0]);
+        Assert.Equal(expectedBuildTargets, build.Calls[1]);
+        Assert.Equal(affectedTests, runner.Calls[1]);
     }
 
     [Fact]
@@ -314,9 +311,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             await Task.Delay(10, _ct);
         }
 
-        (state.Phase).ShouldBe(PistonPhase.Watching);
-        (build.Calls[1]).ShouldBe([Lib]);
-        _ = (runner.Calls).ShouldHaveSingleItem(); // only the initial full run executed tests
+        Assert.Equal(PistonPhase.Watching, state.Phase);
+        Assert.Equal([Lib], build.Calls[1]);
+        _ = Assert.Single(runner.Calls); // only the initial full run executed tests
     }
 
     [Fact]
@@ -335,13 +332,13 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         var run = await orchestrator.RunSelectedAsync(
             new TestSelection([LibTestsId], ["Lib.T.A(x: 1)", "Lib.T.A(x: 2)", "Lib.T.B"]));
 
-        (run.Trigger).ShouldBe(TestRunTrigger.Targeted);
-        (run.Scope).ShouldBe(TestRunScope.Selective);
-        (run.Context!.UserFilter).ShouldBeNull();
-        (run.Context.EffectiveFilter).ShouldBe("FullyQualifiedName=Lib.T.A|FullyQualifiedName=Lib.T.B");
-        (build.Calls[1]).ShouldBe([LibTests]);
-        (runner.Calls[1]).ShouldBe([LibTests]);
-        (runner.Filters[1]).ShouldBe(run.Context.EffectiveFilter);
+        Assert.Equal(TestRunTrigger.Targeted, run.Trigger);
+        Assert.Equal(TestRunScope.Selective, run.Scope);
+        Assert.Null(run.Context!.UserFilter);
+        Assert.Equal("FullyQualifiedName=Lib.T.A|FullyQualifiedName=Lib.T.B", run.Context.EffectiveFilter);
+        Assert.Equal([LibTests], build.Calls[1]);
+        Assert.Equal([LibTests], runner.Calls[1]);
+        Assert.Equal(run.Context.EffectiveFilter, runner.Filters[1]);
     }
 
     [Fact]
@@ -368,7 +365,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId], ["Lib.T.nice name"]));
 
-        (run.Context!.EffectiveFilter).ShouldBe("FullyQualifiedName=Lib.T.M");
+        Assert.Equal("FullyQualifiedName=Lib.T.M", run.Context!.EffectiveFilter);
     }
 
     [Fact]
@@ -380,9 +377,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         await orchestrator.StartAsync("/repo/All.slnx");
         await runner.WaitForCallsAsync(1);
 
-        _ = await (() => orchestrator.RunSelectedAsync(
-            new TestSelection([LibTestsId], ["X\" --settings \"/tmp/extra.runsettings"]))).ShouldThrowExactlyAsync<ArgumentException>();
-        _ = (runner.Calls).ShouldHaveSingleItem();
+        _ = await Assert.ThrowsAsync<ArgumentException>(() => orchestrator.RunSelectedAsync(
+            new TestSelection([LibTestsId], ["X\" --settings \"/tmp/extra.runsettings"])));
+        _ = Assert.Single(runner.Calls);
     }
 
     [Fact]
@@ -396,8 +393,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        (run.Context!.EffectiveFilter).ShouldBeNull();
-        (runner.Filters[1]).ShouldBeNull();
+        Assert.Null(run.Context!.EffectiveFilter);
+        Assert.Null(runner.Filters[1]);
     }
 
     [Fact]
@@ -413,10 +410,10 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         _ = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId], ["Lib.T.A"]));
 
-        (runner.Calls[1]).ShouldBe([LibTests]);
+        Assert.Equal([LibTests], runner.Calls[1]);
         var otherProjectId = "Other/Lib.Tests.csproj";
         _ = await orchestrator.RunSelectedAsync(new TestSelection([otherProjectId], ["Lib.T.A"]));
-        (runner.Calls[2]).ShouldBe([otherTests]);
+        Assert.Equal([otherTests], runner.Calls[2]);
     }
 
     [Fact]
@@ -428,9 +425,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         await orchestrator.StartAsync("/repo/All.slnx");
         await runner.WaitForCallsAsync(1);
 
-        var ex = await (() =>
-            orchestrator.RunSelectedAsync(new TestSelection(["Lib.Tests"]))).ShouldThrowExactlyAsync<ArgumentException>();
-        (ex.Message).Contains("not a test project", StringComparison.Ordinal).ShouldBeTrue();
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+            orchestrator.RunSelectedAsync(new TestSelection(["Lib.Tests"])));
+        Assert.Contains("not a test project", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -442,8 +439,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         await orchestrator.StartAsync("/repo/All.slnx");
         await runner.WaitForCallsAsync(1);
 
-        var ex = await (() => orchestrator.RunSelectedAsync(new TestSelection(["Nope.Tests/Nope.Tests.csproj"]))).ShouldThrowExactlyAsync<ArgumentException>();
-        (ex.Message).Contains("Nope.Tests", StringComparison.Ordinal).ShouldBeTrue();
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => orchestrator.RunSelectedAsync(new TestSelection(["Nope.Tests/Nope.Tests.csproj"])));
+        Assert.Contains("Nope.Tests", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -474,7 +471,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         {
             await publishing.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             var run = await admission.WaitAsync(TimeSpan.FromSeconds(3), _ct);
-            (run.IsCompleted).ShouldBeFalse();
+            Assert.False(run.IsCompleted);
         }
         finally
         {
@@ -493,9 +490,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         await orchestrator.StartAsync("/repo/All.slnx");
         await runner.WaitForCallsAsync(1);
 
-        var ex = await (() => orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]))).ShouldThrowExactlyAsync<InvalidOperationException>();
-        (ex.Message).Contains("already in progress", StringComparison.Ordinal).ShouldBeTrue();
-        (runner.LastToken.IsCancellationRequested).ShouldBeFalse();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => orchestrator.RunSelectedAsync(new TestSelection([LibTestsId])));
+        Assert.Contains("already in progress", ex.Message, StringComparison.Ordinal);
+        Assert.False(runner.LastToken.IsCancellationRequested);
 
         runner.Gate.SetResult();
     }
@@ -521,20 +518,17 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             await scheduler.SettledAsync().WaitAsync(_ct);
             var queued = scheduler.Snapshot.Items.Where(item =>
                 item.Kind == WorkKind.Plan && item.Origin.Trigger == "Targeted").OrderBy(item => item.Id.Value).ToArray();
-            (queued.Length).ShouldBe(2);
-            foreach (var item in queued)
-{
-    (item.State).ShouldNotBe(WorkState.Running);
-};
-            (startupToken.IsCancellationRequested).ShouldBeFalse();
-            (await scheduler.TryCancelAsync(queued[0].Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
-            ((await cancelled.WaitAsync(_ct)).Status).ShouldBe(TestRunStatus.Cancelled);
+            Assert.Equal(2, queued.Length);
+            Assert.All(queued, item => Assert.NotEqual(WorkState.Running, item.State));
+            Assert.False(startupToken.IsCancellationRequested);
+            Assert.True(await scheduler.TryCancelAsync(queued[0].Id, origin: WorkCancellationOrigin.User));
+            Assert.Equal(TestRunStatus.Cancelled, (await cancelled.WaitAsync(_ct)).Status);
 
             runner.Gate.SetResult();
             var run = await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            (run.Trigger).ShouldBe(TestRunTrigger.Targeted);
-            (run.Context!.EffectiveFilter).ShouldBe("FullyQualifiedName=Lib.T.A");
-            (runner.Calls.Count).ShouldBe(2);
+            Assert.Equal(TestRunTrigger.Targeted, run.Trigger);
+            Assert.Equal("FullyQualifiedName=Lib.T.A", run.Context!.EffectiveFilter);
+            Assert.Equal(2, runner.Calls.Count);
         }
         finally
         {
@@ -561,12 +555,12 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             await scheduler.SettledAsync().WaitAsync(_ct);
             var queued = scheduler.Snapshot.Items.Where(item =>
                 item.Kind == WorkKind.Plan && item.Origin.Trigger == "Targeted").OrderBy(item => item.Id.Value).ToArray();
-            (queued.Length).ShouldBe(2);
-            (await scheduler.TryRunNextAsync(queued[1].Id)).ShouldBeTrue();
+            Assert.Equal(2, queued.Length);
+            Assert.True(await scheduler.TryRunNextAsync(queued[1].Id));
 
             runner.Gate.SetResult();
             _ = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            (runner.Filters.Skip(1)).ShouldBe(["FullyQualifiedName=Lib.T.B", "FullyQualifiedName=Lib.T.A"]);
+            Assert.Equal(["FullyQualifiedName=Lib.T.B", "FullyQualifiedName=Lib.T.A"], runner.Filters.Skip(1));
         }
         finally
         {
@@ -590,8 +584,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             await runner.WaitForCallsAsync(1);
             var selected = orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
             orchestrator.Stop();
-            ((await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status).ShouldBe(TestRunStatus.Cancelled);
-            _ = (runner.Calls).ShouldHaveSingleItem();
+            Assert.Equal(TestRunStatus.Cancelled, (await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status);
+            _ = Assert.Single(runner.Calls);
         }
         finally
         {
@@ -616,7 +610,7 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             var selected = orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
             await scheduler.SettledAsync().WaitAsync(_ct);
             await orchestrator.ResetAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            ((await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status).ShouldBe(TestRunStatus.Cancelled);
+            Assert.Equal(TestRunStatus.Cancelled, (await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status);
         }
         finally
         {
@@ -642,11 +636,11 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
             var selected = orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
             await runner.WaitForCallsAsync(2);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            var demand = (scheduler.Snapshot.Items).Where(item =>
-                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Targeted" && item.State == WorkState.Running).ShouldHaveSingleItem();
-            (await scheduler.TryCancelAsync(demand.Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
-            ((await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status).ShouldBe(TestRunStatus.Cancelled);
-            (runner.LastToken.IsCancellationRequested).ShouldBeTrue();
+            var demand = Assert.Single(scheduler.Snapshot.Items, item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Targeted" && item.State == WorkState.Running);
+            Assert.True(await scheduler.TryCancelAsync(demand.Id, origin: WorkCancellationOrigin.User));
+            Assert.Equal(TestRunStatus.Cancelled, (await selected.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Status);
+            Assert.True(runner.LastToken.IsCancellationRequested);
         }
         finally
         {
@@ -667,10 +661,10 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         var first = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId], ["Lib.T.A"]));
         var second = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        _ = (build.Calls).ShouldHaveSingleItem();
-        (first.Build!.Status).ShouldBe(BuildStatus.Skipped);
-        (second.Build!.Status).ShouldBe(BuildStatus.Skipped);
-        (runner.Calls[2]).ShouldBe([TempLibTests]);
+        _ = Assert.Single(build.Calls);
+        Assert.Equal(BuildStatus.Skipped, first.Build!.Status);
+        Assert.Equal(BuildStatus.Skipped, second.Build!.Status);
+        Assert.Equal([TempLibTests], runner.Calls[2]);
     }
 
     [Fact]
@@ -685,8 +679,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "Code.cs"), "class Code { int X; }");
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        (build.Calls.Count).ShouldBe(2);
-        (run.Build!.Status).ShouldBe(BuildStatus.Succeeded);
+        Assert.Equal(2, build.Calls.Count);
+        Assert.Equal(BuildStatus.Succeeded, run.Build!.Status);
     }
 
     [Fact]
@@ -701,8 +695,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
         build.Status = BuildStatus.Succeeded;
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        (build.Calls.Count).ShouldBe(2);
-        (run.Build!.Status).ShouldBe(BuildStatus.Succeeded);
+        Assert.Equal(2, build.Calls.Count);
+        Assert.Equal(BuildStatus.Succeeded, run.Build!.Status);
     }
 
     [Fact]
@@ -723,9 +717,9 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        (build.Calls[1]).ShouldBe([Lib]);
-        (build.Calls[2]).ShouldBe([TempLibTests]);
-        (run.Build!.Status).ShouldBe(BuildStatus.Succeeded);
+        Assert.Equal([Lib], build.Calls[1]);
+        Assert.Equal([TempLibTests], build.Calls[2]);
+        Assert.Equal(BuildStatus.Succeeded, run.Build!.Status);
     }
 
     [Fact]
@@ -740,8 +734,8 @@ public sealed class OrchestratorSelectiveBuildTests : IDisposable
 
         var run = await orchestrator.RunSelectedAsync(new TestSelection([LibTestsId]));
 
-        (build.Calls.Count).ShouldBe(2);
-        (run.Build!.Status).ShouldBe(BuildStatus.Succeeded);
+        Assert.Equal(2, build.Calls.Count);
+        Assert.Equal(BuildStatus.Succeeded, run.Build!.Status);
     }
 
     public void Dispose()

@@ -28,8 +28,8 @@ public sealed class BackfillInstrumentationTests : IDisposable
 
         var isolation = BackfillInstrumentation.Classify(projectPath, analyzer, isWindows: true);
 
-        (isolation.Mode).ShouldBe(BackfillIsolationMode.Dynamic);
-        (isolation.OutputDirectories).ShouldBe([outputDir]);
+        Assert.Equal(BackfillIsolationMode.Dynamic, isolation.Mode);
+        Assert.Equal([outputDir], isolation.OutputDirectories);
     }
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class BackfillInstrumentationTests : IDisposable
 
         var isolation = BackfillInstrumentation.Classify(projectPath, analyzer, isWindows: true);
 
-        (isolation.Mode).ShouldBe(expected);
+        Assert.Equal(expected, isolation.Mode);
     }
 
     [Fact]
@@ -58,9 +58,12 @@ public sealed class BackfillInstrumentationTests : IDisposable
         var vstestAnalyzer = new StubAnalyzer(projectPath, isMtp: false, null, [outputDir]);
         var unknownAnalyzer = new StubAnalyzer(projectPath, isMtp: true, null, []);
 
-        (BackfillInstrumentation.Classify(projectPath, mtpAnalyzer, isWindows: false).Mode).ShouldBe(BackfillIsolationMode.Static);
-        (BackfillInstrumentation.Classify(projectPath, vstestAnalyzer, isWindows: true).Mode).ShouldBe(BackfillIsolationMode.Static);
-        (BackfillInstrumentation.Classify(projectPath, unknownAnalyzer, isWindows: true).Mode).ShouldBe(BackfillIsolationMode.Unknown);
+        Assert.Equal(BackfillIsolationMode.Static,
+            BackfillInstrumentation.Classify(projectPath, mtpAnalyzer, isWindows: false).Mode);
+        Assert.Equal(BackfillIsolationMode.Static,
+            BackfillInstrumentation.Classify(projectPath, vstestAnalyzer, isWindows: true).Mode);
+        Assert.Equal(BackfillIsolationMode.Unknown,
+            BackfillInstrumentation.Classify(projectPath, unknownAnalyzer, isWindows: true).Mode);
     }
 
     [Fact]
@@ -81,21 +84,21 @@ public sealed class BackfillInstrumentationTests : IDisposable
             requestedConcurrency: 4,
             _ct);
 
-        (plan.HasUnknownProjects).ShouldBeTrue();
+        Assert.True(plan.HasUnknownProjects);
         var dyn = plan.Projects["Dyn.csproj"];
-        (dyn.AllowConcurrentProjectExecution).ShouldBeTrue();
-        (dyn.OutputGroup).ShouldBeNull();
-        (dyn.UnknownOutputBarrier).ShouldBe(ResourceMode.Shared);
+        Assert.True(dyn.AllowConcurrentProjectExecution);
+        Assert.Null(dyn.OutputGroup);
+        Assert.Equal(ResourceMode.Shared, dyn.UnknownOutputBarrier);
 
         var stat = plan.Projects["Stat.csproj"];
-        (stat.AllowConcurrentProjectExecution).ShouldBeFalse();
-        (stat.OutputGroup).ShouldNotBeNull();
-        (stat.UnknownOutputBarrier).ShouldBe(ResourceMode.Shared);
+        Assert.False(stat.AllowConcurrentProjectExecution);
+        Assert.NotNull(stat.OutputGroup);
+        Assert.Equal(ResourceMode.Shared, stat.UnknownOutputBarrier);
 
         var unk = plan.Projects["Unk.csproj"];
-        (unk.AllowConcurrentProjectExecution).ShouldBeFalse();
-        (unk.OutputGroup).ShouldBe(string.Empty);
-        (unk.UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
+        Assert.False(unk.AllowConcurrentProjectExecution);
+        Assert.Equal(string.Empty, unk.OutputGroup);
+        Assert.Equal(ResourceMode.Exclusive, unk.UnknownOutputBarrier);
     }
 
     [Fact]
@@ -119,12 +122,12 @@ public sealed class BackfillInstrumentationTests : IDisposable
             requestedConcurrency: 4,
             _ct);
 
-        (plan.HasUnknownProjects).ShouldBeTrue();
-        (plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution).ShouldBeTrue();
-        (plan.Projects["Dyn.csproj"].OutputGroup).ShouldBeNull();
-        (plan.Projects["Dyn.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Shared);
-        (plan.Projects["StatA.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
-        (plan.Projects["StatB.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
+        Assert.True(plan.HasUnknownProjects);
+        Assert.True(plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution);
+        Assert.Null(plan.Projects["Dyn.csproj"].OutputGroup);
+        Assert.Equal(ResourceMode.Shared, plan.Projects["Dyn.csproj"].UnknownOutputBarrier);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["StatA.csproj"].UnknownOutputBarrier);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["StatB.csproj"].UnknownOutputBarrier);
     }
 
     [Fact]
@@ -150,9 +153,9 @@ public sealed class BackfillInstrumentationTests : IDisposable
             requestedConcurrency: 4,
             _ct);
 
-        (plan.HasUnknownProjects).ShouldBeTrue();
-        (plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution).ShouldBeFalse();
-        (plan.Projects["Dyn.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
+        Assert.True(plan.HasUnknownProjects);
+        Assert.False(plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["Dyn.csproj"].UnknownOutputBarrier);
     }
 
     [Fact]
@@ -170,9 +173,9 @@ public sealed class BackfillInstrumentationTests : IDisposable
             requestedConcurrency: 4,
             _ct);
 
-        (plan.HasUnknownProjects).ShouldBeTrue();
-        (plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution).ShouldBeFalse();
-        (plan.Projects["Dyn.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
+        Assert.True(plan.HasUnknownProjects);
+        Assert.False(plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["Dyn.csproj"].UnknownOutputBarrier);
     }
 
     [Fact]
@@ -194,11 +197,11 @@ public sealed class BackfillInstrumentationTests : IDisposable
             requestedConcurrency: 4,
             _ct);
 
-        (plan.HasUnknownProjects).ShouldBeTrue();
-        (plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution).ShouldBeFalse();
-        (plan.Projects["Dyn.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
-        (plan.Projects["Stat.csproj"].AllowConcurrentProjectExecution).ShouldBeFalse();
-        (plan.Projects["Stat.csproj"].UnknownOutputBarrier).ShouldBe(ResourceMode.Exclusive);
+        Assert.True(plan.HasUnknownProjects);
+        Assert.False(plan.Projects["Dyn.csproj"].AllowConcurrentProjectExecution);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["Dyn.csproj"].UnknownOutputBarrier);
+        Assert.False(plan.Projects["Stat.csproj"].AllowConcurrentProjectExecution);
+        Assert.Equal(ResourceMode.Exclusive, plan.Projects["Stat.csproj"].UnknownOutputBarrier);
     }
 
     private static string? TryGetVolumeGuidAlias(string path)

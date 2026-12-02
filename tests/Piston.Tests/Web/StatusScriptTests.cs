@@ -45,8 +45,8 @@ public class StatusScriptTests
             """).UnwrapIfPromise(_ct).AsObject();
 
         var passedIcon = result.Get("passedIcon").AsString();
-        (Uri.UnescapeDataString(passedIcon)).ShouldContain("#3fb950");
-        (result.Get("finalIcon").AsString()).ShouldBe(passedIcon);
-        (result.Get("title").AsString()).ShouldBe("Passed");
+        Assert.Contains("#3fb950", Uri.UnescapeDataString(passedIcon));
+        Assert.Equal(passedIcon, result.Get("finalIcon").AsString());
+        Assert.Equal("Passed", result.Get("title").AsString());
     }
 }

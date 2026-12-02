@@ -39,8 +39,8 @@ public sealed class SessionTimelineCommandTests
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.SessionGetTimeline, null, _ct);
 
-        (result!["entries"]!.AsArray()).ShouldBeEmpty();
-        (result["startedAt"]).ShouldNotBeNull();
+        Assert.Empty(result!["entries"]!.AsArray());
+        Assert.NotNull(result["startedAt"]);
     }
 
     [Fact]
@@ -65,19 +65,19 @@ public sealed class SessionTimelineCommandTests
         var node = await dispatcher.HandleCommandAsync(ProtocolMethods.SessionGetTimeline, null, _ct);
         var timeline = node.Deserialize<SessionTimelineDto>(JsonRpcSerializer.Options)!;
 
-        (timeline.SolutionPath).ShouldBe("/repo/App.slnx");
-        (timeline.HasMore).ShouldBeFalse();
-        var entry = (timeline.Entries).ShouldHaveSingleItem();
-        (entry.Trigger).ShouldBe("FileChange");
-        (entry.Scope).ShouldBe("Selective");
-        (entry.Freshness).ShouldBe("Current");
-        (entry.BuildStatus).ShouldBe("Succeeded");
-        (entry.ChangedFiles).ShouldBe(["/repo/Code.cs"]);
-        ((entry.NewlyFailingTests).ShouldHaveSingleItem()).ShouldBe(new TestOutcomeReferenceDto("A.Tests", "A.Broke"));
-        ((entry.FixedTests).ShouldHaveSingleItem()).ShouldBe(new TestOutcomeReferenceDto("A.Tests", "A.Healed"));
-        ((entry.FailureClassifications).ShouldHaveSingleItem()).ShouldBe(new FailureClassificationDto("A.Tests", "A.Broke", "New", "Passed in run r0.", "A.Tests"));
-        (entry.InRunHistory).ShouldBeTrue();
-        (entry.BuildErrors).ShouldBe(["CS0001: boom"]);
+        Assert.Equal("/repo/App.slnx", timeline.SolutionPath);
+        Assert.False(timeline.HasMore);
+        var entry = Assert.Single(timeline.Entries);
+        Assert.Equal("FileChange", entry.Trigger);
+        Assert.Equal("Selective", entry.Scope);
+        Assert.Equal("Current", entry.Freshness);
+        Assert.Equal("Succeeded", entry.BuildStatus);
+        Assert.Equal(["/repo/Code.cs"], entry.ChangedFiles);
+        Assert.Equal(new TestOutcomeReferenceDto("A.Tests", "A.Broke"), Assert.Single(entry.NewlyFailingTests));
+        Assert.Equal(new TestOutcomeReferenceDto("A.Tests", "A.Healed"), Assert.Single(entry.FixedTests));
+        Assert.Equal(new FailureClassificationDto("A.Tests", "A.Broke", "New", "Passed in run r0.", "A.Tests"), Assert.Single(entry.FailureClassifications));
+        Assert.True(entry.InRunHistory);
+        Assert.Equal(["CS0001: boom"], entry.BuildErrors);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class SessionTimelineCommandTests
         var node = await dispatcher.HandleCommandAsync(ProtocolMethods.SessionGetTimeline, null, _ct);
         var timeline = node.Deserialize<SessionTimelineDto>(JsonRpcSerializer.Options)!;
 
-        (timeline.Entries.Select(e => (e.RunId, e.InRunHistory))).ShouldBe([("r1", false), ("r2", true)]);
+        Assert.Equal([("r1", false), ("r2", true)], timeline.Entries.Select(e => (e.RunId, e.InRunHistory)));
     }
 
     [Fact]
@@ -105,9 +105,9 @@ public sealed class SessionTimelineCommandTests
             ProtocolMethods.SessionGetTimeline, JsonSerializer.SerializeToNode(new GetSessionTimelineCommand(1), JsonRpcSerializer.Options), _ct);
         var timeline = node.Deserialize<SessionTimelineDto>(JsonRpcSerializer.Options)!;
 
-        (timeline.Entries.Select(e => e.RunId)).ShouldBe(["r2", "r3"]);
-        (timeline.EarlierRunsDropped).ShouldBe(7);
-        (timeline.OldestRetainedSequence).ShouldBe(1);
+        Assert.Equal(["r2", "r3"], timeline.Entries.Select(e => e.RunId));
+        Assert.Equal(7, timeline.EarlierRunsDropped);
+        Assert.Equal(1, timeline.OldestRetainedSequence);
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public sealed class SessionTimelineCommandTests
         }
         while (pages[^1].HasMore);
 
-        (pages.Select(p => p.Entries.Count)).ShouldBe([3, 3, 3, 1]);
-        (pages.SelectMany(p => p.Entries).Select(e => e.RunId)).ShouldBe(Enumerable.Range(1, 10).Select(i => $"r{i}"));
+        Assert.Equal([3, 3, 3, 1], pages.Select(p => p.Entries.Count));
+        Assert.Equal(Enumerable.Range(1, 10).Select(i => $"r{i}"), pages.SelectMany(p => p.Entries).Select(e => e.RunId));
     }
 
     [Fact]
@@ -137,10 +137,10 @@ public sealed class SessionTimelineCommandTests
 
         var page = state.ToSessionTimelineDto(null, _ => true, budget: 20_000);
 
-        var entry = (page.Entries).ShouldHaveSingleItem();
-        (entry.NewlyFailingTests.Count).ShouldBeInRange(1, 199);
-        (entry.NewlyFailingCount).ShouldBe(200);
-        (JsonSerializer.SerializeToUtf8Bytes(entry, JsonRpcSerializer.Options).Length).ShouldBeInRange(0, 20_000);
-        (page.HasMore).ShouldBeFalse();
+        var entry = Assert.Single(page.Entries);
+        Assert.InRange(entry.NewlyFailingTests.Count, 1, 199);
+        Assert.Equal(200, entry.NewlyFailingCount);
+        Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(entry, JsonRpcSerializer.Options).Length, 0, 20_000);
+        Assert.False(page.HasMore);
     }
 }

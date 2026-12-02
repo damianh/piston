@@ -21,10 +21,10 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeRequest(bytes);
 
-        (result.JsonRpc).ShouldBe("2.0");
-        (result.Id).ShouldBe("req-1");
-        (result.Method).ShouldBe("engine/forceRun");
-        (result.Params).ShouldBeNull();
+        Assert.Equal("2.0", result.JsonRpc);
+        Assert.Equal("req-1", result.Id);
+        Assert.Equal("engine/forceRun", result.Method);
+        Assert.Null(result.Params);
     }
 
     [Fact]
@@ -36,10 +36,10 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeRequest(bytes);
 
-        (result.Id).ShouldBe("req-2");
-        (result.Method).ShouldBe("engine/start");
-        (result.Params).ShouldNotBeNull();
-        (result.Params!["solutionPath"]!.GetValue<string>()).ShouldBe("/repo/foo.slnx");
+        Assert.Equal("req-2", result.Id);
+        Assert.Equal("engine/start", result.Method);
+        Assert.NotNull(result.Params);
+        Assert.Equal("/repo/foo.slnx", result.Params!["solutionPath"]!.GetValue<string>());
     }
 
     // ── JsonRpcNotification round-trip ────────────────────────────────────────
@@ -53,9 +53,9 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeNotification(bytes);
 
-        (result.JsonRpc).ShouldBe("2.0");
-        (result.Method).ShouldBe("engine/phaseChanged");
-        (result.Params).ShouldNotBeNull();
+        Assert.Equal("2.0", result.JsonRpc);
+        Assert.Equal("engine/phaseChanged", result.Method);
+        Assert.NotNull(result.Params);
     }
 
     // ── JsonRpcResponse round-trip ────────────────────────────────────────────
@@ -68,9 +68,9 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeResponse(bytes);
 
-        (result.JsonRpc).ShouldBe("2.0");
-        (result.Id).ShouldBe("req-3");
-        (result.Error).ShouldBeNull();
+        Assert.Equal("2.0", result.JsonRpc);
+        Assert.Equal("req-3", result.Id);
+        Assert.Null(result.Error);
     }
 
     [Fact]
@@ -81,11 +81,11 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeResponse(bytes);
 
-        (result.Id).ShouldBe("req-4");
-        (result.Error).ShouldNotBeNull();
-        (result.Error!.Code).ShouldBe(-32601);
-        (result.Error.Message).ShouldBe("Method not found");
-        (result.Error.Data).ShouldBeNull();
+        Assert.Equal("req-4", result.Id);
+        Assert.NotNull(result.Error);
+        Assert.Equal(-32601, result.Error!.Code);
+        Assert.Equal("Method not found", result.Error.Message);
+        Assert.Null(result.Error.Data);
     }
 
     // ── StartCommand params ───────────────────────────────────────────────────
@@ -99,8 +99,8 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeParams<StartCommand>(paramsNode);
 
-        (result).ShouldNotBeNull();
-        (result!.SolutionPath).ShouldBe("/path/to/solution.slnx");
+        Assert.NotNull(result);
+        Assert.Equal("/path/to/solution.slnx", result!.SolutionPath);
     }
 
     // ── StateSnapshotNotification deep equality ───────────────────────────────
@@ -141,14 +141,14 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeParams<StateSnapshotNotification>(paramsNode);
 
-        (result).ShouldNotBeNull();
-        (result!.Phase).ShouldBe(PistonPhaseDto.Testing);
-        _ = (result.Suites).ShouldHaveSingleItem();
-        (result.Suites[0].Name).ShouldBe("MySuite");
-        _ = (result.Suites[0].Tests).ShouldHaveSingleItem();
-        (result.Suites[0].Tests[0].DisplayName).ShouldBe("Test1");
-        (result.Suites[0].Tests[0].Status).ShouldBe(TestStatusDto.Passed);
-        (result.SolutionPath).ShouldBe("/repo/foo.slnx");
+        Assert.NotNull(result);
+        Assert.Equal(PistonPhaseDto.Testing, result!.Phase);
+        _ = Assert.Single(result.Suites);
+        Assert.Equal("MySuite", result.Suites[0].Name);
+        _ = Assert.Single(result.Suites[0].Tests);
+        Assert.Equal("Test1", result.Suites[0].Tests[0].DisplayName);
+        Assert.Equal(TestStatusDto.Passed, result.Suites[0].Tests[0].Status);
+        Assert.Equal("/repo/foo.slnx", result.SolutionPath);
     }
 
     // ── Enum serialization ────────────────────────────────────────────────────
@@ -164,7 +164,7 @@ public sealed class JsonRpcSerializerTests
         var bytes = JsonRpcSerializer.Serialize(notification);
         var json = System.Text.Encoding.UTF8.GetString(bytes.Span);
 
-        (json).Contains("\"testing\"", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+        Assert.Contains("\"testing\"", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -175,8 +175,8 @@ public sealed class JsonRpcSerializerTests
             System.Text.Json.JsonSerializer.Serialize(original, JsonRpcSerializer.Options));
         var result = JsonRpcSerializer.DeserializeParams<PhaseChangedNotification>(node);
 
-        (result).ShouldNotBeNull();
-        (result!.Phase).ShouldBe(PistonPhaseDto.Testing);
+        Assert.NotNull(result);
+        Assert.Equal(PistonPhaseDto.Testing, result!.Phase);
     }
 
     // ── Null params ───────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ public sealed class JsonRpcSerializerTests
     public void DeserializeParams_NullNode_ReturnsDefault()
     {
         var result = JsonRpcSerializer.DeserializeParams<StartCommand>(null);
-        (result).ShouldBeNull();
+        Assert.Null(result);
     }
 
     // ── Unknown fields ignored ────────────────────────────────────────────────
@@ -198,8 +198,8 @@ public sealed class JsonRpcSerializerTests
 
         var result = JsonRpcSerializer.DeserializeRequest(bytes);
 
-        (result.Id).ShouldBe("1");
-        (result.Method).ShouldBe("engine/forceRun");
+        Assert.Equal("1", result.Id);
+        Assert.Equal("engine/forceRun", result.Method);
     }
 
     // ── DeserializeMessage discriminator ─────────────────────────────────────
@@ -212,7 +212,7 @@ public sealed class JsonRpcSerializerTests
 
         var msg = JsonRpcSerializer.DeserializeMessage(bytes);
 
-        _ = (msg).ShouldBeOfType<JsonRpcRequest>();
+        _ = Assert.IsType<JsonRpcRequest>(msg);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class JsonRpcSerializerTests
 
         var msg = JsonRpcSerializer.DeserializeMessage(bytes);
 
-        _ = (msg).ShouldBeOfType<JsonRpcNotification>();
+        _ = Assert.IsType<JsonRpcNotification>(msg);
     }
 
     [Fact]
@@ -234,6 +234,6 @@ public sealed class JsonRpcSerializerTests
 
         var msg = JsonRpcSerializer.DeserializeMessage(bytes);
 
-        _ = (msg).ShouldBeOfType<JsonRpcResponse>();
+        _ = Assert.IsType<JsonRpcResponse>(msg);
     }
 }

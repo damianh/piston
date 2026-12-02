@@ -63,9 +63,9 @@ public sealed class ComposedVerificationTests
 
         var evidence = VerificationPolicy.Compose(Current(), [b, a]);
 
-        (evidence).ShouldNotBeNull();
-        (evidence.Select(e => e.Run.RunId)).ShouldBe(["a", "b"]);
-        ((evidence[1].Suites).ShouldHaveSingleItem().Tests[0].Status).ShouldBe(TestStatus.Failed);
+        Assert.NotNull(evidence);
+        Assert.Equal(["a", "b"], evidence.Select(e => e.Run.RunId));
+        Assert.Equal(TestStatus.Failed, Assert.Single(evidence[1].Suites).Tests[0].Status);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public sealed class ComposedVerificationTests
         };
         var b = Run(ProjectB, "b", ClosureB);
 
-        (VerificationPolicy.Compose(Current(), [b, a])).ShouldBeNull();
-        (VerificationPolicy.Compose(Current(), [b, a], (_, _) => true)).ShouldNotBeNull();
-        (VerificationPolicy.Compose(Current(), [b, a], (_, outcome) => outcome.ProjectPath != ProjectA)).ShouldBeNull();
+        Assert.Null(VerificationPolicy.Compose(Current(), [b, a]));
+        Assert.NotNull(VerificationPolicy.Compose(Current(), [b, a], (_, _) => true));
+        Assert.Null(VerificationPolicy.Compose(Current(), [b, a], (_, outcome) => outcome.ProjectPath != ProjectA));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ComposedVerificationTests
             Context = old.Context! with { EffectiveFilter = "Category=Fast" },
         };
 
-        (VerificationPolicy.Compose(Current(), [newer, old, Run(ProjectB, "b", ClosureB)])).ShouldBeNull();
+        Assert.Null(VerificationPolicy.Compose(Current(), [newer, old, Run(ProjectB, "b", ClosureB)]));
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class ComposedVerificationTests
 
         var decision = VerificationPolicy.Decide(Source, null, [newer, full], null, false, [ProjectA]);
 
-        (decision.Action).ShouldBe(VerificationAction.RequestForced);
+        Assert.Equal(VerificationAction.RequestForced, decision.Action);
     }
 
     [Fact]
@@ -115,11 +115,11 @@ public sealed class ComposedVerificationTests
     {
         var a = Run(ProjectA, "a", ClosureA);
         var b = Run(ProjectB, "b", ClosureB);
-        (VerificationPolicy.Compose(Current(), [a])).ShouldBeNull();
+        Assert.Null(VerificationPolicy.Compose(Current(), [a]));
         var changed = Current();
         changed[ProjectA] = new SourceFingerprint("closure", "changed", 1);
-        (VerificationPolicy.Compose(changed, [b, a])).ShouldBeNull();
-        (VerificationPolicy.Compose(new Dictionary<string, SourceFingerprint>(), [a, b])).ShouldBeNull();
+        Assert.Null(VerificationPolicy.Compose(changed, [b, a]));
+        Assert.Null(VerificationPolicy.Compose(new Dictionary<string, SourceFingerprint>(), [a, b]));
     }
 
     [Theory]
@@ -136,10 +136,10 @@ public sealed class ComposedVerificationTests
             Projects = [a.Projects[0], b.Projects[0] with { Status = status, TestCount = 0 }],
         };
 
-        (VerificationPolicy.Compose(new Dictionary<string, SourceFingerprint> { [ProjectA] = ClosureA }, [interrupted])).ShouldNotBeNull();
-        (VerificationPolicy.Compose(Current(), [interrupted, b])).ShouldBeNull();
-        (VerificationPolicy.Compose(Current(), [b, interrupted])).ShouldNotBeNull();
-        (VerificationPolicy.HasCurrentFullBuild(Source, [interrupted])).ShouldBeTrue();
+        Assert.NotNull(VerificationPolicy.Compose(new Dictionary<string, SourceFingerprint> { [ProjectA] = ClosureA }, [interrupted]));
+        Assert.Null(VerificationPolicy.Compose(Current(), [interrupted, b]));
+        Assert.NotNull(VerificationPolicy.Compose(Current(), [b, interrupted]));
+        Assert.True(VerificationPolicy.HasCurrentFullBuild(Source, [interrupted]));
     }
 
     [Fact]
@@ -150,13 +150,13 @@ public sealed class ComposedVerificationTests
         {
             Context = full.Context! with { BuildTargets = [ProjectA] },
         };
-        (VerificationPolicy.HasCurrentFullBuild(Source, [selected, full])).ShouldBeTrue();
-        (VerificationPolicy.HasCurrentFullBuild(Source, [selected])).ShouldBeFalse();
-        (VerificationPolicy.HasCurrentFullBuild(new SourceFingerprint("source", "changed", 1), [full])).ShouldBeFalse();
-        (VerificationPolicy.HasCurrentFullBuild(Source,
-            [selected with { Build = new BuildResult(BuildStatus.Failed, [], [], TimeSpan.Zero) }, full])).ShouldBeFalse();
-        (VerificationPolicy.HasCurrentFullBuild(Source,
-            [selected with { InputCoverageVerified = false }, full])).ShouldBeFalse();
+        Assert.True(VerificationPolicy.HasCurrentFullBuild(Source, [selected, full]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source, [selected]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(new SourceFingerprint("source", "changed", 1), [full]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source,
+            [selected with { Build = new BuildResult(BuildStatus.Failed, [], [], TimeSpan.Zero) }, full]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source,
+            [selected with { InputCoverageVerified = false }, full]));
     }
 
     [Fact]
@@ -170,11 +170,11 @@ public sealed class ComposedVerificationTests
             Context = full.Context! with { EffectiveFilter = "Category=Fast" },
         };
 
-        (VerificationPolicy.HasCurrentFullBuild(Source, [filtered, full])).ShouldBeTrue();
-        (VerificationPolicy.HasCurrentFullBuild(Source, [filtered])).ShouldBeFalse();
-        (VerificationPolicy.HasCurrentFullBuild(Source,
-            [filtered with { Build = new BuildResult(BuildStatus.Succeeded, [], [], TimeSpan.Zero) }, full])).ShouldBeFalse();
-        (VerificationPolicy.HasCurrentFullBuild(Source, [filtered with { SourceChangeObserved = true }, full])).ShouldBeFalse();
+        Assert.True(VerificationPolicy.HasCurrentFullBuild(Source, [filtered, full]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source, [filtered]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source,
+            [filtered with { Build = new BuildResult(BuildStatus.Succeeded, [], [], TimeSpan.Zero) }, full]));
+        Assert.False(VerificationPolicy.HasCurrentFullBuild(Source, [filtered with { SourceChangeObserved = true }, full]));
     }
 
     public static TheoryData<TestRunRecord> AmbiguousEvidence
@@ -214,5 +214,5 @@ public sealed class ComposedVerificationTests
     [Theory]
     [MemberData(nameof(AmbiguousEvidence))]
     public void Compose_RejectsAmbiguousProjectEvidence(TestRunRecord run) =>
-        (VerificationPolicy.Compose(Current(), [run, Run(ProjectB, "b", ClosureB)])).ShouldBeNull();
+        Assert.Null(VerificationPolicy.Compose(Current(), [run, Run(ProjectB, "b", ClosureB)]));
 }

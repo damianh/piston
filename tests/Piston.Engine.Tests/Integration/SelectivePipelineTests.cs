@@ -146,19 +146,23 @@ public sealed class SelectivePipelineTests : IAsyncLifetime
 
         var result = analyzer.Analyze(changes);
 
-        (result.IsFullRun).ShouldBeFalse();
+        Assert.False(result.IsFullRun);
 
         // Lib.csproj must be in the build targets
-        (result.AffectedProjectPaths).Any(p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        Assert.Contains(result.AffectedProjectPaths,
+            p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase));
 
         // Lib.Tests.csproj must be in the test targets
-        (result.AffectedTestProjectPaths).Any(p => p.EndsWith("Lib.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        Assert.Contains(result.AffectedTestProjectPaths,
+            p => p.EndsWith("Lib.Tests.csproj", StringComparison.OrdinalIgnoreCase));
 
         // Other.csproj must NOT be in the build targets
-        (result.AffectedProjectPaths).Any(p => p.EndsWith("Other.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
+        Assert.DoesNotContain(result.AffectedProjectPaths,
+            p => p.EndsWith("Other.csproj", StringComparison.OrdinalIgnoreCase));
 
         // Other.Tests.csproj must NOT be in the test targets
-        (result.AffectedTestProjectPaths).Any(p => p.EndsWith("Other.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
+        Assert.DoesNotContain(result.AffectedTestProjectPaths,
+            p => p.EndsWith("Other.Tests.csproj", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -169,9 +173,9 @@ public sealed class SelectivePipelineTests : IAsyncLifetime
 
         var result = analyzer.AnalyzeFullRun();
 
-        (result.IsFullRun).ShouldBeTrue();
-        (result.AffectedProjectPaths).ShouldBeEmpty();
-        (result.AffectedTestProjectPaths).ShouldBeEmpty();
+        Assert.True(result.IsFullRun);
+        Assert.Empty(result.AffectedProjectPaths);
+        Assert.Empty(result.AffectedTestProjectPaths);
     }
 
     [Fact]
@@ -189,14 +193,17 @@ public sealed class SelectivePipelineTests : IAsyncLifetime
 
         var result = analyzer.Analyze(changes);
 
-        (result.IsFullRun).ShouldBeFalse();
+        Assert.False(result.IsFullRun);
 
         // Only the test project is a test target — no source build needed
-        (result.AffectedTestProjectPaths).Any(p => p.EndsWith("Lib.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+        Assert.Contains(result.AffectedTestProjectPaths,
+            p => p.EndsWith("Lib.Tests.csproj", StringComparison.OrdinalIgnoreCase));
 
         // Other projects must not be affected
-        (result.AffectedTestProjectPaths).Any(p => p.EndsWith("Other.Tests.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
-        (result.AffectedProjectPaths).Any(p => p.EndsWith("Other.csproj", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
+        Assert.DoesNotContain(result.AffectedTestProjectPaths,
+            p => p.EndsWith("Other.Tests.csproj", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(result.AffectedProjectPaths,
+            p => p.EndsWith("Other.csproj", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -217,12 +224,12 @@ public sealed class SelectivePipelineTests : IAsyncLifetime
 
         var result = analyzer.Analyze(changes);
 
-        (result.IsFullRun).ShouldBeFalse();
+        Assert.False(result.IsFullRun);
 
         // Build targets should not contain duplicate Lib.csproj entries
         var libCsprojCount = result.AffectedProjectPaths
             .Count(p => p.EndsWith("Lib.csproj", StringComparison.OrdinalIgnoreCase));
-        (libCsprojCount).ShouldBe(1);
+        Assert.Equal(1, libCsprojCount);
     }
 
     private static Task<int> RunDotnetAsync(string args, string workDir) =>

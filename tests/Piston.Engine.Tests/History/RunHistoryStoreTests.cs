@@ -35,7 +35,7 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         var classifications = store.Record(Run("s1", TestStatus.Failed));
 
-        ((classifications).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Unknown);
+        Assert.Equal(FailureKind.Unknown, Assert.Single(classifications).Kind);
     }
 
     [Fact]
@@ -44,11 +44,11 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = Open();
         _ = store.Record(Run("s1", TestStatus.Passed));
 
-        var classification = (store.Record(Run("s2", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("s2", TestStatus.Failed)));
 
-        (classification.Kind).ShouldBe(FailureKind.New);
-        (classification.Project).ShouldBe(Project);
-        (classification.Test).ShouldBe(Test);
+        Assert.Equal(FailureKind.New, classification.Kind);
+        Assert.Equal(Project, classification.Project);
+        Assert.Equal(Test, classification.Test);
     }
 
     [Fact]
@@ -58,10 +58,10 @@ public sealed class RunHistoryStoreTests : IDisposable
         _ = store.Record(Run("s1", TestStatus.Passed));
         _ = store.Record(Run("s2", TestStatus.Failed));
 
-        var classification = (store.Record(Run("s3", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("s3", TestStatus.Failed)));
 
-        (classification.Kind).ShouldBe(FailureKind.PreExisting);
-        (classification.Evidence).Contains("2", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(FailureKind.PreExisting, classification.Kind);
+        Assert.Contains("2", classification.Evidence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = Open();
         _ = store.Record(Run("same", TestStatus.Passed));
 
-        ((store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Flaky);
-        ((store.GetFlakyTests()).ShouldHaveSingleItem().Test).ShouldBe(Test);
+        Assert.Equal(FailureKind.Flaky, Assert.Single(store.Record(Run("same", TestStatus.Failed))).Kind);
+        Assert.Equal(Test, Assert.Single(store.GetFlakyTests()).Test);
     }
 
     [Fact]
@@ -82,8 +82,8 @@ public sealed class RunHistoryStoreTests : IDisposable
         _ = store.Record(Run("s2", TestStatus.Failed));
         _ = store.Record(Run("s3", TestStatus.Passed));
 
-        ((store.Record(Run("s4", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.New);
-        (store.GetFlakyTests()).ShouldBeEmpty();
+        Assert.Equal(FailureKind.New, Assert.Single(store.Record(Run("s4", TestStatus.Failed))).Kind);
+        Assert.Empty(store.GetFlakyTests());
     }
 
     [Fact]
@@ -92,11 +92,8 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = Open();
         _ = store.Record(Run("same", TestStatus.Passed) with { Freshness = ResultFreshness.Stale });
 
-        ((store.Record(Run("same", TestStatus.Failed) with { Freshness = ResultFreshness.Stale })).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.New);
-        foreach (var e in (store.GetTestHistory(Test)).ShouldHaveSingleItem().Runs)
-{
-    (e.Source).ShouldBeNull();
-};
+        Assert.Equal(FailureKind.New, Assert.Single(store.Record(Run("same", TestStatus.Failed) with { Freshness = ResultFreshness.Stale })).Kind);
+        Assert.All(Assert.Single(store.GetTestHistory(Test)).Runs, e => Assert.Null(e.Source));
     }
 
     [Fact]
@@ -107,12 +104,12 @@ public sealed class RunHistoryStoreTests : IDisposable
         _ = store.Record(Run("s2", TestStatus.Failed));
         _ = store.Record(Run("s2", TestStatus.Skipped));
 
-        var latest = (store.GetLatestFailures()).ShouldHaveSingleItem();
-        (latest.Kind).ShouldBe(FailureKind.New);
-        (latest.Test).ShouldBe(Test);
+        var latest = Assert.Single(store.GetLatestFailures());
+        Assert.Equal(FailureKind.New, latest.Kind);
+        Assert.Equal(Test, latest.Test);
 
         _ = store.Record(Run("s3", TestStatus.Passed));
-        (store.GetLatestFailures()).ShouldBeEmpty();
+        Assert.Empty(store.GetLatestFailures());
     }
 
     [Fact]
@@ -122,9 +119,9 @@ public sealed class RunHistoryStoreTests : IDisposable
         var run = Run("s1", TestStatus.Failed);
         _ = store.Record(run);
 
-        (store.Record(run)).ShouldBeEmpty();
-        _ = ((store.GetTestHistory(Test)).ShouldHaveSingleItem().Runs).ShouldHaveSingleItem();
-        _ = (store.GetRuns()).ShouldHaveSingleItem();
+        Assert.Empty(store.Record(run));
+        _ = Assert.Single(Assert.Single(store.GetTestHistory(Test)).Runs);
+        _ = Assert.Single(store.GetRuns());
     }
 
     [Fact]
@@ -133,8 +130,8 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = Open();
         _ = store.Record(Run("s1", TestStatus.Passed, targetFramework: "net10.0"));
 
-        ((store.GetTestHistory(Test)).ShouldHaveSingleItem().Test).ShouldBe(Test + " [net10.0]");
-        (store.GetTestHistory(Test, "other")).ShouldBeEmpty();
+        Assert.Equal(Test + " [net10.0]", Assert.Single(store.GetTestHistory(Test)).Test);
+        Assert.Empty(store.GetTestHistory(Test, "other"));
     }
 
     [Fact]
@@ -150,9 +147,9 @@ public sealed class RunHistoryStoreTests : IDisposable
             [Path.Combine(Path.GetDirectoryName(_solution)!, "Renamed", "Tests.csproj")],
             Path.GetDirectoryName(_solution)!);
 
-        ((reopened.GetTestHistory(Test, ProjectId)).ShouldHaveSingleItem().ProjectId).ShouldBe(ProjectId);
-        (reopened.GetTestHistory(Test, "Renamed/Tests.csproj")).ShouldBeEmpty();
-        _ = (() => reopened.GetTestHistory(Test, "Unknown/Tests.csproj")).ShouldThrowExactly<ArgumentException>();
+        Assert.Equal(ProjectId, Assert.Single(reopened.GetTestHistory(Test, ProjectId)).ProjectId);
+        Assert.Empty(reopened.GetTestHistory(Test, "Renamed/Tests.csproj"));
+        _ = Assert.Throws<ArgumentException>(() => reopened.GetTestHistory(Test, "Unknown/Tests.csproj"));
     }
 
     [Fact]
@@ -164,10 +161,10 @@ public sealed class RunHistoryStoreTests : IDisposable
             _ = store.Record(Run($"s{i}", TestStatus.Passed));
         }
 
-        ((store.GetTestHistory(Test)).ShouldHaveSingleItem().Runs.Count).ShouldBe(RunHistoryStore.MaxEntriesPerTest);
+        Assert.Equal(RunHistoryStore.MaxEntriesPerTest, Assert.Single(store.GetTestHistory(Test)).Runs.Count);
         var runs = store.GetRuns();
-        (runs.Count).ShouldBe(RunHistoryStore.MaxStoredRuns);
-        (runs[0].RunId).ShouldBe($"run-{_sequence}");
+        Assert.Equal(RunHistoryStore.MaxStoredRuns, runs.Count);
+        Assert.Equal($"run-{_sequence}", runs[0].RunId);
     }
 
     [Fact]
@@ -183,15 +180,15 @@ public sealed class RunHistoryStoreTests : IDisposable
         }
 
         using var reopened = Open();
-        var history = (reopened.GetTestHistory(Test)).ShouldHaveSingleItem();
-        (history.Runs.Select(e => e.Status)).ShouldBe([TestStatus.Passed, TestStatus.Failed]);
-        (history.Runs.Select(e => e.Source)).ShouldBe(["s1", "s2"]);
-        var run = (reopened.GetRun(failedRunId)).ShouldBeOfType<StoredRun>();
-        (run.Summary.Failed).ShouldBe(1);
-        var result = (run.Results).ShouldHaveSingleItem();
-        (result.ErrorMessage).ShouldBe("boom");
-        (result.StackTrace).ShouldBe("at Adds()");
-        ((reopened.Record(Run("s3", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.PreExisting);
+        var history = Assert.Single(reopened.GetTestHistory(Test));
+        Assert.Equal([TestStatus.Passed, TestStatus.Failed], history.Runs.Select(e => e.Status));
+        Assert.Equal(["s1", "s2"], history.Runs.Select(e => e.Source));
+        var run = Assert.IsType<StoredRun>(reopened.GetRun(failedRunId));
+        Assert.Equal(1, run.Summary.Failed);
+        var result = Assert.Single(run.Results);
+        Assert.Equal("boom", result.ErrorMessage);
+        Assert.Equal("at Adds()", result.StackTrace);
+        Assert.Equal(FailureKind.PreExisting, Assert.Single(reopened.Record(Run("s3", TestStatus.Failed))).Kind);
     }
 
     [Fact]
@@ -217,14 +214,14 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         void AssertNames(RunHistoryStore store)
         {
-            var history = (store.GetTestHistory(Test, Project)).ShouldHaveSingleItem();
-            (history.Project).ShouldBe(Project);
-            (history.ProjectId).ShouldBe(Project);
-            ((store.GetLatestFailures()).ShouldHaveSingleItem().Project).ShouldBe(Project);
-            ((store.GetFlakyTests()).ShouldHaveSingleItem().Project).ShouldBe(Project);
-            var result = ((store.GetRun(failed.RunId)).ShouldBeOfType<StoredRun>().Results).ShouldHaveSingleItem();
-            (result.Project).ShouldBe(Project);
-            (result.ProjectId).ShouldBe(Project);
+            var history = Assert.Single(store.GetTestHistory(Test, Project));
+            Assert.Equal(Project, history.Project);
+            Assert.Equal(Project, history.ProjectId);
+            Assert.Equal(Project, Assert.Single(store.GetLatestFailures()).Project);
+            Assert.Equal(Project, Assert.Single(store.GetFlakyTests()).Project);
+            var result = Assert.Single(Assert.IsType<StoredRun>(store.GetRun(failed.RunId)).Results);
+            Assert.Equal(Project, result.Project);
+            Assert.Equal(Project, result.ProjectId);
         }
     }
 
@@ -237,29 +234,29 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         using (var store = Open())
         {
-            (((store.GetRun("legacy-run")).ShouldBeOfType<StoredRun>().Results).ShouldHaveSingleItem().Project).ShouldBe(Project);
+            Assert.Equal(Project, Assert.Single(Assert.IsType<StoredRun>(store.GetRun("legacy-run")).Results).Project);
             store.ResolveLegacyProjects([Path.Combine(Path.GetDirectoryName(_solution)!, "App.Tests", "App.Tests.csproj")],
                 Path.GetDirectoryName(_solution)!);
             store.Save();
 
-            var history = (store.GetTestHistory(Test, ProjectId)).ShouldHaveSingleItem();
-            (history.ProjectId).ShouldBe(ProjectId);
+            var history = Assert.Single(store.GetTestHistory(Test, ProjectId));
+            Assert.Equal(ProjectId, history.ProjectId);
             AssertLegacyRun(store);
         }
 
         using var reopened = Open();
         AssertLegacyRun(reopened);
-        (File.ReadAllText(location.FilePath)).Contains("\"Version\":2", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains("\"Version\":2", File.ReadAllText(location.FilePath), StringComparison.Ordinal);
 
         static void AssertLegacyRun(RunHistoryStore store)
         {
-            var run = (store.GetRun("legacy-run")).ShouldBeOfType<StoredRun>();
-            var result = (run.Results).ShouldHaveSingleItem();
-            (result.ProjectId).ShouldBe(ProjectId);
-            (result.Project).ShouldBe(Project);
-            (result.Test).ShouldBe(Test);
-            (result.Status).ShouldBe(TestStatus.Passed);
-            (result.DurationMs).ShouldBe(12.5);
+            var run = Assert.IsType<StoredRun>(store.GetRun("legacy-run"));
+            var result = Assert.Single(run.Results);
+            Assert.Equal(ProjectId, result.ProjectId);
+            Assert.Equal(Project, result.Project);
+            Assert.Equal(Test, result.Test);
+            Assert.Equal(TestStatus.Passed, result.Status);
+            Assert.Equal(12.5, result.DurationMs);
         }
     }
 
@@ -278,8 +275,8 @@ public sealed class RunHistoryStoreTests : IDisposable
             ],
             Path.GetDirectoryName(_solution)!);
 
-        (store.GetTestHistory(Test)).ShouldBeEmpty();
-        ((store.GetRun("legacy-run")).ShouldBeOfType<StoredRun>().Results).ShouldBeEmpty();
+        Assert.Empty(store.GetTestHistory(Test));
+        Assert.Empty(Assert.IsType<StoredRun>(store.GetRun("legacy-run")).Results);
     }
 
     [Fact]
@@ -288,11 +285,11 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var owner = Open();
         using var second = Open();
 
-        (owner.ReadOnly).ShouldBeFalse();
-        (second.ReadOnly).ShouldBeTrue();
+        Assert.False(owner.ReadOnly);
+        Assert.True(second.ReadOnly);
         _ = second.Record(Run("s1", TestStatus.Passed));
         second.Save();
-        (File.Exists(second.Location.FilePath)).ShouldBeFalse();
+        Assert.False(File.Exists(second.Location.FilePath));
     }
 
     [Fact]
@@ -305,12 +302,12 @@ public sealed class RunHistoryStoreTests : IDisposable
         }
 
         using var reopened = Open();
-        (reopened.GetTestHistory(Test)).ShouldBeEmpty();
+        Assert.Empty(reopened.GetTestHistory(Test));
     }
 
     [Fact]
     public void History_inside_the_worktree_is_refused() =>
-        (() => RunHistoryStore.Open(Path.Combine(Path.GetDirectoryName(_solution)!, ".history"), _solution)).ShouldThrowExactly<InvalidOperationException>();
+        Assert.Throws<InvalidOperationException>(() => RunHistoryStore.Open(Path.Combine(Path.GetDirectoryName(_solution)!, ".history"), _solution));
 
     [Fact]
     public void A_corrupt_file_starts_empty()
@@ -322,8 +319,8 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         using var store = RunHistoryStore.Open(BaseDirectory, _solution, messages.Add, _time);
 
-        (store.GetRuns()).ShouldBeEmpty();
-        (messages).Any(m => m.Contains(location.FilePath, StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Empty(store.GetRuns());
+        Assert.Contains(messages, m => m.Contains(location.FilePath, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -332,18 +329,18 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = Open();
         var run = Run("s1", TestStatus.Passed, attempts: [TestStatus.Failed], freshness: ResultFreshness.Stale);
 
-        var classification = (store.Record(run)).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(run));
 
-        (classification.Kind).ShouldBe(FailureKind.Flaky);
-        var evidence = (classification.Flakiness).ShouldBeOfType<FlakinessEvidence>();
-        (evidence.Source).ShouldBeNull();
-        ((evidence.Passed, evidence.Failed, evidence.RetryOutcomes)).ShouldBe((1, 1, 1));
-        (classification.Evidence).Contains("retries of the same build", StringComparison.Ordinal).ShouldBeTrue();
-        var history = (store.GetTestHistory(Test)).ShouldHaveSingleItem();
-        (history.Runs.Select(e => (e.Status, e.Attempt))).ShouldBe([(TestStatus.Failed, 0), (TestStatus.Passed, 1)]);
-        (history.Flaky).ShouldBeTrue();
-        var summary = (store.GetRuns()).ShouldHaveSingleItem();
-        ((summary.Retried, summary.PassedOnRetry, summary.Failed)).ShouldBe((1, 1, 0));
+        Assert.Equal(FailureKind.Flaky, classification.Kind);
+        var evidence = Assert.IsType<FlakinessEvidence>(classification.Flakiness);
+        Assert.Null(evidence.Source);
+        Assert.Equal((1, 1, 1), (evidence.Passed, evidence.Failed, evidence.RetryOutcomes));
+        Assert.Contains("retries of the same build", classification.Evidence, StringComparison.Ordinal);
+        var history = Assert.Single(store.GetTestHistory(Test));
+        Assert.Equal([(TestStatus.Failed, 0), (TestStatus.Passed, 1)], history.Runs.Select(e => (e.Status, e.Attempt)));
+        Assert.True(history.Flaky);
+        var summary = Assert.Single(store.GetRuns());
+        Assert.Equal((1, 1, 0), (summary.Retried, summary.PassedOnRetry, summary.Failed));
     }
 
     [Fact]
@@ -356,16 +353,16 @@ public sealed class RunHistoryStoreTests : IDisposable
         }
 
         using var reopened = Open();
-        var history = (reopened.GetTestHistory(Test)).ShouldHaveSingleItem();
-        (history.ProjectId).ShouldBe(ProjectId);
-        (history.Runs.Select(e => e.Attempt)).ShouldBe([0, 1, 2]);
-        var result = ((reopened.GetRun(run.RunId)).ShouldBeOfType<StoredRun>().Results).ShouldHaveSingleItem();
-        (result.ProjectId).ShouldBe(ProjectId);
-        (result.Status).ShouldBe(TestStatus.Passed);
-        var attempts = (result.Attempts).ShouldBeAssignableTo<IReadOnlyList<StoredAttempt>>();
-        (attempts.Select(a => a.Status)).ShouldBe([TestStatus.Failed, TestStatus.Failed]);
-        (attempts[0].ErrorMessage).ShouldBe("boom");
-        (reopened.GetRuns()[0].PassedOnRetry).ShouldBe(1);
+        var history = Assert.Single(reopened.GetTestHistory(Test));
+        Assert.Equal(ProjectId, history.ProjectId);
+        Assert.Equal([0, 1, 2], history.Runs.Select(e => e.Attempt));
+        var result = Assert.Single(Assert.IsType<StoredRun>(reopened.GetRun(run.RunId)).Results);
+        Assert.Equal(ProjectId, result.ProjectId);
+        Assert.Equal(TestStatus.Passed, result.Status);
+        var attempts = Assert.IsType<IReadOnlyList<StoredAttempt>>(result.Attempts, exactMatch: false);
+        Assert.Equal([TestStatus.Failed, TestStatus.Failed], attempts.Select(a => a.Status));
+        Assert.Equal("boom", attempts[0].ErrorMessage);
+        Assert.Equal(1, reopened.GetRuns()[0].PassedOnRetry);
     }
 
     [Fact]
@@ -373,13 +370,13 @@ public sealed class RunHistoryStoreTests : IDisposable
     {
         using var store = Open();
         _ = store.Record(Run("s1", TestStatus.Passed));
-        ((store.Record(Run("s2", TestStatus.Failed, attempts: [TestStatus.Failed]))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.New);
+        Assert.Equal(FailureKind.New, Assert.Single(store.Record(Run("s2", TestStatus.Failed, attempts: [TestStatus.Failed]))).Kind);
 
-        var classification = (store.Record(Run("s3", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("s3", TestStatus.Failed)));
 
-        (classification.Kind).ShouldBe(FailureKind.PreExisting);
-        (classification.Evidence).Contains("1 earlier run(s)", StringComparison.Ordinal).ShouldBeTrue();
-        ((store.GetLatestFailures()).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.PreExisting);
+        Assert.Equal(FailureKind.PreExisting, classification.Kind);
+        Assert.Contains("1 earlier run(s)", classification.Evidence, StringComparison.Ordinal);
+        Assert.Equal(FailureKind.PreExisting, Assert.Single(store.GetLatestFailures()).Kind);
     }
 
     [Fact]
@@ -390,15 +387,15 @@ public sealed class RunHistoryStoreTests : IDisposable
         _ = store.Record(Run("same", TestStatus.Passed));
         _ = store.Record(Run("other", TestStatus.Failed));
 
-        var classification = (store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("same", TestStatus.Failed)));
 
-        var evidence = (classification.Flakiness).ShouldBeOfType<FlakinessEvidence>();
-        (evidence.Source).ShouldBe("same");
-        ((evidence.Passed, evidence.Failed, evidence.RetryOutcomes)).ShouldBe((2, 1, 0));
-        (evidence.OtherWorktrees).ShouldBeEmpty();
-        (evidence.Outcomes.Count).ShouldBe(3);
-        (evidence.Outcomes[0].Status).ShouldBe(TestStatus.Failed);
-        (classification.Evidence).Contains("Passed 2 and failed 1 time(s)", StringComparison.Ordinal).ShouldBeTrue();
+        var evidence = Assert.IsType<FlakinessEvidence>(classification.Flakiness);
+        Assert.Equal("same", evidence.Source);
+        Assert.Equal((2, 1, 0), (evidence.Passed, evidence.Failed, evidence.RetryOutcomes));
+        Assert.Empty(evidence.OtherWorktrees);
+        Assert.Equal(3, evidence.Outcomes.Count);
+        Assert.Equal(TestStatus.Failed, evidence.Outcomes[0].Status);
+        Assert.Contains("Passed 2 and failed 1 time(s)", classification.Evidence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -411,16 +408,16 @@ public sealed class RunHistoryStoreTests : IDisposable
         }
 
         using var store = Open();
-        var classification = (store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("same", TestStatus.Failed)));
 
-        (classification.Kind).ShouldBe(FailureKind.Flaky);
-        var evidence = (classification.Flakiness).ShouldBeOfType<FlakinessEvidence>();
-        (evidence.OtherWorktrees).ShouldBe(["feature"]);
-        ((evidence.Passed, evidence.Failed)).ShouldBe((1, 1));
-        (evidence.Outcomes).Any(o => o.Worktree == "feature" && o.Status == TestStatus.Passed).ShouldBeTrue();
-        (classification.Evidence).Contains("other worktrees: feature", StringComparison.Ordinal).ShouldBeTrue();
-        ((store.GetTestHistory(Test)).ShouldHaveSingleItem().Flaky).ShouldBeTrue();
-        _ = (store.GetFlakyTests()).ShouldHaveSingleItem();
+        Assert.Equal(FailureKind.Flaky, classification.Kind);
+        var evidence = Assert.IsType<FlakinessEvidence>(classification.Flakiness);
+        Assert.Equal(["feature"], evidence.OtherWorktrees);
+        Assert.Equal((1, 1), (evidence.Passed, evidence.Failed));
+        Assert.Contains(evidence.Outcomes, o => o.Worktree == "feature" && o.Status == TestStatus.Passed);
+        Assert.Contains("other worktrees: feature", classification.Evidence, StringComparison.Ordinal);
+        Assert.True(Assert.Single(store.GetTestHistory(Test)).Flaky);
+        _ = Assert.Single(store.GetFlakyTests());
     }
 
     [Fact]
@@ -435,7 +432,7 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         using var store = Open();
 
-        ((store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Unknown);
+        Assert.Equal(FailureKind.Unknown, Assert.Single(store.Record(Run("same", TestStatus.Failed))).Kind);
     }
 
     [Fact]
@@ -447,17 +444,17 @@ public sealed class RunHistoryStoreTests : IDisposable
             var run = Run("same", TestStatus.Passed);
             _ = sibling.Record(run with
             {
-                Suites = [(run.Suites).ShouldHaveSingleItem() with { ProjectId = "Other/App.Tests.csproj" }],
+                Suites = [Assert.Single(run.Suites) with { ProjectId = "Other/App.Tests.csproj" }],
             });
         }
 
         using var store = Open();
-        var classification = (store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem();
+        var classification = Assert.Single(store.Record(Run("same", TestStatus.Failed)));
 
-        (classification.ProjectId).ShouldBe(ProjectId);
-        (classification.Kind).ShouldBe(FailureKind.Unknown);
-        (classification.Flakiness).ShouldBeNull();
-        (store.GetFlakyTests()).ShouldBeEmpty();
+        Assert.Equal(ProjectId, classification.ProjectId);
+        Assert.Equal(FailureKind.Unknown, classification.Kind);
+        Assert.Null(classification.Flakiness);
+        Assert.Empty(store.GetFlakyTests());
     }
 
     [Fact]
@@ -470,11 +467,11 @@ public sealed class RunHistoryStoreTests : IDisposable
         }
 
         using var store = Open();
-        ((store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Flaky);
+        Assert.Equal(FailureKind.Flaky, Assert.Single(store.Record(Run("same", TestStatus.Failed))).Kind);
 
         File.Delete(HistoryLocation.Resolve(BaseDirectory, other).FilePath);
 
-        ((store.Record(Run("same", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldNotBe(FailureKind.Flaky);
+        Assert.NotEqual(FailureKind.Flaky, Assert.Single(store.Record(Run("same", TestStatus.Failed))).Kind);
     }
 
     [Fact]
@@ -488,7 +485,7 @@ public sealed class RunHistoryStoreTests : IDisposable
 
         using var store = Open();
 
-        ((store.Record(Run("mine", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Unknown);
+        Assert.Equal(FailureKind.Unknown, Assert.Single(store.Record(Run("mine", TestStatus.Failed))).Kind);
     }
 
     [Fact]
@@ -502,10 +499,10 @@ public sealed class RunHistoryStoreTests : IDisposable
         using var store = RunHistoryStore.Open(BaseDirectory, _solution, messages.Add, _time);
         store.SaveDelay = TimeSpan.FromMinutes(10);
 
-        ((store.Record(Run("s1", TestStatus.Failed))).ShouldHaveSingleItem().Kind).ShouldBe(FailureKind.Unknown);
+        Assert.Equal(FailureKind.Unknown, Assert.Single(store.Record(Run("s1", TestStatus.Failed))).Kind);
         _ = store.GetFlakyTests();
 
-        _ = (messages).Where(m => m.Contains(location.FilePath, StringComparison.Ordinal)).ShouldHaveSingleItem();
+        _ = Assert.Single(messages, m => m.Contains(location.FilePath, StringComparison.Ordinal));
     }
 
     public void Dispose()

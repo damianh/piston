@@ -21,13 +21,13 @@ public sealed class PistonStateReadTests
             CompletedTestProjects = 2,
         });
 
-        (before.TotalTestProjects).ShouldBe(0);
-        (before.CompletedTestProjects).ShouldBe(0);
+        Assert.Equal(0, before.TotalTestProjects);
+        Assert.Equal(0, before.CompletedTestProjects);
         var after = state.Snapshot;
-        (after.TotalTestProjects).ShouldBe(4);
-        (after.CompletedTestProjects).ShouldBe(2);
-        (after.Version).ShouldBe(before.Version + 1);
-        (notifications).ShouldBe(1);
+        Assert.Equal(4, after.TotalTestProjects);
+        Assert.Equal(2, after.CompletedTestProjects);
+        Assert.Equal(before.Version + 1, after.Version);
+        Assert.Equal(1, notifications);
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class PistonStateReadTests
         _ = Parallel.For(0, 1000, _ =>
             state.Update(snapshot => snapshot with { CompletedTests = snapshot.CompletedTests + 1 }));
 
-        (state.Snapshot.CompletedTests).ShouldBe(1000);
-        (state.Snapshot.Version).ShouldBe(1000);
+        Assert.Equal(1000, state.Snapshot.CompletedTests);
+        Assert.Equal(1000, state.Snapshot.Version);
     }
 
     [Fact]
@@ -47,13 +47,13 @@ public sealed class PistonStateReadTests
         var state = new PistonState();
         var read = state.CaptureResultsRead();
 
-        (read.Available).ShouldBeTrue();
-        (read.IsCurrent).ShouldBeTrue();
+        Assert.True(read.Available);
+        Assert.True(read.IsCurrent);
         state.BeginResultsUpdate();
-        (read.IsCurrent).ShouldBeFalse();
+        Assert.False(read.IsCurrent);
         state.EndResultsUpdate();
-        (read.IsCurrent).ShouldBeFalse();
-        (state.CaptureResultsRead().IsCurrent).ShouldBeTrue();
+        Assert.False(read.IsCurrent);
+        Assert.True(state.CaptureResultsRead().IsCurrent);
     }
 
     [Fact]
@@ -63,9 +63,9 @@ public sealed class PistonStateReadTests
         state.BeginResultsUpdate();
         var read = state.CaptureResultsRead();
 
-        (read.Available).ShouldBeFalse();
+        Assert.False(read.Available);
         state.EndResultsUpdate();
-        (read.IsCurrent).ShouldBeFalse();
+        Assert.False(read.IsCurrent);
     }
 
     [Fact]
@@ -76,27 +76,27 @@ public sealed class PistonStateReadTests
         state.BeginResultsUpdate();
         state.EndResultsUpdate();
 
-        (state.CaptureResultsRead().Available).ShouldBeFalse();
+        Assert.False(state.CaptureResultsRead().Available);
         state.EndResultsUpdate();
-        (state.CaptureResultsRead().IsCurrent).ShouldBeTrue();
+        Assert.True(state.CaptureResultsRead().IsCurrent);
     }
 
     [Fact]
     public void PublicationReadAcceptsOnlyItsOwnUninterruptedUpdate()
     {
         var state = new PistonState();
-        (default(PistonState.ResultsRead).IsCurrent).ShouldBeFalse();
+        Assert.False(default(PistonState.ResultsRead).IsCurrent);
         var read = state.BeginResultsUpdateRead();
-        (read.IsCurrent).ShouldBeTrue();
+        Assert.True(read.IsCurrent);
 
         state.BeginResultsUpdate();
         state.EndResultsUpdate();
-        (read.IsCurrent).ShouldBeFalse();
+        Assert.False(read.IsCurrent);
         state.EndResultsUpdate();
 
         state.BeginResultsUpdate();
         var overlapping = state.BeginResultsUpdateRead();
-        (overlapping.Available).ShouldBeFalse();
+        Assert.False(overlapping.Available);
         state.EndResultsUpdate();
         state.EndResultsUpdate();
     }

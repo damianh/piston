@@ -36,11 +36,11 @@ public sealed class HarnessInitTests : IDisposable
         var (exitCode, output) = Run(new(Enum.Parse<Harness>(harness), Enum.Parse<InitScope>(scope),
             Write: false, Force: false));
 
-        (exitCode).ShouldBe(0);
-        (output).Contains("Dry run: nothing was written.", StringComparison.Ordinal).ShouldBeTrue();
-        (Directory.GetFileSystemEntries(_locations.RepoDirectory)).ShouldBe([]);
-        (Directory.Exists(_locations.CopilotHome)).ShouldBeFalse();
-        (Directory.Exists(_locations.ClaudeHome)).ShouldBeFalse();
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Dry run: nothing was written.", output, StringComparison.Ordinal);
+        Assert.Equal([], Directory.GetFileSystemEntries(_locations.RepoDirectory));
+        Assert.False(Directory.Exists(_locations.CopilotHome));
+        Assert.False(Directory.Exists(_locations.ClaudeHome));
     }
 
     [Fact]
@@ -52,19 +52,19 @@ public sealed class HarnessInitTests : IDisposable
 
         var (exitCode, _) = Run(new(Harness.Copilot, InitScope.User, Write: true, Force: false));
 
-        (exitCode).ShouldBe(0);
+        Assert.Equal(0, exitCode);
         var root = JsonNode.Parse(File.ReadAllText(config))!;
-        ((string?)root["mcpServers"]!["other"]!["command"]).ShouldBe("x");
-        ((int?)root["extra"]).ShouldBe(1);
+        Assert.Equal("x", (string?)root["mcpServers"]!["other"]!["command"]);
+        Assert.Equal(1, (int?)root["extra"]);
         var piston = root["mcpServers"]!["piston"]!;
-        ((string?)piston["type"]).ShouldBe("local");
-        ((string?)piston["command"]).ShouldBe("piston");
-        (piston["args"]!.AsArray().Select(a => (string?)a)).ShouldBe(["mcp"]);
-        (piston["tools"]!.AsArray().Select(a => (string?)a)).ShouldBe(["*"]);
-        (File.ReadAllBytes(Path.Combine(_locations.CopilotHome, "skills", "piston", "SKILL.md"))).ShouldBe(HarnessAssets.Skill);
+        Assert.Equal("local", (string?)piston["type"]);
+        Assert.Equal("piston", (string?)piston["command"]);
+        Assert.Equal(["mcp"], piston["args"]!.AsArray().Select(a => (string?)a));
+        Assert.Equal(["*"], piston["tools"]!.AsArray().Select(a => (string?)a));
+        Assert.Equal(HarnessAssets.Skill, File.ReadAllBytes(Path.Combine(_locations.CopilotHome, "skills", "piston", "SKILL.md")));
         foreach (var (name, content) in HarnessAssets.CanvasFiles)
         {
-            (File.ReadAllBytes(Path.Combine(_locations.CopilotHome, "extensions", "piston-dashboard", name))).ShouldBe(content);
+            Assert.Equal(content, File.ReadAllBytes(Path.Combine(_locations.CopilotHome, "extensions", "piston-dashboard", name)));
         }
     }
 
@@ -76,13 +76,15 @@ public sealed class HarnessInitTests : IDisposable
         var initScope = Enum.Parse<InitScope>(scope);
         var (exitCode, _) = Run(new(Harness.Copilot, initScope, Write: true, Force: false));
 
-        (exitCode).ShouldBe(0);
+        Assert.Equal(0, exitCode);
         var extension = initScope == InitScope.User
             ? Path.Combine(_locations.CopilotHome, "extensions", "piston-dashboard")
             : Path.Combine(_locations.RepoDirectory, ".github", "extensions", "piston-dashboard");
         const string icon = "favicon.png";
-        (File.ReadAllText(Path.Combine(extension, "extension.mjs"))).Contains($"icon: \"{icon}\"", StringComparison.Ordinal).ShouldBeTrue();
-        (File.ReadAllBytes(Path.Combine(extension, icon))).ShouldBe(File.ReadAllBytes(Path.Combine(RepositoryRoot(), "src", "Piston.Web", "wwwroot", icon)));
+        Assert.Contains($"icon: \"{icon}\"", File.ReadAllText(Path.Combine(extension, "extension.mjs")), StringComparison.Ordinal);
+        Assert.Equal(
+            File.ReadAllBytes(Path.Combine(RepositoryRoot(), "src", "Piston.Web", "wwwroot", icon)),
+            File.ReadAllBytes(Path.Combine(extension, icon)));
     }
 
     [Fact]
@@ -94,10 +96,10 @@ public sealed class HarnessInitTests : IDisposable
 
         var (exitCode, output) = Run(options);
 
-        (exitCode).ShouldBe(0);
-        (output).Contains("created", StringComparison.Ordinal).ShouldBeFalse();
-        (output).Contains("unchanged", StringComparison.Ordinal).ShouldBeTrue();
-        (Snapshot(_locations.CopilotHome)).ShouldBe(before);
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("created", output, StringComparison.Ordinal);
+        Assert.Contains("unchanged", output, StringComparison.Ordinal);
+        Assert.Equal(before, Snapshot(_locations.CopilotHome));
     }
 
     [Fact]
@@ -111,18 +113,18 @@ public sealed class HarnessInitTests : IDisposable
 
         var (exitCode, output) = Run(new(Harness.Copilot, InitScope.User, Write: true, Force: false));
 
-        (exitCode).ShouldBe(1);
-        (output).Contains("skipped", StringComparison.Ordinal).ShouldBeTrue();
-        (File.ReadAllText(skill)).ShouldBe("my edits");
-        ((string?)JsonNode.Parse(File.ReadAllText(config))!["mcpServers"]!["piston"]!["command"]).ShouldBe("/opt/piston");
-        (File.Exists(Path.Combine(_locations.CopilotHome, "extensions", "piston-dashboard", "extension.mjs"))).ShouldBeTrue();
+        Assert.Equal(1, exitCode);
+        Assert.Contains("skipped", output, StringComparison.Ordinal);
+        Assert.Equal("my edits", File.ReadAllText(skill));
+        Assert.Equal("/opt/piston", (string?)JsonNode.Parse(File.ReadAllText(config))!["mcpServers"]!["piston"]!["command"]);
+        Assert.True(File.Exists(Path.Combine(_locations.CopilotHome, "extensions", "piston-dashboard", "extension.mjs")));
 
         (exitCode, output) = Run(new(Harness.Copilot, InitScope.User, Write: true, Force: true));
 
-        (exitCode).ShouldBe(0);
-        (output).Contains("overwritten", StringComparison.Ordinal).ShouldBeTrue();
-        (File.ReadAllBytes(skill)).ShouldBe(HarnessAssets.Skill);
-        ((string?)JsonNode.Parse(File.ReadAllText(config))!["mcpServers"]!["piston"]!["command"]).ShouldBe("piston");
+        Assert.Equal(0, exitCode);
+        Assert.Contains("overwritten", output, StringComparison.Ordinal);
+        Assert.Equal(HarnessAssets.Skill, File.ReadAllBytes(skill));
+        Assert.Equal("piston", (string?)JsonNode.Parse(File.ReadAllText(config))!["mcpServers"]!["piston"]!["command"]);
     }
 
     [Theory]
@@ -137,9 +139,9 @@ public sealed class HarnessInitTests : IDisposable
 
         var (exitCode, output) = Run(new(Harness.Claude, InitScope.Repo, Write: true, Force: true));
 
-        (exitCode).ShouldBe(1);
-        (output).Contains("invalid", StringComparison.Ordinal).ShouldBeTrue();
-        (File.ReadAllText(config)).ShouldBe(content);
+        Assert.Equal(1, exitCode);
+        Assert.Contains("invalid", output, StringComparison.Ordinal);
+        Assert.Equal(content, File.ReadAllText(config));
     }
 
     [Fact]
@@ -148,7 +150,7 @@ public sealed class HarnessInitTests : IDisposable
         _ = Run(new(Harness.Claude, InitScope.Repo, Write: true, Force: false));
 
         var piston = JsonNode.Parse(File.ReadAllText(Path.Combine(_locations.RepoDirectory, ".mcp.json")))!["mcpServers"]!["piston"]!;
-        (piston["args"]!.AsArray().Select(a => (string?)a)).ShouldBe(["mcp"]);
+        Assert.Equal(["mcp"], piston["args"]!.AsArray().Select(a => (string?)a));
     }
 
     [Fact]
@@ -169,10 +171,10 @@ public sealed class HarnessInitTests : IDisposable
 
         var (exitCode, _) = Run(new(Harness.Copilot, InitScope.User, Write: true, Force: false));
 
-        (exitCode).ShouldBe(0);
-        (new FileInfo(link).LinkTarget).ShouldBe(real);
-        (JsonNode.Parse(File.ReadAllText(real))!["mcpServers"]!["piston"]).ShouldNotBeNull();
-        (File.GetUnixFileMode(real)).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(real, new FileInfo(link).LinkTarget);
+        Assert.NotNull(JsonNode.Parse(File.ReadAllText(real))!["mcpServers"]!["piston"]);
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(real));
     }
 
     [Fact]
@@ -180,9 +182,10 @@ public sealed class HarnessInitTests : IDisposable
     {
         var (exitCode, output) = Run(new(Harness.Claude, InitScope.User, Write: true, Force: false));
 
-        (exitCode).ShouldBe(0);
-        (output).Contains("claude mcp add --scope user --transport stdio piston -- piston mcp", StringComparison.Ordinal).ShouldBeTrue();
-        (Directory.GetFiles(_root, "*", SearchOption.AllDirectories)).ShouldBe([Path.Combine(_locations.ClaudeHome, "skills", "piston", "SKILL.md")]);
+        Assert.Equal(0, exitCode);
+        Assert.Contains("claude mcp add --scope user --transport stdio piston -- piston mcp", output, StringComparison.Ordinal);
+        Assert.Equal([Path.Combine(_locations.ClaudeHome, "skills", "piston", "SKILL.md")],
+            Directory.GetFiles(_root, "*", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -191,17 +194,17 @@ public sealed class HarnessInitTests : IDisposable
         var (copilotExit, _) = Run(new(Harness.Copilot, InitScope.Repo, Write: true, Force: false));
         var (claudeExit, claudeOutput) = Run(new(Harness.Claude, InitScope.Repo, Write: true, Force: false));
 
-        (copilotExit).ShouldBe(0);
-        (claudeExit).ShouldBe(0);
-        (claudeOutput).Contains("unchanged", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(0, copilotExit);
+        Assert.Equal(0, claudeExit);
+        Assert.Contains("unchanged", claudeOutput, StringComparison.Ordinal);
         var repo = _locations.RepoDirectory;
         var piston = JsonNode.Parse(File.ReadAllText(Path.Combine(repo, ".mcp.json")))!["mcpServers"]!["piston"]!;
-        ((string?)piston["type"]).ShouldBe("stdio");
-        (File.Exists(Path.Combine(repo, ".github", "skills", "piston", "SKILL.md"))).ShouldBeTrue();
-        (File.Exists(Path.Combine(repo, ".github", "extensions", "piston-dashboard", "extension.mjs"))).ShouldBeTrue();
-        (File.Exists(Path.Combine(repo, ".claude", "skills", "piston", "SKILL.md"))).ShouldBeTrue();
-        (Directory.Exists(_locations.CopilotHome)).ShouldBeFalse();
-        (Directory.Exists(_locations.ClaudeHome)).ShouldBeFalse();
+        Assert.Equal("stdio", (string?)piston["type"]);
+        Assert.True(File.Exists(Path.Combine(repo, ".github", "skills", "piston", "SKILL.md")));
+        Assert.True(File.Exists(Path.Combine(repo, ".github", "extensions", "piston-dashboard", "extension.mjs")));
+        Assert.True(File.Exists(Path.Combine(repo, ".claude", "skills", "piston", "SKILL.md")));
+        Assert.False(Directory.Exists(_locations.CopilotHome));
+        Assert.False(Directory.Exists(_locations.ClaudeHome));
     }
 
     [Fact]
@@ -213,11 +216,11 @@ public sealed class HarnessInitTests : IDisposable
             .Select(Path.GetFileName)
             .Order(StringComparer.Ordinal);
 
-        (HarnessAssets.CanvasFiles.Select(f => f.Name)).ShouldBe(expected);
-        (HarnessAssets.CanvasFiles).Any(f => f.Name == "extension.mjs").ShouldBeTrue();
+        Assert.Equal(expected, HarnessAssets.CanvasFiles.Select(f => f.Name));
+        Assert.Contains(HarnessAssets.CanvasFiles, f => f.Name == "extension.mjs");
         foreach (var (name, content) in HarnessAssets.CanvasFiles)
         {
-            (content).ShouldBe(File.ReadAllBytes(Path.Combine(extension, name)));
+            Assert.Equal(File.ReadAllBytes(Path.Combine(extension, name)), content);
         }
     }
 
@@ -226,8 +229,8 @@ public sealed class HarnessInitTests : IDisposable
     {
         var skill = System.Text.Encoding.UTF8.GetString(HarnessAssets.Skill);
 
-        (skill).StartsWith("---", StringComparison.Ordinal).ShouldBeTrue();
-        (skill).Contains("name: piston", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.StartsWith("---", skill, StringComparison.Ordinal);
+        Assert.Contains("name: piston", skill, StringComparison.Ordinal);
     }
 
     private (int ExitCode, string Output) Run(InitOptions options)

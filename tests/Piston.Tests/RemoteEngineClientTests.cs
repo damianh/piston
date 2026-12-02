@@ -42,12 +42,12 @@ public sealed class RemoteEngineClientTests
         var summary = new CoverageFileSummary(path, "Lib", lineCount, lineCount, 0, 0, false, false, "hash", 1, DateTimeOffset.UnixEpoch);
         engine.CoverageReport = new CoverageReportSnapshot([summary]);
         engine.FileCoverage[path] = new FileCoverageSnapshot(summary, Enumerable.Range(1, lineCount).Select(n => new LineCoverage(n, 1)).ToArray());
-        (CoverageExporter.TryParseFormat(format, out var exportFormat)).ShouldBeTrue();
+        Assert.True(CoverageExporter.TryParseFormat(format, out var exportFormat));
         var expected = CoverageExporter.Export(engine, exportFormat)!;
         var oversizedResponse = JsonRpcSerializer.Serialize(new JsonRpcResponse("1",
             System.Text.Json.JsonSerializer.SerializeToNode(new CoverageExportDto(
                 format, CoverageExporter.FileName(exportFormat), expected.Content, 1, 0), JsonRpcSerializer.Options)));
-        (oversizedResponse.Length > MessageFramer.DefaultMaxMessageSize).ShouldBeTrue();
+        Assert.True(oversizedResponse.Length > MessageFramer.DefaultMaxMessageSize);
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         cts.CancelAfter(TimeSpan.FromSeconds(60));
@@ -59,14 +59,14 @@ public sealed class RemoteEngineClientTests
             await client.ConnectAsync(cts.Token);
             var export = await client.ExportCoverageAsync(format).WaitAsync(cts.Token);
 
-            (export).ShouldNotBeNull();
-            (export.Content).ShouldBe(expected.Content);
-            (export.FileCount).ShouldBe(1);
-            (export.NextOffset).ShouldBeNull();
-            (export.ExportId).ShouldBeNull();
-            (client.ConnectionState).ShouldBe(ConnectionState.Connected);
+            Assert.NotNull(export);
+            Assert.Equal(expected.Content, export.Content);
+            Assert.Equal(1, export.FileCount);
+            Assert.Null(export.NextOffset);
+            Assert.Null(export.ExportId);
+            Assert.Equal(ConnectionState.Connected, client.ConnectionState);
             await client.ForceRunAsync().WaitAsync(cts.Token);
-            (engine.ForceRunCalled).ShouldBeTrue();
+            Assert.True(engine.ForceRunCalled);
         }
         finally
         {
@@ -87,7 +87,7 @@ public sealed class RemoteEngineClientTests
             null, null, null, false, false, null, 0, 0, null);
         client.PublishSnapshot(snapshot);
 
-        (await snapshotTask).ShouldBeSameAs(snapshot);
+        Assert.Same(snapshot, await snapshotTask);
     }
 
     // ── Connect → CurrentSnapshot populated ──────────────────────────────────
@@ -107,7 +107,7 @@ public sealed class RemoteEngineClientTests
         // Wait for snapshot
         await WaitForConditionAsync(() => client.CurrentSnapshot is not null, TimeSpan.FromSeconds(5));
 
-        (client.CurrentSnapshot).ShouldNotBeNull();
+        Assert.NotNull(client.CurrentSnapshot);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -133,7 +133,7 @@ public sealed class RemoteEngineClientTests
 
         await client.ForceRunAsync();
 
-        (engine.ForceRunCalled).ShouldBeTrue();
+        Assert.True(engine.ForceRunCalled);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -157,7 +157,7 @@ public sealed class RemoteEngineClientTests
         var client = new RemoteEngineClient(pipeName);
         await client.ConnectAsync(cts.Token);
 
-        (await client.GetDaemonInfoAsync(_ct)).ShouldBe(info);
+        Assert.Equal(info, await client.GetDaemonInfoAsync(_ct));
         await client.ShutdownDaemonAsync();
         await shutdown.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
 
@@ -177,8 +177,8 @@ public sealed class RemoteEngineClientTests
         var client = new RemoteEngineClient(pipeName);
         await client.ConnectAsync(cts.Token);
 
-        _ = await (client.GetDaemonInfoAsync).ShouldThrowExactlyAsync<InvalidOperationException>();
-        _ = await (client.ShutdownDaemonAsync).ShouldThrowExactlyAsync<InvalidOperationException>();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(client.GetDaemonInfoAsync);
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(client.ShutdownDaemonAsync);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -214,7 +214,7 @@ public sealed class RemoteEngineClientTests
             () => Volatile.Read(ref stateChangeFired) > countBefore,
             TimeSpan.FromSeconds(5));
 
-        (stateChangeFired > countBefore).ShouldBeTrue();
+        Assert.True(stateChangeFired > countBefore);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -293,7 +293,7 @@ public sealed class RemoteEngineClientTests
 
         // Wait for initial snapshot
         await WaitForConditionAsync(() => client.CurrentSnapshot is not null, TimeSpan.FromSeconds(5));
-        (client.ConnectionState).ShouldBe(ConnectionState.Connected);
+        Assert.Equal(ConnectionState.Connected, client.ConnectionState);
 
         // Shut down first server
         await router1Cts.CancelAsync();
@@ -314,8 +314,8 @@ public sealed class RemoteEngineClientTests
             () => client.ConnectionState == ConnectionState.Connected,
             TimeSpan.FromSeconds(15));
 
-        (client.ConnectionState).ShouldBe(ConnectionState.Connected);
-        (client.CurrentSnapshot).ShouldNotBeNull();
+        Assert.Equal(ConnectionState.Connected, client.ConnectionState);
+        Assert.NotNull(client.CurrentSnapshot);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -364,9 +364,9 @@ public sealed class RemoteEngineClientTests
             () => stateSequence.Contains(ConnectionState.Connected),
             TimeSpan.FromSeconds(15));
 
-        (stateSequence).ShouldContain(ConnectionState.Disconnected);
-        (stateSequence).ShouldContain(ConnectionState.Reconnecting);
-        (stateSequence).ShouldContain(ConnectionState.Connected);
+        Assert.Contains(ConnectionState.Disconnected, stateSequence);
+        Assert.Contains(ConnectionState.Reconnecting, stateSequence);
+        Assert.Contains(ConnectionState.Connected, stateSequence);
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -400,7 +400,8 @@ public sealed class RemoteEngineClientTests
             TimeSpan.FromSeconds(5));
 
         // Attempting to send a command while not connected should throw
-        _ = await (() => client.ForceRunAsync()).ShouldThrowExactlyAsync<InvalidOperationException>();
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => client.ForceRunAsync());
 
         await cts.CancelAsync();
         await client.DisposeAsync();
@@ -418,7 +419,7 @@ public sealed class RemoteEngineClientTests
 
             await Task.Delay(50);
         }
-        throw new InvalidOperationException("Condition was not met within timeout.");
+        Assert.Fail("Condition was not met within timeout.");
     }
 
     // ── Stub engine ───────────────────────────────────────────────────────────

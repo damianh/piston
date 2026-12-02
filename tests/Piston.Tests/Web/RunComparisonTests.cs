@@ -33,13 +33,13 @@ public sealed class RunComparisonTests
 
         var comparison = RunComparison.Compare(before, after);
 
-        (comparison.NewFailures.Select(e => e.Test)).ShouldBe(["A.Breaks", "A.New", "A.WasSkipped"]);
-        (comparison.Fixed.Select(e => e.Test)).ShouldBe(["A.Heals"]);
-        (comparison.StillFailing.Select(e => e.Test)).ShouldBe(["A.StillBroken"]);
-        (comparison.Added.Select(e => e.Test)).ShouldBe(["A.New"]);
-        (comparison.Missing.Select(e => e.Test)).ShouldBe(["A.Gone"]);
-        (comparison.Added[0].Before).ShouldBeNull();
-        (comparison.IsEmpty).ShouldBeFalse();
+        Assert.Equal(["A.Breaks", "A.New", "A.WasSkipped"], comparison.NewFailures.Select(e => e.Test));
+        Assert.Equal(["A.Heals"], comparison.Fixed.Select(e => e.Test));
+        Assert.Equal(["A.StillBroken"], comparison.StillFailing.Select(e => e.Test));
+        Assert.Equal(["A.New"], comparison.Added.Select(e => e.Test));
+        Assert.Equal(["A.Gone"], comparison.Missing.Select(e => e.Test));
+        Assert.Null(comparison.Added[0].Before);
+        Assert.False(comparison.IsEmpty);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public sealed class RunComparisonTests
 
         var slow = RunComparison.Compare(before, after).NewlySlow;
 
-        (slow.Select(e => e.Test)).ShouldBe(["A.Tripled", "A.Doubled"]);
-        (slow[0].DeltaMs).ShouldBe(800);
+        Assert.Equal(["A.Tripled", "A.Doubled"], slow.Select(e => e.Test));
+        Assert.Equal(800, slow[0].DeltaMs);
     }
 
     [Fact]
@@ -72,11 +72,11 @@ public sealed class RunComparisonTests
 
         var comparison = RunComparison.Compare(before, after);
 
-        ((comparison.NewFailures).ShouldHaveSingleItem().Project).ShouldBe("B.Tests");
-        (comparison.Missing).ShouldBeEmpty();
+        Assert.Equal("B.Tests", Assert.Single(comparison.NewFailures).Project);
+        Assert.Empty(comparison.Missing);
     }
 
     [Fact]
     public void IdenticalRunsHaveNoDifferences() =>
-        (RunComparison.Compare(Run("r1", Result("A.One", "Passed")), Run("r2", Result("A.One", "Passed"))).IsEmpty).ShouldBeTrue();
+        Assert.True(RunComparison.Compare(Run("r1", Result("A.One", "Passed")), Run("r2", Result("A.One", "Passed"))).IsEmpty);
 }

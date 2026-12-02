@@ -29,7 +29,7 @@ public sealed class ChangeDiffModelTests
     [InlineData("added", null, false)]
     [InlineData("context", "uncovered", false)]
     public void OnlyAddedLinesNoPassingTestProvesAreUnproven(string kind, string? verdict, bool expected) =>
-        (ChangeDiffModel.IsUnproven(new DiffLineDto(kind, null, 1, "x", verdict))).ShouldBe(expected);
+        Assert.Equal(expected, ChangeDiffModel.IsUnproven(new DiffLineDto(kind, null, 1, "x", verdict)));
 
     [Fact]
     public void UnprovenLinesFollowFileAndLineOrderAndOnlyUnprovenHunksAreVisible()
@@ -38,9 +38,11 @@ public sealed class ChangeDiffModelTests
         var unproven = Hunk(Added(5, "uncovered"), Added(6, "unknown"));
         var files = new[] { File("A.cs", proven, unproven), File("B.cs", Hunk(Added(2, "coveredOnlyByFailing"))) };
 
-        (ChangeDiffModel.UnprovenLines(files)).ShouldBe([new ChangeLineRef("A.cs", 5), new ChangeLineRef("A.cs", 6), new ChangeLineRef("B.cs", 2)]);
-        (ChangeDiffModel.VisibleHunks(files[0], onlyUnproven: true)).ShouldBe([unproven]);
-        (ChangeDiffModel.VisibleHunks(files[0], onlyUnproven: false)).ShouldBe([proven, unproven]);
+        Assert.Equal(
+            [new ChangeLineRef("A.cs", 5), new ChangeLineRef("A.cs", 6), new ChangeLineRef("B.cs", 2)],
+            ChangeDiffModel.UnprovenLines(files));
+        Assert.Equal([unproven], ChangeDiffModel.VisibleHunks(files[0], onlyUnproven: true));
+        Assert.Equal([proven, unproven], ChangeDiffModel.VisibleHunks(files[0], onlyUnproven: false));
     }
 
     [Fact]
@@ -48,8 +50,8 @@ public sealed class ChangeDiffModelTests
     {
         var file = File("A.cs") with { Totals = new ChangedLineTotalsDto(3, 2, 0, 0, 0, 1), HunksOmitted = true };
 
-        (ChangeDiffModel.HasUnproven(file)).ShouldBeTrue();
-        (ChangeDiffModel.HasUnproven(file with { Totals = new ChangedLineTotalsDto(3, 2, 0, 0, 1, 0) })).ShouldBeFalse();
+        Assert.True(ChangeDiffModel.HasUnproven(file));
+        Assert.False(ChangeDiffModel.HasUnproven(file with { Totals = new ChangedLineTotalsDto(3, 2, 0, 0, 1, 0) }));
     }
 
     [Fact]
@@ -58,15 +60,15 @@ public sealed class ChangeDiffModelTests
         string[] order = ["A.cs", "B.cs"];
         ChangeLineRef[] lines = [new("A.cs", 5), new("A.cs", 9), new("B.cs", 2)];
 
-        (ChangeDiffModel.Step(lines, null, forward: true, order)).ShouldBe(lines[0]);
-        (ChangeDiffModel.Step(lines, null, forward: false, order)).ShouldBe(lines[2]);
-        (ChangeDiffModel.Step(lines, lines[0], forward: true, order)).ShouldBe(lines[1]);
-        (ChangeDiffModel.Step(lines, lines[2], forward: true, order)).ShouldBe(lines[0]);
-        (ChangeDiffModel.Step(lines, lines[0], forward: false, order)).ShouldBe(lines[2]);
-        (ChangeDiffModel.Step(lines, new("A.cs", 7), forward: true, order)).ShouldBe(lines[1]);
-        (ChangeDiffModel.Step(lines, new("A.cs", 7), forward: false, order)).ShouldBe(lines[0]);
-        (ChangeDiffModel.Step(lines, new("B.cs", 50), forward: true, order)).ShouldBe(lines[0]);
-        (ChangeDiffModel.Step([], lines[0], forward: true, order)).ShouldBeNull();
+        Assert.Equal(lines[0], ChangeDiffModel.Step(lines, null, forward: true, order));
+        Assert.Equal(lines[2], ChangeDiffModel.Step(lines, null, forward: false, order));
+        Assert.Equal(lines[1], ChangeDiffModel.Step(lines, lines[0], forward: true, order));
+        Assert.Equal(lines[0], ChangeDiffModel.Step(lines, lines[2], forward: true, order));
+        Assert.Equal(lines[2], ChangeDiffModel.Step(lines, lines[0], forward: false, order));
+        Assert.Equal(lines[1], ChangeDiffModel.Step(lines, new("A.cs", 7), forward: true, order));
+        Assert.Equal(lines[0], ChangeDiffModel.Step(lines, new("A.cs", 7), forward: false, order));
+        Assert.Equal(lines[0], ChangeDiffModel.Step(lines, new("B.cs", 50), forward: true, order));
+        Assert.Null(ChangeDiffModel.Step([], lines[0], forward: true, order));
     }
 
     [Fact]
@@ -86,9 +88,9 @@ public sealed class ChangeDiffModelTests
 
         var result = ChangeDiffModel.TestsForLine(tests, 5);
 
-        (result.Credited.Select(t => t.TestFqn)).ShouldBe(["A.Test", "B.Test", "A.Class", "Z.Run"]);
-        (result.Outdated.Select(t => t.TestFqn)).ShouldBe(["Old.Test"]);
-        (ChangeDiffModel.TestsForLine(tests, 200).Credited).ShouldBeEmpty();
+        Assert.Equal(["A.Test", "B.Test", "A.Class", "Z.Run"], result.Credited.Select(t => t.TestFqn));
+        Assert.Equal(["Old.Test"], result.Outdated.Select(t => t.TestFqn));
+        Assert.Empty(ChangeDiffModel.TestsForLine(tests, 200).Credited);
     }
 
     [Fact]
@@ -106,9 +108,9 @@ public sealed class ChangeDiffModelTests
 
         var result = ChangeDiffModel.TestsForLine(tests, 5, "outdatedEvidence");
 
-        (result.Credited.Select(t => t.TestFqn)).ShouldBe(["Current"]);
-        (result.Outdated.Select(t => t.TestFqn)).ShouldBe(["OldElsewhere", "OldHere"]);
-        (ChangeDiffModel.TestsForLine(tests, 5).Outdated.Select(t => t.TestFqn)).ShouldBe(["OldHere"]);
+        Assert.Equal(["Current"], result.Credited.Select(t => t.TestFqn));
+        Assert.Equal(["OldElsewhere", "OldHere"], result.Outdated.Select(t => t.TestFqn));
+        Assert.Equal(["OldHere"], ChangeDiffModel.TestsForLine(tests, 5).Outdated.Select(t => t.TestFqn));
     }
 
     [Fact]
@@ -121,11 +123,11 @@ public sealed class ChangeDiffModelTests
 
         var tokens = ChangeDiffModel.Highlight(hunk);
 
-        (tokens.Count).ShouldBe(3);
-        (tokens.Select(t => string.Concat(t.Select(s => s.Text)))).ShouldBe(hunk.Lines.Select(l => l.Text));
-        (tokens[1][0].Kind).ShouldBe(SourceTokenKind.Comment);
-        (tokens[1]).Any(t => t.Kind == SourceTokenKind.Keyword && t.Text == "var").ShouldBeTrue();
-        (tokens[2]).Any(t => t.Kind == SourceTokenKind.Keyword && t.Text == "var").ShouldBeTrue();
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(hunk.Lines.Select(l => l.Text), tokens.Select(t => string.Concat(t.Select(s => s.Text))));
+        Assert.Equal(SourceTokenKind.Comment, tokens[1][0].Kind);
+        Assert.Contains(tokens[1], t => t.Kind == SourceTokenKind.Keyword && t.Text == "var");
+        Assert.Contains(tokens[2], t => t.Kind == SourceTokenKind.Keyword && t.Text == "var");
     }
 
     [Theory]
@@ -136,20 +138,17 @@ public sealed class ChangeDiffModelTests
     [InlineData("staged", "x", "working", null)]
     [InlineData(null, null, "working", null)]
     public void RequestSendsARefOnlyForBranchAndRange(string? @base, string? baseRef, string expectedBase, string? expectedRef) =>
-        (ChangeDiffModel.Request(@base, baseRef)).ShouldBe((expectedBase, expectedRef));
+        Assert.Equal((expectedBase, expectedRef), ChangeDiffModel.Request(@base, baseRef));
 
     [Fact]
     public void EveryVerdictHasADistinctStyleAndLinesWithoutOneAreUnmarked()
     {
         var styles = ChangeDiffModel.Verdicts.Select(ChangeDiffModel.Style).ToList();
 
-        (styles.Select(s => s.Glyph).Distinct().Count()).ShouldBe(styles.Count);
-        foreach (var s in styles)
-{
-    (s.Glyph).ShouldNotBeEmpty();
-};
-        (ChangeDiffModel.Style(null).Glyph).ShouldBe("");
-        (ChangeDiffModel.Style(null).RowClass).ShouldBe("");
+        Assert.Equal(styles.Count, styles.Select(s => s.Glyph).Distinct().Count());
+        Assert.All(styles, s => Assert.NotEmpty(s.Glyph));
+        Assert.Equal("", ChangeDiffModel.Style(null).Glyph);
+        Assert.Equal("", ChangeDiffModel.Style(null).RowClass);
     }
 
     [Fact]
@@ -157,10 +156,12 @@ public sealed class ChangeDiffModelTests
     {
         var link = DashboardLink.Parse("?pistonCanvas=1&owner=a%3Ab&tab=Coverage&mode=changes&base=range&ref=HEAD%7E3..HEAD");
 
-        (link).ShouldBe(new DashboardLink("coverage", CoverageMode.Changes, "range", "HEAD~3..HEAD") { IsCanvas = true });
-        (DashboardLink.Parse("tab=cov%20erage&mode=1&base=staged&ref=" + new string('x', 201))).ShouldBe(new DashboardLink(null, null, null, null));
-        (DashboardLink.Parse("ref=a%0Ab&mode=%ZZ")).ShouldBe(new DashboardLink(null, null, null, null));
-        (DashboardLink.Parse(null)).ShouldBe(new DashboardLink(null, null, null, null));
+        Assert.Equal(new DashboardLink("coverage", CoverageMode.Changes, "range", "HEAD~3..HEAD") { IsCanvas = true }, link);
+        Assert.Equal(
+            new DashboardLink(null, null, null, null),
+            DashboardLink.Parse("tab=cov%20erage&mode=1&base=staged&ref=" + new string('x', 201)));
+        Assert.Equal(new DashboardLink(null, null, null, null), DashboardLink.Parse("ref=a%0Ab&mode=%ZZ"));
+        Assert.Equal(new DashboardLink(null, null, null, null), DashboardLink.Parse(null));
     }
 
     [Theory]
@@ -178,12 +179,14 @@ public sealed class ChangeDiffModelTests
     {
         var link = DashboardLink.Parse(query);
 
-        (link.IsCanvas).ShouldBe(isCanvas);
-        (link.Tabs.Contains(DashboardTab.Machine)).ShouldBe(!isCanvas);
-        (link.SelectTab(DashboardTab.Machine)).ShouldBe(isCanvas ? DashboardTab.Tests : DashboardTab.Machine);
-        (link.Tabs).ShouldBe(isCanvas
+        Assert.Equal(isCanvas, link.IsCanvas);
+        Assert.Equal(!isCanvas, link.Tabs.Contains(DashboardTab.Machine));
+        Assert.Equal(isCanvas ? DashboardTab.Tests : DashboardTab.Machine, link.SelectTab(DashboardTab.Machine));
+        Assert.Equal(
+            isCanvas
                 ? [DashboardTab.Tests, DashboardTab.Coverage, DashboardTab.Queue, DashboardTab.Runs, DashboardTab.Timeline]
-                : new[] { DashboardTab.Tests, DashboardTab.Coverage, DashboardTab.Queue, DashboardTab.Runs, DashboardTab.Timeline, DashboardTab.Machine });
+                : new[] { DashboardTab.Tests, DashboardTab.Coverage, DashboardTab.Queue, DashboardTab.Runs, DashboardTab.Timeline, DashboardTab.Machine },
+            link.Tabs);
     }
 
     [Theory]
@@ -198,7 +201,7 @@ public sealed class ChangeDiffModelTests
     [InlineData("?pistonCanvas=1&tab=tests&mode=changes", DashboardTab.Tests)]
     [InlineData("?pistonCanvas=1&tab=unknown", DashboardTab.Tests)]
     public void InitialTabRespectsPresentationScopeAndDeepLinks(string query, DashboardTab expected) =>
-        (DashboardLink.Parse(query).InitialTab).ShouldBe(expected);
+        Assert.Equal(expected, DashboardLink.Parse(query).InitialTab);
 
     [Fact]
     public void ApplyingALinkSetsTheChangesView()
@@ -206,12 +209,12 @@ public sealed class ChangeDiffModelTests
         var view = new ViewState();
 
         view.ApplyLink(DashboardLink.Parse("mode=changes&ref=main"));
-        ((view.CoverageMode, view.ChangeBase, view.ChangeBaseRef)).ShouldBe((CoverageMode.Changes, "branch", "main"));
+        Assert.Equal((CoverageMode.Changes, "branch", "main"), (view.CoverageMode, view.ChangeBase, view.ChangeBaseRef));
 
         view.ApplyLink(DashboardLink.Parse("base=working&ref=main"));
-        ((view.ChangeBase, view.ChangeBaseRef)).ShouldBe(("working", (string?)null));
+        Assert.Equal(("working", (string?)null), (view.ChangeBase, view.ChangeBaseRef));
 
         view.ApplyLink(DashboardLink.Parse("tab=tests"));
-        ((view.CoverageMode, view.ChangeBase)).ShouldBe((CoverageMode.Changes, "working"));
+        Assert.Equal((CoverageMode.Changes, "working"), (view.CoverageMode, view.ChangeBase));
     }
 }

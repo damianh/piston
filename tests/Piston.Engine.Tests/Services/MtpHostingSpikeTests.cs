@@ -29,8 +29,8 @@ public sealed class MtpHostingSpikeTests
         var strategy = new ProcessTestExecutionStrategy(new TrxResultParser());
 
         // MTP v2 projects are just .csproj files — CanExecute is path-agnostic
-        (strategy.CanExecute("SomeMtpProject.csproj")).ShouldBeTrue();
-        (strategy.CanExecute("/path/to/mtp-v2-test-project.csproj")).ShouldBeTrue();
+        Assert.True(strategy.CanExecute("SomeMtpProject.csproj"));
+        Assert.True(strategy.CanExecute("/path/to/mtp-v2-test-project.csproj"));
     }
 
     /// <summary>
@@ -49,8 +49,8 @@ public sealed class MtpHostingSpikeTests
         var strategy = new ProcessTestExecutionStrategy(new TrxResultParser());
 
         // ProcessTestExecutionStrategy is the only strategy — CanExecute is always true.
-        (strategy.CanExecute(string.Empty)).ShouldBeTrue();
-        (strategy is ITestExecutionStrategy).ShouldBeTrue();
+        Assert.True(strategy.CanExecute(string.Empty));
+        Assert.True(strategy is ITestExecutionStrategy);
     }
 
     /// <summary>
@@ -68,8 +68,8 @@ public sealed class MtpHostingSpikeTests
         var request = new ProjectTestRequest("hypothetical-mtp-project.csproj", null, false);
         var result = await strategy.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        (result).ShouldNotBeNull();
-        (result.Suites).ShouldBeEmpty();
-        (result.Crashed).ShouldBeFalse();
+        Assert.NotNull(result);
+        Assert.Empty(result.Suites);
+        Assert.False(result.Crashed);
     }
 }

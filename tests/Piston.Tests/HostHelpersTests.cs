@@ -23,7 +23,7 @@ public sealed class HostHelpersTests : IDisposable
 
         var result = HostHelpers.ResolveSolution(new FileInfo(explicitPath), _root);
 
-        (result.SolutionPath).ShouldBe(explicitPath);
+        Assert.Equal(explicitPath, result.SolutionPath);
     }
 
     [Theory]
@@ -39,9 +39,9 @@ public sealed class HostHelpersTests : IDisposable
 
         var result = HostHelpers.ResolveSolution(null, _root);
 
-        (result.SolutionPath).ShouldBe(configuredPath);
-        (result.Config.PipeName).ShouldBe("configured-pipe");
-        (result.Config.Stdio).ShouldBeTrue();
+        Assert.Equal(configuredPath, result.SolutionPath);
+        Assert.Equal("configured-pipe", result.Config.PipeName);
+        Assert.True(result.Config.Stdio);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class HostHelpersTests : IDisposable
         var path = WriteSolution(Path.Combine("nested", "Configured.slnx"));
         WriteConfig("nested/Configured.slnx");
 
-        (HostHelpers.ResolveSolutionPath(null, _root)).ShouldBe(path);
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(null, _root));
     }
 
     [Fact]
@@ -59,10 +59,10 @@ public sealed class HostHelpersTests : IDisposable
         _ = WriteSolution("Discovered.slnx");
         WriteConfig("nested/Missing.slnx");
 
-        var error = (() => HostHelpers.ResolveSolutionPath(null, _root)).ShouldThrowExactly<InvalidOperationException>();
+        var error = Assert.Throws<InvalidOperationException>(() => HostHelpers.ResolveSolutionPath(null, _root));
 
-        (error.Message).ShouldContain(Path.Combine(_root, ".piston.json"));
-        (error.Message).ShouldContain(Path.Combine(_root, "nested", "Missing.slnx"));
+        Assert.Contains(Path.Combine(_root, ".piston.json"), error.Message);
+        Assert.Contains(Path.Combine(_root, "nested", "Missing.slnx"), error.Message);
     }
 
     [Theory]
@@ -74,9 +74,9 @@ public sealed class HostHelpersTests : IDisposable
         _ = WriteSolution("Wrong.csproj");
         WriteConfig(value);
 
-        var error = (() => HostHelpers.ResolveSolutionPath(null, _root)).ShouldThrowExactly<InvalidOperationException>();
+        var error = Assert.Throws<InvalidOperationException>(() => HostHelpers.ResolveSolutionPath(null, _root));
 
-        (error.Message).ShouldContain(".piston.json");
+        Assert.Contains(".piston.json", error.Message);
     }
 
     [Fact]
@@ -85,10 +85,10 @@ public sealed class HostHelpersTests : IDisposable
         _ = WriteSolution("Discovered.slnx");
         File.WriteAllText(Path.Combine(_root, ".piston.json"), "{ malformed");
 
-        var error = (() => HostHelpers.ResolveSolutionPath(null, _root)).ShouldThrowExactly<InvalidOperationException>();
+        var error = Assert.Throws<InvalidOperationException>(() => HostHelpers.ResolveSolutionPath(null, _root));
 
-        (error.Message).ShouldContain("Could not load configuration");
-        (error.Message).ShouldContain(".piston.json");
+        Assert.Contains("Could not load configuration", error.Message);
+        Assert.Contains(".piston.json", error.Message);
     }
 
     [Theory]
@@ -102,15 +102,15 @@ public sealed class HostHelpersTests : IDisposable
 
         var result = HostHelpers.ResolveSolution(null, _root);
 
-        (result.SolutionPath).ShouldBe(path);
-        (result.Config.DebounceMs).ShouldBe(500);
+        Assert.Equal(path, result.SolutionPath);
+        Assert.Equal(500, result.Config.DebounceMs);
     }
 
     [Fact]
     public void NoConfigFallsBackToUniqueDiscovery()
     {
         var path = WriteSolution("Discovered.slnx");
-        (HostHelpers.ResolveSolutionPath(null, _root)).ShouldBe(path);
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(null, _root));
     }
 
     [Fact]
@@ -123,22 +123,24 @@ public sealed class HostHelpersTests : IDisposable
 
         var path = WriteSolution("App.slnx");
         var cwd = @"\\?\" + _root;
-        (HostHelpers.ResolveSolutionPath(new FileInfo(@"\\?\" + path))).ShouldBe(path);
-        (HostHelpers.ResolveSolutionPath(null, cwd)).ShouldBe(path);
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(new FileInfo(@"\\?\" + path)));
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(null, cwd));
         _ = Directory.CreateDirectory(Path.Combine(_root, "nested", "inner"));
         WriteConfig(@"nested\inner\..\..\App.slnx");
-        (HostHelpers.ResolveSolutionPath(null, cwd)).ShouldBe(path);
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(null, cwd));
         WriteConfig(@"\\?\" + path);
-        (HostHelpers.ResolveSolutionPath(null, cwd)).ShouldBe(path);
+        Assert.Equal(path, HostHelpers.ResolveSolutionPath(null, cwd));
     }
 
     [Fact]
     public void DiscoveryStillRejectsMissingOrAmbiguousSolutions()
     {
-        ((() => HostHelpers.ResolveSolutionPath(null, _root)).ShouldThrowExactly<InvalidOperationException>().Message).ShouldContain("No .sln");
+        Assert.Contains("No .sln", Assert.Throws<InvalidOperationException>(
+            () => HostHelpers.ResolveSolutionPath(null, _root)).Message);
         _ = WriteSolution("First.slnx");
         _ = WriteSolution("Second.sln");
-        ((() => HostHelpers.ResolveSolutionPath(null, _root)).ShouldThrowExactly<InvalidOperationException>().Message).ShouldContain("Multiple solution files");
+        Assert.Contains("Multiple solution files", Assert.Throws<InvalidOperationException>(
+            () => HostHelpers.ResolveSolutionPath(null, _root)).Message);
     }
 
     [Fact]
@@ -146,9 +148,11 @@ public sealed class HostHelpersTests : IDisposable
     {
         WriteConfig("Configured.slnx");
         _ = WriteSolution("Configured.slnx");
-        ((() => HostHelpers.ResolveSolutionPath(new FileInfo(Path.Combine(_root, "Missing.slnx")), _root)).ShouldThrowExactly<InvalidOperationException>().Message).ShouldContain("Solution file not found");
+        Assert.Contains("Solution file not found", Assert.Throws<InvalidOperationException>(
+            () => HostHelpers.ResolveSolutionPath(new FileInfo(Path.Combine(_root, "Missing.slnx")), _root)).Message);
         var wrongPath = WriteSolution("Wrong.csproj");
-        ((() => HostHelpers.ResolveSolutionPath(new FileInfo(wrongPath), _root)).ShouldThrowExactly<InvalidOperationException>().Message).ShouldContain("Expected a .sln");
+        Assert.Contains("Expected a .sln", Assert.Throws<InvalidOperationException>(
+            () => HostHelpers.ResolveSolutionPath(new FileInfo(wrongPath), _root)).Message);
     }
 
     [Theory]
@@ -164,12 +168,12 @@ public sealed class HostHelpersTests : IDisposable
         var solution = WriteSolution("App.slnx");
         var (resolved, config) = HostHelpers.ResolveSolution(new FileInfo(solution), _root);
 
-        var ex = (() => HostHelpers.BuildOptions(resolved, 0, null, false, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions(resolved, 0, null, false, 0, config));
 
-        (ex.Message).ShouldContain("execution.memoryMb");
-        (ex.Message).ShouldContain(configPath);
-        (ex.Message).ShouldContain("Remove");
-        (File.ReadAllText(configPath)).ShouldBe(json);
+        Assert.Contains("execution.memoryMb", ex.Message);
+        Assert.Contains(configPath, ex.Message);
+        Assert.Contains("Remove", ex.Message);
+        Assert.Equal(json, File.ReadAllText(configPath));
     }
 
     [Fact]
@@ -179,11 +183,11 @@ public sealed class HostHelpersTests : IDisposable
         File.WriteAllText(configPath, """{"execution":{"memoryMb":2048}}""");
         var solution = WriteSolution("App.slnx");
         var config = HostHelpers.LoadConfig(_root);
-        _ = (() => HostHelpers.BuildOptions(solution, 0, null, false, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        _ = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions(solution, 0, null, false, 0, config));
 
         File.WriteAllText(configPath, "{}");
         var recovered = HostHelpers.LoadConfig(_root);
-        (HostHelpers.BuildOptions(solution, 0, null, false, 0, recovered).SolutionPath).ShouldBe(solution);
+        Assert.Equal(solution, HostHelpers.BuildOptions(solution, 0, null, false, 0, recovered).SolutionPath);
     }
 
     [Fact]
@@ -192,10 +196,10 @@ public sealed class HostHelpersTests : IDisposable
         var configPath = Path.Combine(_root, ".piston.json");
         _ = Directory.CreateDirectory(configPath);
 
-        var error = (() => HostHelpers.LoadConfig(_root)).ShouldThrowExactly<InvalidOperationException>();
+        var error = Assert.Throws<InvalidOperationException>(() => HostHelpers.LoadConfig(_root));
 
-        (error.Message).ShouldContain(configPath);
-        (error.Message).ShouldContain("Could not load configuration");
+        Assert.Contains(configPath, error.Message);
+        Assert.Contains("Could not load configuration", error.Message);
     }
 
     [Fact]
@@ -203,9 +207,9 @@ public sealed class HostHelpersTests : IDisposable
     {
         var options = new PistonOptions { SolutionPath = "/w/App.slnx" };
 
-        (options.CoverageEnabled).ShouldBeTrue();
-        (options.ImpactBackfill).ShouldBe(ImpactBackfillMode.Test);
-        (options.BackfillConcurrency).ShouldBe(0);
+        Assert.True(options.CoverageEnabled);
+        Assert.Equal(ImpactBackfillMode.Test, options.ImpactBackfill);
+        Assert.Equal(0, options.BackfillConcurrency);
     }
 
     [Theory]
@@ -224,8 +228,8 @@ public sealed class HostHelpersTests : IDisposable
 
         var options = HostHelpers.BuildOptions("/w/App.slnx", 0, null, cli, 0, config);
 
-        (options.CoverageEnabled).ShouldBe(expected);
-        (options.ImpactBackfill).ShouldBe(expected ? ImpactBackfillMode.Test : ImpactBackfillMode.Off);
+        Assert.Equal(expected, options.CoverageEnabled);
+        Assert.Equal(expected ? ImpactBackfillMode.Test : ImpactBackfillMode.Off, options.ImpactBackfill);
     }
 
     [Theory]
@@ -239,8 +243,8 @@ public sealed class HostHelpersTests : IDisposable
         var config = HostHelpers.LoadConfig(_root);
         var options = HostHelpers.BuildOptions("/w/App.slnx", 0, null, null, 0, config);
 
-        (config.CoverageEnabled).ShouldBe(configured);
-        (options.CoverageEnabled).ShouldBe(configured);
+        Assert.Equal(configured, config.CoverageEnabled);
+        Assert.Equal(configured, options.CoverageEnabled);
     }
 
     [Theory]
@@ -255,7 +259,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { ImpactBackfill = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, coverage, 0, config).ImpactBackfill).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, coverage, 0, config).ImpactBackfill);
     }
 
     [Theory]
@@ -266,7 +270,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { BackfillParallelism = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config).BackfillConcurrency).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config).BackfillConcurrency);
     }
 
     [Fact]
@@ -274,9 +278,9 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { BackfillParallelism = -1 };
 
-        var ex = (() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config));
 
-        (ex.Message).ShouldContain("backfillParallelism");
+        Assert.Contains("backfillParallelism", ex.Message);
     }
 
     [Theory]
@@ -286,9 +290,9 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { ImpactBackfill = configured };
 
-        var ex = (() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, true, 0, config));
 
-        (ex.Message).ShouldContain("impactBackfill");
+        Assert.Contains("impactBackfill", ex.Message);
     }
 
     [Theory]
@@ -302,7 +306,7 @@ public sealed class HostHelpersTests : IDisposable
 
         var options = HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config);
 
-        (options.HangThreshold).ShouldBe(expectedSeconds is { } s ? TimeSpan.FromSeconds(s) : null);
+        Assert.Equal(expectedSeconds is { } s ? TimeSpan.FromSeconds(s) : null, options.HangThreshold);
     }
 
     [Fact]
@@ -312,7 +316,7 @@ public sealed class HostHelpersTests : IDisposable
             "/w/App.slnx", 0, null, false, 0, new Piston.Hosting.Configuration.PistonConfig(),
             testTimeoutProvider: () => TimeSpan.FromMinutes(5));
 
-        (options.TestTimeoutProvider!()).ShouldBe(TimeSpan.FromMinutes(5));
+        Assert.Equal(TimeSpan.FromMinutes(5), options.TestTimeoutProvider!());
     }
 
     [Fact]
@@ -323,9 +327,9 @@ public sealed class HostHelpersTests : IDisposable
 
         _ = HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config, warn: warnings.Add);
 
-        var warning = (warnings).ShouldHaveSingleItem();
-        (warning).ShouldContain("testTimeout");
-        (warning).ShouldContain("Settings");
+        var warning = Assert.Single(warnings);
+        Assert.Contains("testTimeout", warning);
+        Assert.Contains("Settings", warning);
     }
 
     [Theory]
@@ -336,7 +340,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { History = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).HistoryEnabled).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).HistoryEnabled);
     }
 
     [Theory]
@@ -347,7 +351,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { PersistResults = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).PersistResults).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).PersistResults);
     }
 
     [Theory]
@@ -358,7 +362,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { ExpressSlots = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).ExpressSlots).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).ExpressSlots);
     }
 
     [Fact]
@@ -366,8 +370,8 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { ExpressSlots = -1 };
 
-        var error = (() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config)).ShouldThrowExactly<InvalidOperationException>();
-        (error.Message).ShouldContain("expressSlots");
+        var error = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config));
+        Assert.Contains("expressSlots", error.Message);
     }
 
     [Theory]
@@ -378,7 +382,7 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { RetryFailures = configured };
 
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).RetryFailedTests).ShouldBe(expected);
+        Assert.Equal(expected, HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).RetryFailedTests);
     }
 
     [Theory]
@@ -388,9 +392,9 @@ public sealed class HostHelpersTests : IDisposable
     {
         var config = new Piston.Hosting.Configuration.PistonConfig { RetryFailures = configured };
 
-        var ex = (() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config));
 
-        (ex.Message).ShouldContain("retryFailures");
+        Assert.Contains("retryFailures", ex.Message);
     }
 
     [Fact]
@@ -408,14 +412,14 @@ public sealed class HostHelpersTests : IDisposable
         var config = HostHelpers.LoadConfig(_root);
         var rules = HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config).TestResourceRules;
 
-        (rules.Count).ShouldBe(2);
-        (rules[0].Projects).ShouldBe("tests/**/*.IntegrationTests.csproj");
-        (rules[0].Exclusive).ShouldBe(["port:5432", "container:pg"]);
-        (rules[0].Isolation).ShouldBe(Piston.Engine.Execution.TestResourceIsolation.None);
-        (rules[0].Containers).ShouldBeNull();
-        (rules[1].Containers).ShouldBe(false);
-        (rules[1].Exclusive).ShouldBeEmpty();
-        (HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, new()).TestResourceRules).ShouldBeEmpty();
+        Assert.Equal(2, rules.Count);
+        Assert.Equal("tests/**/*.IntegrationTests.csproj", rules[0].Projects);
+        Assert.Equal(["port:5432", "container:pg"], rules[0].Exclusive);
+        Assert.Equal(Piston.Engine.Execution.TestResourceIsolation.None, rules[0].Isolation);
+        Assert.Null(rules[0].Containers);
+        Assert.Equal(false, rules[1].Containers);
+        Assert.Empty(rules[1].Exclusive);
+        Assert.Empty(HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, new()).TestResourceRules);
     }
 
     public static TheoryDataRow<string, string>[] MalformedTestResourceCases =>
@@ -442,9 +446,9 @@ public sealed class HostHelpersTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_root, ".piston.json"), json);
 
-        var ex = (() => HostHelpers.LoadConfig(_root)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.LoadConfig(_root));
 
-        (ex.Message).Contains(expected, StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains(expected, ex.Message, StringComparison.Ordinal);
     }
 
     public static TheoryDataRow<string, string>[] InvalidTestResourceCases =>
@@ -466,9 +470,9 @@ public sealed class HostHelpersTests : IDisposable
         File.WriteAllText(Path.Combine(_root, ".piston.json"), json);
         var config = HostHelpers.LoadConfig(_root);
 
-        var ex = (() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config)).ShouldThrowExactly<InvalidOperationException>();
+        var ex = Assert.Throws<InvalidOperationException>(() => HostHelpers.BuildOptions("/w/App.slnx", 0, null, false, 0, config));
 
-        (ex.Message).Contains(expected, StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Contains(expected, ex.Message, StringComparison.Ordinal);
     }
 
     private string WriteSolution(string relativePath)

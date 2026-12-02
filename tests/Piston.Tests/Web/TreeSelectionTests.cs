@@ -51,12 +51,12 @@ public sealed class TreeSelectionTests
     {
         var selection = new TreeSelection();
 
-        (selection.Toggle("a")).ShouldBeTrue();
-        (selection.Toggle("b")).ShouldBeTrue();
-        (selection.Toggle("a")).ShouldBeFalse();
+        Assert.True(selection.Toggle("a"));
+        Assert.True(selection.Toggle("b"));
+        Assert.False(selection.Toggle("a"));
 
-        (selection.Contains("a")).ShouldBeFalse();
-        (selection.Contains("b")).ShouldBeTrue();
+        Assert.False(selection.Contains("a"));
+        Assert.True(selection.Contains("b"));
     }
 
     [Fact]
@@ -67,10 +67,10 @@ public sealed class TreeSelectionTests
         selection.Select(rows[3].Key);
 
         selection.ExtendTo(rows, rows[1].Key);
-        (selection.Resolve(Tree())).SequenceEqual([rows[1].Node, rows[2].Node, rows[3].Node], NodeByLabel).ShouldBeTrue();
+        Assert.Equal([rows[1].Node, rows[2].Node, rows[3].Node], selection.Resolve(Tree()), NodeByLabel);
 
         selection.ExtendTo(rows, rows[0].Key);
-        (selection.Count).ShouldBe(4);
+        Assert.Equal(4, selection.Count);
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class TreeSelectionTests
 
         selection.ExtendTo(rows, rows[2].Key);
 
-        (selection.Count).ShouldBe(1);
-        (selection.Anchor).ShouldBe(rows[2].Key);
+        Assert.Equal(1, selection.Count);
+        Assert.Equal(rows[2].Key, selection.Anchor);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class TreeSelectionTests
         var expanded = Tree();
         expanded[0].Children[0].IsExpanded = true;
 
-        (collapsed.Select(r => r.Key)).ShouldBe(TreeRow.Flatten(expanded).Select(r => r.Key));
+        Assert.Equal(TreeRow.Flatten(expanded).Select(r => r.Key), collapsed.Select(r => r.Key));
     }
 
     [Fact]
@@ -104,12 +104,12 @@ public sealed class TreeSelectionTests
         selection.Select(hidden);
         _ = selection.Toggle(all[0].Key);
 
-        (selection.Resolve(Tree()).Select(n => n.Label)).ShouldBe(["A.Tests", "One"]);
+        Assert.Equal(["A.Tests", "One"], selection.Resolve(Tree()).Select(n => n.Label));
 
         selection.Prune([Project("B.Tests", true, Test("N.Three", "B.Tests"))]);
 
-        (selection.Count).ShouldBe(0);
-        (selection.Anchor).ShouldBeNull();
+        Assert.Equal(0, selection.Count);
+        Assert.Null(selection.Anchor);
     }
 
     [Fact]
@@ -119,8 +119,8 @@ public sealed class TreeSelectionTests
 
         var command = TreeSelection.RunFor([tree[1], tree[0]]);
 
-        (command!.ProjectIds).ShouldBe(["A.Tests", "B.Tests"]);
-        (command.Tests).ShouldBeNull();
+        Assert.Equal(["A.Tests", "B.Tests"], command!.ProjectIds);
+        Assert.Null(command.Tests);
     }
 
     [Fact]
@@ -131,8 +131,8 @@ public sealed class TreeSelectionTests
 
         var command = TreeSelection.RunFor([ns, ns.Children[0], tree[1]]);
 
-        (command!.ProjectIds).ShouldBe(["A.Tests", "B.Tests"]);
-        (command.Tests).ShouldBe(["N.One", "N.Two", "N.Three"]);
+        Assert.Equal(["A.Tests", "B.Tests"], command!.ProjectIds);
+        Assert.Equal(["N.One", "N.Two", "N.Three"], command.Tests);
     }
 
     [Fact]
@@ -142,9 +142,9 @@ public sealed class TreeSelectionTests
 
         var command = TreeSelection.RunFor(tree, failedOnly: true);
 
-        (command!.ProjectIds).ShouldBe(["A.Tests"]);
-        (command.Tests).ShouldBe(["N.One"]);
-        (TreeSelection.RunFor([tree[1]], failedOnly: true)).ShouldBeNull();
+        Assert.Equal(["A.Tests"], command!.ProjectIds);
+        Assert.Equal(["N.One"], command.Tests);
+        Assert.Null(TreeSelection.RunFor([tree[1]], failedOnly: true));
     }
 
     [Fact]
@@ -152,8 +152,8 @@ public sealed class TreeSelectionTests
     {
         var tree = Tree();
 
-        (TreeSelection.TestCount([.. tree, tree[0].Children[0].Children[1]])).ShouldBe(3);
-        (TreeSelection.TestCount(tree, failedOnly: true)).ShouldBe(1);
+        Assert.Equal(3, TreeSelection.TestCount([.. tree, tree[0].Children[0].Children[1]]));
+        Assert.Equal(1, TreeSelection.TestCount(tree, failedOnly: true));
     }
 
     [Fact]
@@ -163,8 +163,9 @@ public sealed class TreeSelectionTests
 
         var items = TreeContextMenu.ItemsFor(tree, canRun: true);
 
-        (items.Select(i => i.Label)).ShouldBe(["Run 3 tests", "Run 1 failed", "Copy names", "Expand all below", "Collapse all below"]);
-        (TreeContextMenu.ItemsFor([tree[1]], canRun: true)).Any(i => i.Action == TreeMenuAction.RunFailed).ShouldBeFalse();
+        Assert.Equal(["Run 3 tests", "Run 1 failed", "Copy names", "Expand all below", "Collapse all below"],
+            items.Select(i => i.Label));
+        Assert.DoesNotContain(TreeContextMenu.ItemsFor([tree[1]], canRun: true), i => i.Action == TreeMenuAction.RunFailed);
     }
 
     [Fact]
@@ -175,9 +176,9 @@ public sealed class TreeSelectionTests
 
         var items = TreeContextMenu.ItemsFor(tests, canRun: true);
 
-        (items.Select(i => i.Label)).ShouldBe(["Run 2 tests", "Run 1 failed", "Copy names", "Copy full names"]);
-        (TreeContextMenu.CopyText(tests, fullName: false)).ShouldBe("One\nThree");
-        (TreeContextMenu.CopyText(tests, fullName: true)).ShouldBe("N.One\nN.Three");
+        Assert.Equal(["Run 2 tests", "Run 1 failed", "Copy names", "Copy full names"], items.Select(i => i.Label));
+        Assert.Equal("One\nThree", TreeContextMenu.CopyText(tests, fullName: false));
+        Assert.Equal("N.One\nN.Three", TreeContextMenu.CopyText(tests, fullName: true));
     }
 
     [Fact]
@@ -187,8 +188,8 @@ public sealed class TreeSelectionTests
 
         var items = TreeContextMenu.ItemsFor([test], canRun: true);
 
-        (items.Select(i => i.Label)).ShouldBe(["Run test", "Copy name", "Copy full name"]);
-        (TreeContextMenu.CopyText([test], fullName: true)).ShouldBe("N.Three");
+        Assert.Equal(["Run test", "Copy name", "Copy full name"], items.Select(i => i.Label));
+        Assert.Equal("N.Three", TreeContextMenu.CopyText([test], fullName: true));
     }
 
     [Fact]
@@ -196,14 +197,12 @@ public sealed class TreeSelectionTests
     {
         var items = TreeContextMenu.ItemsFor(Tree(), canRun: false);
 
-        foreach (var i in items.Where(i => i.Action is TreeMenuAction.Run or TreeMenuAction.RunFailed))
-{
-    {
-            (i.Enabled).ShouldBeFalse();
-            (i.Hint).ShouldBe(TreeContextMenu.UnavailableHint);
-        }
-};
-        (items.Single(i => i.Action == TreeMenuAction.CopyName).Enabled).ShouldBeTrue();
+        Assert.All(items.Where(i => i.Action is TreeMenuAction.Run or TreeMenuAction.RunFailed), i =>
+        {
+            Assert.False(i.Enabled);
+            Assert.Equal(TreeContextMenu.UnavailableHint, i.Hint);
+        });
+        Assert.True(items.Single(i => i.Action == TreeMenuAction.CopyName).Enabled);
     }
 
     [Fact]
@@ -219,13 +218,13 @@ public sealed class TreeSelectionTests
         };
         var selected = Project("two/Tests.csproj", true);
 
-        (TreeContextMenu.RunningProjectPath([selected], statuses, solution)).ShouldBe(second);
+        Assert.Equal(second, TreeContextMenu.RunningProjectPath([selected], statuses, solution));
         var items = TreeContextMenu.ItemsFor([selected], false, statuses, solution);
-        ((items).Where(i => i.Action == TreeMenuAction.StopProject).ShouldHaveSingleItem().Enabled).ShouldBeTrue();
+        Assert.True(Assert.Single(items, i => i.Action == TreeMenuAction.StopProject).Enabled);
 
         statuses[second] = ProjectRunStatusDto.Completed;
-        (TreeContextMenu.RunningProjectPath([selected], statuses, solution)).ShouldBeNull();
-        (TreeContextMenu.ItemsFor([selected], false, statuses, solution)).Any(i => i.Action == TreeMenuAction.StopProject).ShouldBeFalse();
+        Assert.Null(TreeContextMenu.RunningProjectPath([selected], statuses, solution));
+        Assert.DoesNotContain(TreeContextMenu.ItemsFor([selected], false, statuses, solution), i => i.Action == TreeMenuAction.StopProject);
     }
 
     [Fact]
@@ -239,8 +238,8 @@ public sealed class TreeSelectionTests
         };
         var test = Test("N.One", "A.csproj", TestStatusDto.Running);
 
-        (TreeContextMenu.RunningProjectPath([test], statuses, solution)).ShouldBeNull();
-        (TreeContextMenu.RunningProjectPath([Project("A.csproj", true), Project("B.csproj", true)], statuses, solution)).ShouldBeNull();
+        Assert.Null(TreeContextMenu.RunningProjectPath([test], statuses, solution));
+        Assert.Null(TreeContextMenu.RunningProjectPath([Project("A.csproj", true), Project("B.csproj", true)], statuses, solution));
     }
 
     [Theory]
@@ -253,7 +252,7 @@ public sealed class TreeSelectionTests
     public void StopProject_MatchesNamespaceVariantsButSendsTheOriginalPath(string solution, string path, string id)
     {
         var statuses = new Dictionary<string, ProjectRunStatusDto> { [path] = ProjectRunStatusDto.Running };
-        (TreeContextMenu.RunningProjectPath([Project(id, true)], statuses, solution)).ShouldBe(path);
+        Assert.Equal(path, TreeContextMenu.RunningProjectPath([Project(id, true)], statuses, solution));
     }
 
     [Fact]
@@ -264,8 +263,8 @@ public sealed class TreeSelectionTests
 
         TreeContextMenu.SetExpandedBelow(tree[0], expanded: true, n => changed.Add(n.Label));
 
-        (tree[0].Children[0].IsExpanded).ShouldBeTrue();
-        (changed).ShouldBe(["A.Tests", "N"]);
+        Assert.True(tree[0].Children[0].IsExpanded);
+        Assert.Equal(["A.Tests", "N"], changed);
     }
 
     private static readonly IEqualityComparer<TestNode> NodeByLabel =

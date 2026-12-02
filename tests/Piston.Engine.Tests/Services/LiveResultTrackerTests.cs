@@ -19,12 +19,12 @@ public sealed class LiveResultTrackerTests
 
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Running, "Ns.C.M"));
 
-        var suite = (tracker.Snapshot()).ShouldHaveSingleItem();
-        (suite.Name).ShouldBe("MyProject.Tests");
-        var test = (suite.Tests).ShouldHaveSingleItem();
-        (test.FullyQualifiedName).ShouldBe("Ns.C.M");
-        (test.DisplayName).ShouldBe("M");
-        (test.Status).ShouldBe(TestStatus.Running);
+        var suite = Assert.Single(tracker.Snapshot());
+        Assert.Equal("MyProject.Tests", suite.Name);
+        var test = Assert.Single(suite.Tests);
+        Assert.Equal("Ns.C.M", test.FullyQualifiedName);
+        Assert.Equal("M", test.DisplayName);
+        Assert.Equal(TestStatus.Running, test.Status);
     }
 
     [Fact]
@@ -36,7 +36,9 @@ public sealed class LiveResultTrackerTests
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Running, "Ns.C2.M"));
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Failed, "Ns.C1.M"));
 
-        (Results(tracker)).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.Failed, ["Ns.C2.M"] = TestStatus.Running });
+        Assert.Equal(
+            new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.Failed, ["Ns.C2.M"] = TestStatus.Running },
+            Results(tracker));
     }
 
     [Fact]
@@ -49,7 +51,7 @@ public sealed class LiveResultTrackerTests
         // The collector's end event does not override the console result.
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Failed, "Ns.C.M"));
 
-        (Results(tracker)).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Passed });
+        Assert.Equal(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Passed }, Results(tracker));
     }
 
     [Fact]
@@ -60,7 +62,7 @@ public sealed class LiveResultTrackerTests
         _ = tracker.ApplyConsoleResult("M", TestStatus.Passed);
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Running, "Ns.C.M"));
 
-        (Results(tracker)).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Passed });
+        Assert.Equal(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Passed }, Results(tracker));
     }
 
     [Fact]
@@ -70,10 +72,12 @@ public sealed class LiveResultTrackerTests
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Running, "Ns.C1.M"));
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Running, "Ns.C2.M"));
 
-        (tracker.ApplyConsoleResult("M", TestStatus.Passed)).ShouldBeFalse();
+        Assert.False(tracker.ApplyConsoleResult("M", TestStatus.Passed));
         _ = tracker.ApplyCollectorEvent(new LiveTestEvent("M", TestStatus.Passed, "Ns.C2.M"));
 
-        (Results(tracker)).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.Running, ["Ns.C2.M"] = TestStatus.Passed });
+        Assert.Equal(
+            new Dictionary<string, TestStatus> { ["Ns.C1.M"] = TestStatus.Running, ["Ns.C2.M"] = TestStatus.Passed },
+            Results(tracker));
     }
 
     [Fact]
@@ -83,6 +87,6 @@ public sealed class LiveResultTrackerTests
 
         _ = tracker.ApplyConsoleResult("Ns.C.M", TestStatus.Failed);
 
-        (Results(tracker)).ShouldBe(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Failed });
+        Assert.Equal(new Dictionary<string, TestStatus> { ["Ns.C.M"] = TestStatus.Failed }, Results(tracker));
     }
 }

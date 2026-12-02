@@ -49,14 +49,15 @@ public sealed class CoverageCommandTests : IDisposable
         var json = JsonSerializer.SerializeToNode(snapshot, JsonRpcSerializer.Options)!;
         var roundTrip = JsonSerializer.Deserialize<StateSnapshotNotification>(json.ToJsonString(), JsonRpcSerializer.Options)!;
 
-        (json["coverageError"]!.GetValue<string>()).ShouldBe("storage unavailable");
+        Assert.Equal("storage unavailable", json["coverageError"]!.GetValue<string>());
         var projects = json["projectCoverage"]!.AsArray();
-        (projects.Select(project => project!["projectPath"]!.GetValue<string>())).ShouldBe(["/repo/A.Tests.csproj", "/repo/B.Tests.csproj", "/repo/Z.Tests.csproj"]);
-        (projects.Select(project => project!["status"]!.GetValue<string>())).ShouldBe(["failed", "unknown", "measured"]);
-        (projects[0]!["message"]!.GetValue<string>()).ShouldBe("Bad report.");
-        (projects[0]!["runId"]!.GetValue<string>()).ShouldBe("run-bad");
-        (roundTrip.ProjectCoverage).ShouldBe(snapshot.ProjectCoverage);
-        (roundTrip.CoverageError).ShouldBe("storage unavailable");
+        Assert.Equal(["/repo/A.Tests.csproj", "/repo/B.Tests.csproj", "/repo/Z.Tests.csproj"],
+            projects.Select(project => project!["projectPath"]!.GetValue<string>()));
+        Assert.Equal(["failed", "unknown", "measured"], projects.Select(project => project!["status"]!.GetValue<string>()));
+        Assert.Equal("Bad report.", projects[0]!["message"]!.GetValue<string>());
+        Assert.Equal("run-bad", projects[0]!["runId"]!.GetValue<string>());
+        Assert.Equal(snapshot.ProjectCoverage, roundTrip.ProjectCoverage);
+        Assert.Equal("storage unavailable", roundTrip.CoverageError);
     }
 
     [Fact]
@@ -66,8 +67,8 @@ public sealed class CoverageCommandTests : IDisposable
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.CoverageGetSummary, null, _ct);
 
-        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
-        (result["files"]!.AsArray()).ShouldBeEmpty();
+        Assert.False(result!["enabled"]!.GetValue<bool>());
+        Assert.Empty(result["files"]!.AsArray());
     }
 
     [Fact]
@@ -83,13 +84,13 @@ public sealed class CoverageCommandTests : IDisposable
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.CoverageGetSummary, null, _ct);
 
-        (result!["enabled"]!.GetValue<bool>()).ShouldBeTrue();
-        (result["linesTotal"]!.GetValue<int>()).ShouldBe(14);
-        (result["linesCovered"]!.GetValue<int>()).ShouldBe(9);
-        (result["branchesCovered"]!.GetValue<int>()).ShouldBe(6);
+        Assert.True(result!["enabled"]!.GetValue<bool>());
+        Assert.Equal(14, result["linesTotal"]!.GetValue<int>());
+        Assert.Equal(9, result["linesCovered"]!.GetValue<int>());
+        Assert.Equal(6, result["branchesCovered"]!.GetValue<int>());
         var files = result["files"]!.AsArray();
-        (files[0]!["relativePath"]!.GetValue<string>()).ShouldBe("src/A.cs");
-        (files[1]!["isStale"]!.GetValue<bool>()).ShouldBeTrue();
+        Assert.Equal("src/A.cs", files[0]!["relativePath"]!.GetValue<string>());
+        Assert.True(files[1]!["isStale"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -107,11 +108,11 @@ public sealed class CoverageCommandTests : IDisposable
         var result = await dispatcher.HandleCommandAsync(
             ProtocolMethods.CoverageGetForFile, JsonNode.Parse("""{"filePath":"A.cs","includeSource":true}"""), _ct);
 
-        (result!["filePath"]!.GetValue<string>()).ShouldBe(path);
+        Assert.Equal(path, result!["filePath"]!.GetValue<string>());
         var statuses = result["lines"]!.AsArray().Select(l => l!["status"]!.GetValue<string>());
-        (statuses).ShouldBe(["partial", "covered", "uncovered"]);
-        (result["summary"]!["relativePath"]!.GetValue<string>()).ShouldBe("A.cs");
-        (result["source"]![1]!.GetValue<string>()).ShouldBe("  y();");
+        Assert.Equal(["partial", "covered", "uncovered"], statuses);
+        Assert.Equal("A.cs", result["summary"]!["relativePath"]!.GetValue<string>());
+        Assert.Equal("  y();", result["source"]![1]!.GetValue<string>());
     }
 
     [Fact]
@@ -140,9 +141,9 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetForFile,
             new JsonObject { ["filePath"] = "A.cs", ["includeSource"] = true }, _ct);
 
-        (result!["summary"]).ShouldNotBeNull();
-        _ = (result["lines"]!.AsArray()).ShouldHaveSingleItem();
-        (result["source"]).ShouldBeNull();
+        Assert.NotNull(result!["summary"]);
+        _ = Assert.Single(result["lines"]!.AsArray());
+        Assert.Null(result["source"]);
     }
 
     [Theory]
@@ -169,9 +170,9 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetForFile,
             new JsonObject { ["filePath"] = "A.cs", ["includeSource"] = true }, _ct);
 
-        (result!["summary"]).ShouldNotBeNull();
-        _ = (result["lines"]!.AsArray()).ShouldHaveSingleItem();
-        (result["source"]).ShouldBeNull();
+        Assert.NotNull(result!["summary"]);
+        _ = Assert.Single(result["lines"]!.AsArray());
+        Assert.Null(result["source"]);
     }
 
     [Fact]
@@ -182,9 +183,9 @@ public sealed class CoverageCommandTests : IDisposable
         var result = await dispatcher.HandleCommandAsync(
             ProtocolMethods.CoverageGetForFile, JsonNode.Parse("""{"filePath":"/etc/passwd","includeSource":true}"""), _ct);
 
-        (result!["lines"]!.AsArray()).ShouldBeEmpty();
-        (result["summary"]).ShouldBeNull();
-        (result["source"]).ShouldBeNull();
+        Assert.Empty(result!["lines"]!.AsArray());
+        Assert.Null(result["summary"]);
+        Assert.Null(result["source"]);
     }
 
     [Fact]
@@ -202,10 +203,10 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetCoveringTests, JsonNode.Parse("""{"filePath":"A.cs"}"""), _ct);
 
         var tests = result!["tests"]!.AsArray();
-        (tests.Select(t => t!["testFqn"]!.GetValue<string>())).ShouldBe(["T.A.One", "T.B.One"]);
-        (tests[0]!["granularity"]!.GetValue<string>()).ShouldBe("class");
-        (tests[0]!["executedLines"]![0]!["end"]!.GetValue<int>()).ShouldBe(5);
-        (tests[1]!["isCurrent"]!.GetValue<bool>()).ShouldBeFalse();
+        Assert.Equal(["T.A.One", "T.B.One"], tests.Select(t => t!["testFqn"]!.GetValue<string>()));
+        Assert.Equal("class", tests[0]!["granularity"]!.GetValue<string>());
+        Assert.Equal(5, tests[0]!["executedLines"]![0]!["end"]!.GetValue<int>());
+        Assert.False(tests[1]!["isCurrent"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -217,8 +218,8 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetCoveringTests, JsonNode.Parse("""{"filePath":"B.cs"}"""), _ct);
         var empty = await dispatcher.HandleCommandAsync(ProtocolMethods.CoverageGetCoveringTests, null, _ct);
 
-        (missing!["tests"]!.AsArray()).ShouldBeEmpty();
-        (empty!["tests"]!.AsArray()).ShouldBeEmpty();
+        Assert.Empty(missing!["tests"]!.AsArray());
+        Assert.Empty(empty!["tests"]!.AsArray());
     }
 
     [Fact]
@@ -228,9 +229,9 @@ public sealed class CoverageCommandTests : IDisposable
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.CoverageGetChangedLines, null, _ct);
 
-        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
-        (result["totals"]!["changedLines"]!.GetValue<int>()).ShouldBe(0);
-        (result["files"]!.AsArray()).ShouldBeEmpty();
+        Assert.False(result!["enabled"]!.GetValue<bool>());
+        Assert.Equal(0, result["totals"]!["changedLines"]!.GetValue<int>());
+        Assert.Empty(result["files"]!.AsArray());
     }
 
     [Fact]
@@ -257,10 +258,10 @@ public sealed class CoverageCommandTests : IDisposable
         try
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-            _ = await (() => dispatcher.HandleCommandAsync(
-                ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse("""{"base":"working"}"""), cts.Token)).ShouldThrowAsync<OperationCanceledException>();
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.HandleCommandAsync(
+                ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse("""{"base":"working"}"""), cts.Token));
 
-            (stopwatch.Elapsed < TimeSpan.FromSeconds(10)).ShouldBeTrue($"Took {stopwatch.Elapsed}.");
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"Took {stopwatch.Elapsed}.");
         }
         finally
         {
@@ -277,10 +278,10 @@ public sealed class CoverageCommandTests : IDisposable
         engine.State.SolutionPath = Path.Combine(_root, "App.slnx");
         var dispatcher = new EngineCommandDispatcher(engine);
 
-        var ex = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse(@params), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse(@params), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
     }
 
     [Fact]
@@ -290,10 +291,10 @@ public sealed class CoverageCommandTests : IDisposable
         engine.State.SolutionPath = Path.Combine(_root, "App.slnx");
         var dispatcher = new EngineCommandDispatcher(engine);
 
-        var ex = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse("""{"base":"--output=/tmp/x"}"""), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse("""{"base":"--output=/tmp/x"}"""), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
     }
 
     [Fact]
@@ -325,21 +326,21 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetChangedLines, JsonNode.Parse("""{"base":"working"}"""), _ct);
         var result = node.Deserialize<ChangedLineCoverageDto>(JsonRpcSerializer.Options)!;
 
-        (result.Enabled).ShouldBeTrue();
-        (result.Totals).ShouldBe(new ChangedLineTotalsDto(4, 0, 2, 1, 1, 0));
-        (result.UnknownReasons["stale"]).ShouldBe(0);
-        (result.FilesOmitted).ShouldBe(0);
-        var file = (result.Files).ShouldHaveSingleItem();
-        (file.RelativePath).ShouldBe("src/A.cs");
-        (file.DetailOmitted).ShouldBeFalse();
-        (file.CoveredByPassing).ShouldBeEmpty();
-        (file.CoveredOnlyByFailing).ShouldBe([new LineRangeDto(1, 2)]);
-        (file.Uncovered).ShouldBe([new LineRangeDto(3, 3)]);
-        (file.NonExecutable).ShouldBe([new LineRangeDto(4, 4)]);
-        (file.Unknown).ShouldBeEmpty();
-        (file.PartialBranches).ShouldBe([new ChangedLineBranchesDto(1, 1, 2)]);
-        (file.FailingTests).ShouldBe(["T.Fail"]);
-        (file.FailingTestsOmitted).ShouldBe(0);
+        Assert.True(result.Enabled);
+        Assert.Equal(new ChangedLineTotalsDto(4, 0, 2, 1, 1, 0), result.Totals);
+        Assert.Equal(0, result.UnknownReasons["stale"]);
+        Assert.Equal(0, result.FilesOmitted);
+        var file = Assert.Single(result.Files);
+        Assert.Equal("src/A.cs", file.RelativePath);
+        Assert.False(file.DetailOmitted);
+        Assert.Empty(file.CoveredByPassing);
+        Assert.Equal([new LineRangeDto(1, 2)], file.CoveredOnlyByFailing);
+        Assert.Equal([new LineRangeDto(3, 3)], file.Uncovered);
+        Assert.Equal([new LineRangeDto(4, 4)], file.NonExecutable);
+        Assert.Empty(file.Unknown);
+        Assert.Equal([new ChangedLineBranchesDto(1, 1, 2)], file.PartialBranches);
+        Assert.Equal(["T.Fail"], file.FailingTests);
+        Assert.Equal(0, file.FailingTestsOmitted);
     }
 
     [Fact]
@@ -365,21 +366,18 @@ public sealed class CoverageCommandTests : IDisposable
 
         var size = JsonRpcSerializer.Serialize(new JsonRpcResponse("1", JsonSerializer.SerializeToNode(dto, JsonRpcSerializer.Options))).Length;
         TestContext.Current.TestOutputHelper?.WriteLine($"Serialized reply: {size} bytes");
-        (size < MessageFramer.DefaultMaxMessageSize).ShouldBeTrue($"{size} bytes");
-        (dto.Totals).ShouldBe(new ChangedLineTotalsDto(Files * LinesPerFile, 0, Files * LinesPerFile / 2, Files * LinesPerFile / 2, 0, 0));
-        (dto.Files.Count + dto.FilesOmitted).ShouldBe(Files);
-        (dto.Files).Any(f => f.DetailOmitted).ShouldBeTrue();
-        (dto.Warnings).Any(w => w.Contains("too large", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.True(size < MessageFramer.DefaultMaxMessageSize, $"{size} bytes");
+        Assert.Equal(new ChangedLineTotalsDto(Files * LinesPerFile, 0, Files * LinesPerFile / 2, Files * LinesPerFile / 2, 0, 0), dto.Totals);
+        Assert.Equal(Files, dto.Files.Count + dto.FilesOmitted);
+        Assert.Contains(dto.Files, f => f.DetailOmitted);
+        Assert.Contains(dto.Warnings, w => w.Contains("too large", StringComparison.Ordinal));
 
         var first = dto.Files[0];
-        (first.DetailOmitted).ShouldBeFalse();
-        (first.CoveredOnlyByFailing.Count).ShouldBe(LinesPerFile / 2);
-        (first.FailingTests.Count).ShouldBe(CoverageTools.MaxFailingTestsPerFile);
-        (first.FailingTestsOmitted).ShouldBe(FailingTests - CoverageTools.MaxFailingTestsPerFile);
-        foreach (var f in dto.Files)
-{
-    (f.Totals.ChangedLines).ShouldBe(LinesPerFile);
-};
+        Assert.False(first.DetailOmitted);
+        Assert.Equal(LinesPerFile / 2, first.CoveredOnlyByFailing.Count);
+        Assert.Equal(CoverageTools.MaxFailingTestsPerFile, first.FailingTests.Count);
+        Assert.Equal(FailingTests - CoverageTools.MaxFailingTestsPerFile, first.FailingTestsOmitted);
+        Assert.All(dto.Files, f => Assert.Equal(LinesPerFile, f.Totals.ChangedLines));
     }
 
     [Fact]
@@ -396,16 +394,16 @@ public sealed class CoverageCommandTests : IDisposable
 
         var dto = result.ToDto("/repo", budget: detailSize + summarySize);
 
-        (dto.Totals).ShouldBe(new ChangedLineTotalsDto(15, 0, 0, 0, 0, 15));
-        (dto.UnknownReasons["notMeasured"]).ShouldBe(15);
-        (dto.Files.Count).ShouldBe(2);
-        (dto.FilesOmitted).ShouldBe(1);
-        (dto.Files[0].DetailOmitted).ShouldBeFalse();
-        ((dto.Files[0].Unknown).ShouldHaveSingleItem().Reason).ShouldBe("notMeasured");
-        (dto.Files[1].DetailOmitted).ShouldBeTrue();
-        (dto.Files[1].Unknown).ShouldBeEmpty();
-        (dto.Files[1].Totals.Unknown).ShouldBe(5);
-        (dto.Warnings).Any(w => w.Contains("1 file(s) give only totals and 1 file(s) are omitted", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Equal(new ChangedLineTotalsDto(15, 0, 0, 0, 0, 15), dto.Totals);
+        Assert.Equal(15, dto.UnknownReasons["notMeasured"]);
+        Assert.Equal(2, dto.Files.Count);
+        Assert.Equal(1, dto.FilesOmitted);
+        Assert.False(dto.Files[0].DetailOmitted);
+        Assert.Equal("notMeasured", Assert.Single(dto.Files[0].Unknown).Reason);
+        Assert.True(dto.Files[1].DetailOmitted);
+        Assert.Empty(dto.Files[1].Unknown);
+        Assert.Equal(5, dto.Files[1].Totals.Unknown);
+        Assert.Contains(dto.Warnings, w => w.Contains("1 file(s) give only totals and 1 file(s) are omitted", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -436,9 +434,9 @@ public sealed class CoverageCommandTests : IDisposable
 
         var outcomes = result!["tests"]!.AsArray().ToDictionary(
             t => t!["testFqn"]!.GetValue<string>(), t => t!["outcome"]?.GetValue<string>());
-        (outcomes["T.Pass"]).ShouldBe("passed");
-        (outcomes["T.Fail"]).ShouldBe("failed");
-        (outcomes["T.Gone"]).ShouldBe("noResult");
+        Assert.Equal("passed", outcomes["T.Pass"]);
+        Assert.Equal("failed", outcomes["T.Fail"]);
+        Assert.Equal("noResult", outcomes["T.Gone"]);
     }
 
     [Fact]
@@ -448,8 +446,8 @@ public sealed class CoverageCommandTests : IDisposable
 
         var result = await dispatcher.HandleCommandAsync(ProtocolMethods.CoverageGetChangeDiff, null, _ct);
 
-        (result!["enabled"]!.GetValue<bool>()).ShouldBeFalse();
-        (result["files"]!.AsArray()).ShouldBeEmpty();
+        Assert.False(result!["enabled"]!.GetValue<bool>());
+        Assert.Empty(result["files"]!.AsArray());
     }
 
     [Theory]
@@ -462,10 +460,10 @@ public sealed class CoverageCommandTests : IDisposable
         engine.State.SolutionPath = Path.Combine(_root, "App.slnx");
         var dispatcher = new EngineCommandDispatcher(engine);
 
-        var ex = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.CoverageGetChangeDiff, JsonNode.Parse(@params), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var ex = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.CoverageGetChangeDiff, JsonNode.Parse(@params), _ct));
 
-        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
     }
 
     [Fact]
@@ -499,25 +497,23 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageGetChangeDiff, JsonNode.Parse("""{"base":"working","context":2}"""), _ct);
         var result = node.Deserialize<ChangeDiffDto>(JsonRpcSerializer.Options)!;
 
-        (result.Enabled).ShouldBeTrue();
-        (result.Totals).ShouldBe(new ChangedLineTotalsDto(2, 1, 0, 1, 0, 0));
-        (result.FilesOmitted).ShouldBe(0);
-        (result.Files.Select(f => f.RelativePath)).ShouldBe(["README.md", "src/A.cs"]);
+        Assert.True(result.Enabled);
+        Assert.Equal(new ChangedLineTotalsDto(2, 1, 0, 1, 0, 0), result.Totals);
+        Assert.Equal(0, result.FilesOmitted);
+        Assert.Equal(["README.md", "src/A.cs"], result.Files.Select(f => f.RelativePath));
 
         var readme = result.Files[0];
-        (readme.IsCode).ShouldBeFalse();
-        foreach (var l in readme.Hunks.SelectMany(h => h.Lines))
-{
-    (l.Verdict).ShouldBeNull();
-};
-        (readme.Hunks.SelectMany(h => h.Lines)).Any(l => l is { Kind: "added", Text: "new" }).ShouldBeTrue();
+        Assert.False(readme.IsCode);
+        Assert.All(readme.Hunks.SelectMany(h => h.Lines), l => Assert.Null(l.Verdict));
+        Assert.Contains(readme.Hunks.SelectMany(h => h.Lines), l => l is { Kind: "added", Text: "new" });
 
         var code = result.Files[1];
-        (code.IsCode).ShouldBeTrue();
-        (code.IsMeasured).ShouldBeTrue();
-        (code.Status).ShouldBe("modified");
-        var lines = (code.Hunks).ShouldHaveSingleItem().Lines;
-        (lines).ShouldBe([
+        Assert.True(code.IsCode);
+        Assert.True(code.IsMeasured);
+        Assert.Equal("modified", code.Status);
+        var lines = Assert.Single(code.Hunks).Lines;
+        Assert.Equal(
+            [
                 new DiffLineDto("context", 1, 1, "a"),
                 new DiffLineDto("removed", 2, null, "b"),
                 new DiffLineDto("removed", 3, null, "c"),
@@ -525,8 +521,9 @@ public sealed class CoverageCommandTests : IDisposable
                 new DiffLineDto("added", null, 3, "C", "uncovered", null, 0),
                 new DiffLineDto("context", 4, 4, "d"),
                 new DiffLineDto("context", 5, 5, "e"),
-            ]);
-        (node!["files"]![0]!.ToJsonString()).Contains("\"verdict\"", StringComparison.Ordinal).ShouldBeFalse();
+            ],
+            lines);
+        Assert.DoesNotContain("\"verdict\"", node!["files"]![0]!.ToJsonString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -541,27 +538,24 @@ public sealed class CoverageCommandTests : IDisposable
         var classified = ChangedLineVerdicts.Classify(changes, _ => null, _ => null, _ => CoveringTestOutcome.NoResult);
         var result = classified with { Diff = changes.Diff };
         var full = result.ToChangeDiffDto("/repo");
-        foreach (var f in full.Files)
-{
-    (f.Hunks.Single().Lines.Count).ShouldBe(3);
-};
+        Assert.All(full.Files, f => Assert.Equal(3, f.Hunks.Single().Lines.Count));
         var withHunks = JsonSerializer.SerializeToUtf8Bytes(full.Files[0], JsonRpcSerializer.Options).Length + 1;
         var totalsOnly = JsonSerializer.SerializeToUtf8Bytes(
             full.Files[1] with { Hunks = [], HunksOmitted = true }, JsonRpcSerializer.Options).Length + 1;
 
         var dto = result.ToChangeDiffDto("/repo", budget: withHunks + totalsOnly);
 
-        (dto.Totals).ShouldBe(full.Totals);
-        (dto.Totals.Unknown).ShouldBe(9);
-        (dto.Files.Count).ShouldBe(2);
-        (dto.FilesOmitted).ShouldBe(1);
-        (dto.Files[0].HunksOmitted).ShouldBeFalse();
-        (dto.Files[0].Hunks[0].Lines[0].Verdict).ShouldBe("unknown");
-        (dto.Files[0].Hunks[0].Lines[0].Reason).ShouldBe("notMeasured");
-        (dto.Files[1].HunksOmitted).ShouldBeTrue();
-        (dto.Files[1].Hunks).ShouldBeEmpty();
-        (dto.Files[1].Totals.Unknown).ShouldBe(3);
-        (dto.Warnings).Any(w => w.Contains("1 file(s) give only totals and 1 file(s) are omitted", StringComparison.Ordinal)).ShouldBeTrue();
+        Assert.Equal(full.Totals, dto.Totals);
+        Assert.Equal(9, dto.Totals.Unknown);
+        Assert.Equal(2, dto.Files.Count);
+        Assert.Equal(1, dto.FilesOmitted);
+        Assert.False(dto.Files[0].HunksOmitted);
+        Assert.Equal("unknown", dto.Files[0].Hunks[0].Lines[0].Verdict);
+        Assert.Equal("notMeasured", dto.Files[0].Hunks[0].Lines[0].Reason);
+        Assert.True(dto.Files[1].HunksOmitted);
+        Assert.Empty(dto.Files[1].Hunks);
+        Assert.Equal(3, dto.Files[1].Totals.Unknown);
+        Assert.Contains(dto.Warnings, w => w.Contains("1 file(s) give only totals and 1 file(s) are omitted", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -577,8 +571,8 @@ public sealed class CoverageCommandTests : IDisposable
 
         var dto = (classified with { Diff = changes.Diff, DivergedFiles = changes.DivergedFiles }).ToChangeDiffDto("/repo");
 
-        (dto.Files.Single(f => f.RelativePath == "src/Diverged.cs").IsDiverged).ShouldBeTrue();
-        (dto.Files.Single(f => f.RelativePath == "src/Same.cs").IsDiverged).ShouldBeFalse();
+        Assert.True(dto.Files.Single(f => f.RelativePath == "src/Diverged.cs").IsDiverged);
+        Assert.False(dto.Files.Single(f => f.RelativePath == "src/Same.cs").IsDiverged);
     }
 
     [Fact]
@@ -594,10 +588,10 @@ public sealed class CoverageCommandTests : IDisposable
         var result = await dispatcher.HandleCommandAsync(
             ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "lcov" }, _ct);
 
-        (result!["format"]!.GetValue<string>()).ShouldBe("lcov");
-        (result["fileName"]!.GetValue<string>()).ShouldBe("lcov.info");
-        (result["fileCount"]!.GetValue<int>()).ShouldBe(1);
-        (result["content"]!.GetValue<string>()).Contains("DA:2,0", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal("lcov", result!["format"]!.GetValue<string>());
+        Assert.Equal("lcov.info", result["fileName"]!.GetValue<string>());
+        Assert.Equal(1, result["fileCount"]!.GetValue<int>());
+        Assert.Contains("DA:2,0", result["content"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -614,11 +608,11 @@ public sealed class CoverageCommandTests : IDisposable
             engine.State.EndResultsUpdate();
         };
 
-        var error = await (() => new EngineCommandDispatcher(engine)
-            .HandleCommandAsync(ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "lcov" }, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var error = await Assert.ThrowsAsync<JsonRpcException>(() => new EngineCommandDispatcher(engine)
+            .HandleCommandAsync(ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "lcov" }, _ct));
 
-        (error.Code).ShouldBe(JsonRpcErrorCodes.InvalidRequest);
-        (error.Message).Contains("changed while they were read", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(JsonRpcErrorCodes.InvalidRequest, error.Code);
+        Assert.Contains("changed while they were read", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -635,10 +629,10 @@ public sealed class CoverageCommandTests : IDisposable
             ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "lcov" }, _ct);
         var chunk = result!.Deserialize<CoverageExportDto>(JsonRpcSerializer.Options)!;
         var content = new StringBuilder(chunk.Content);
-        _ = (chunk.NextOffset).ShouldNotBeNull();
-        (chunk.Content.Length).ShouldBe(EngineCommandDispatcher.CoverageExportChunkChars - 1);
-        (char.IsHighSurrogate(chunk.Content[^1])).ShouldBeFalse();
-        (JsonRpcSerializer.Serialize(new JsonRpcResponse("1", result)).Length < MessageFramer.DefaultMaxMessageSize).ShouldBeTrue();
+        _ = Assert.NotNull(chunk.NextOffset);
+        Assert.Equal(EngineCommandDispatcher.CoverageExportChunkChars - 1, chunk.Content.Length);
+        Assert.False(char.IsHighSurrogate(chunk.Content[^1]));
+        Assert.True(JsonRpcSerializer.Serialize(new JsonRpcResponse("1", result)).Length < MessageFramer.DefaultMaxMessageSize);
 
         var id = chunk.ExportId;
         foreach (var command in new[]
@@ -647,16 +641,16 @@ public sealed class CoverageCommandTests : IDisposable
             new ExportCoverageCommand("cobertura", id, chunk.NextOffset.Value)
         })
         {
-            var invalid = await (() => dispatcher.HandleCommandAsync(
-                ProtocolMethods.CoverageExport, JsonSerializer.SerializeToNode(command, JsonRpcSerializer.Options), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-            (invalid.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+            var invalid = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+                ProtocolMethods.CoverageExport, JsonSerializer.SerializeToNode(command, JsonRpcSerializer.Options), _ct));
+            Assert.Equal(JsonRpcErrorCodes.InvalidParams, invalid.Code);
         }
 
         var otherConnection = new EngineCommandDispatcher(engine);
-        var unknown = await (() => otherConnection.HandleCommandAsync(
+        var unknown = await Assert.ThrowsAsync<JsonRpcException>(() => otherConnection.HandleCommandAsync(
             ProtocolMethods.CoverageExport,
-            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", id, chunk.NextOffset.Value), JsonRpcSerializer.Options), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        (unknown.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", id, chunk.NextOffset.Value), JsonRpcSerializer.Options), _ct));
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, unknown.Code);
 
         engine.CoverageReport = null;
         while (chunk.NextOffset is { } offset)
@@ -665,16 +659,16 @@ public sealed class CoverageCommandTests : IDisposable
                 ProtocolMethods.CoverageExport,
                 JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", id, offset), JsonRpcSerializer.Options), _ct);
             chunk = result!.Deserialize<CoverageExportDto>(JsonRpcSerializer.Options)!;
-            (chunk.ExportId).ShouldBe(id);
-            (JsonRpcSerializer.Serialize(new JsonRpcResponse("1", result)).Length < MessageFramer.DefaultMaxMessageSize).ShouldBeTrue();
+            Assert.Equal(id, chunk.ExportId);
+            Assert.True(JsonRpcSerializer.Serialize(new JsonRpcResponse("1", result)).Length < MessageFramer.DefaultMaxMessageSize);
             _ = content.Append(chunk.Content);
         }
 
-        (content.ToString()).ShouldBe(expected);
-        var completed = await (() => dispatcher.HandleCommandAsync(
+        Assert.Equal(expected, content.ToString());
+        var completed = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
             ProtocolMethods.CoverageExport,
-            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", id, 1), JsonRpcSerializer.Options), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        (completed.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", id, 1), JsonRpcSerializer.Options), _ct));
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, completed.Code);
     }
 
     [Theory]
@@ -683,10 +677,10 @@ public sealed class CoverageCommandTests : IDisposable
     public async Task Export_RejectsInvalidContinuation(string? exportId, int offset)
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine());
-        var error = await (() => dispatcher.HandleCommandAsync(
+        var error = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
             ProtocolMethods.CoverageExport,
-            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", exportId, offset), JsonRpcSerializer.Options), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        (error.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
+            JsonSerializer.SerializeToNode(new ExportCoverageCommand("lcov", exportId, offset), JsonRpcSerializer.Options), _ct));
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, error.Code);
     }
 
     [Fact]
@@ -694,13 +688,13 @@ public sealed class CoverageCommandTests : IDisposable
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine());
 
-        var badFormat = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "html" }, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
-        var disabled = await (() => dispatcher.HandleCommandAsync(
-            ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "cobertura" }, _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
+        var badFormat = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "html" }, _ct));
+        var disabled = await Assert.ThrowsAsync<JsonRpcException>(() => dispatcher.HandleCommandAsync(
+            ProtocolMethods.CoverageExport, new JsonObject { ["format"] = "cobertura" }, _ct));
 
-        (badFormat.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
-        (disabled.Message).Contains("disabled", StringComparison.Ordinal).ShouldBeTrue();
+        Assert.Equal(JsonRpcErrorCodes.InvalidParams, badFormat.Code);
+        Assert.Contains("disabled", disabled.Message, StringComparison.Ordinal);
     }
 
     private void Git(params string[] args)
@@ -720,6 +714,6 @@ public sealed class CoverageCommandTests : IDisposable
         process.StandardInput.Close();
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        (process.ExitCode == 0).ShouldBeTrue(error);
+        Assert.True(process.ExitCode == 0, error);
     }
 }

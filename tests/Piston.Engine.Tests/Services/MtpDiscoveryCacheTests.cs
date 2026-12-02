@@ -34,20 +34,20 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
 
         var first = await _cache.GetAsync(_appPath, _directory, Discover, _ct);
         var cached = await _cache.GetAsync(_appPath, _directory, Discover, _ct);
-        (first.Cached).ShouldBeFalse();
-        (cached.Cached).ShouldBeTrue();
-        ((cached.Discovery.Nodes).ShouldHaveSingleItem().GetProperty("uid").GetString()).ShouldBe("1");
-        (calls).ShouldBe(1);
+        Assert.False(first.Cached);
+        Assert.True(cached.Cached);
+        Assert.Equal("1", Assert.Single(cached.Discovery.Nodes).GetProperty("uid").GetString());
+        Assert.Equal(1, calls);
 
         await File.WriteAllTextAsync(Path.Combine(_directory, "dependency.dll"), "dependency", _ct);
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
         await File.AppendAllTextAsync(_appPath, "changed", _ct);
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
         _cache.Invalidate();
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
         var otherDirectory = Directory.CreateDirectory(Path.Combine(_directory, "other")).FullName;
-        ((await _cache.GetAsync(_appPath, otherDirectory, Discover, _ct)).Cached).ShouldBeFalse();
-        (calls).ShouldBe(5);
+        Assert.False((await _cache.GetAsync(_appPath, otherDirectory, Discover, _ct)).Cached);
+        Assert.Equal(5, calls);
     }
 
     [Theory]
@@ -69,10 +69,10 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
                 ? new MtpDiscoveryCache.Discovery(result, [])
                 : Success("ok"));
 
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeTrue();
-        (calls).ShouldBe(2);
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.True((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.Equal(2, calls);
     }
 
     [Fact]
@@ -91,16 +91,13 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
 
         var lookups = Enumerable.Range(0, 8).Select(_ => _cache.GetAsync(_appPath, _directory, Discover, _ct)).ToArray();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        (Volatile.Read(ref calls)).ShouldBe(1);
+        Assert.Equal(1, Volatile.Read(ref calls));
         release.SetResult();
 
         var results = await Task.WhenAll(lookups).WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        (calls).ShouldBe(1);
-        _ = (results).Where(result => !result.Cached).ShouldHaveSingleItem();
-        foreach (var result in results)
-{
-    ((result.Discovery.Nodes).ShouldHaveSingleItem().GetProperty("uid").GetString()).ShouldBe("shared");
-};
+        Assert.Equal(1, calls);
+        _ = Assert.Single(results, result => !result.Cached);
+        Assert.All(results, result => Assert.Equal("shared", Assert.Single(result.Discovery.Nodes).GetProperty("uid").GetString()));
     }
 
     [Fact]
@@ -122,12 +119,12 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         var waiting = _cache.GetAsync(_appPath, _directory, Discover, stop.Token);
         await stop.CancelAsync();
-        _ = await (() => waiting).ShouldThrowAsync<OperationCanceledException>();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         release.SetResult();
 
-        ((await first.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Cached).ShouldBeFalse();
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeTrue();
-        (calls).ShouldBe(1);
+        Assert.False((await first.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Cached);
+        Assert.True((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.Equal(1, calls);
     }
 
     [Fact]
@@ -151,11 +148,11 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
         var second = _cache.GetAsync(_appPath, _directory, Discover, _ct);
         await stop.CancelAsync();
-        _ = await (() => first).ShouldThrowAsync<OperationCanceledException>();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
 
-        ((await second.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Cached).ShouldBeFalse();
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeTrue();
-        (calls).ShouldBe(2);
+        Assert.False((await second.WaitAsync(TimeSpan.FromSeconds(10), _ct)).Cached);
+        Assert.True((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.Equal(2, calls);
     }
 
     [Fact]
@@ -181,8 +178,8 @@ public sealed class MtpDiscoveryCacheTests : IDisposable
         release.SetResult();
         _ = await first.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        ((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached).ShouldBeFalse();
-        (calls).ShouldBe(2);
+        Assert.False((await _cache.GetAsync(_appPath, _directory, Discover, _ct)).Cached);
+        Assert.Equal(2, calls);
     }
 
     private static MtpDiscoveryCache.Discovery Success(string uid)

@@ -44,12 +44,12 @@ public sealed class OwnerLookupTests : IDisposable
         using var ownerB = WorktreeOwnership.Acquire(_directory, b, "daemon");
         var records = OwnerLookup.ListAll(_directory);
 
-        (records.Count).ShouldBe(2);
-        ((OwnerLookup.FindLive(records, a)).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
-        ((OwnerLookup.FindLive(records, Path.Combine(_root, "a"))).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
-        ((OwnerLookup.FindLive(records, Path.Combine(_root, "b", "src"))).ShouldHaveSingleItem().Owner!.Host).ShouldBe("daemon");
-        (OwnerLookup.FindLive(records, Path.Combine(_root, "c"))).ShouldBeEmpty();
-        (OwnerLookup.FindLive(records, _root)).ShouldBeEmpty();
+        Assert.Equal(2, records.Count);
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, a)).Owner!.Host);
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, Path.Combine(_root, "a"))).Owner!.Host);
+        Assert.Equal("daemon", Assert.Single(OwnerLookup.FindLive(records, Path.Combine(_root, "b", "src"))).Owner!.Host);
+        Assert.Empty(OwnerLookup.FindLive(records, Path.Combine(_root, "c")));
+        Assert.Empty(OwnerLookup.FindLive(records, _root));
     }
 
     [Fact]
@@ -59,9 +59,9 @@ public sealed class OwnerLookupTests : IDisposable
         using var owner = WorktreeOwnership.Acquire(_directory, a, "daemon");
         Directory.Delete(Path.Combine(_root, "gone"), recursive: true);
 
-        var record = (OwnerLookup.FindLive(OwnerLookup.ListAll(_directory), Path.Combine(_root, "gone"))).ShouldHaveSingleItem();
-        (OwnerLookup.Describe(record)).ShouldContain("[worktree missing]");
-        (OwnerLookup.Describe(record)).ShouldContain($"PID {Environment.ProcessId} (daemon)");
+        var record = Assert.Single(OwnerLookup.FindLive(OwnerLookup.ListAll(_directory), Path.Combine(_root, "gone")));
+        Assert.Contains("[worktree missing]", OwnerLookup.Describe(record));
+        Assert.Contains($"PID {Environment.ProcessId} (daemon)", OwnerLookup.Describe(record));
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class OwnerLookupTests : IDisposable
         var names = Directory.GetDirectories(_root).Select(Path.GetFileName).ToList();
         var distinct = names.Contains("Case") && names.Contains("case");
 
-        (OwnerLookup.FindLive(records, lower).Count).ShouldBe(distinct ? 0 : 1);
-        (OwnerLookup.FindLive(records, Path.GetDirectoryName(lower)!).Count).ShouldBe(distinct ? 0 : 1);
-        _ = (OwnerLookup.FindLive(records, upper)).ShouldHaveSingleItem();
+        Assert.Equal(distinct ? 0 : 1, OwnerLookup.FindLive(records, lower).Count);
+        Assert.Equal(distinct ? 0 : 1, OwnerLookup.FindLive(records, Path.GetDirectoryName(lower)!).Count);
+        _ = Assert.Single(OwnerLookup.FindLive(records, upper));
     }
 
     private string CreateNestedSolution(string parent, string name)
@@ -99,10 +99,10 @@ public sealed class OwnerLookupTests : IDisposable
         var records = OwnerLookup.ListAll(_directory);
         var nestedDir = Path.GetDirectoryName(nested)!;
 
-        ((OwnerLookup.FindLive(records, nestedDir)).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
-        ((OwnerLookup.FindLive(records, nested)).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
-        ((OwnerLookup.FindLive(records, Path.Combine(_root, "repo"))).ShouldHaveSingleItem().Owner!.Host).ShouldBe("daemon");
-        ((OwnerLookup.FindLive(records, Path.Combine(_root, "repo", "src"))).ShouldHaveSingleItem().Owner!.Host).ShouldBe("daemon");
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, nestedDir)).Owner!.Host);
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, nested)).Owner!.Host);
+        Assert.Equal("daemon", Assert.Single(OwnerLookup.FindLive(records, Path.Combine(_root, "repo"))).Owner!.Host);
+        Assert.Equal("daemon", Assert.Single(OwnerLookup.FindLive(records, Path.Combine(_root, "repo", "src"))).Owner!.Host);
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class OwnerLookupTests : IDisposable
         Directory.Delete(nestedDir, recursive: true);
 
         var records = OwnerLookup.ListAll(_directory);
-        ((OwnerLookup.FindLive(records, nestedDir)).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
-        ((OwnerLookup.FindLive(records, Path.Combine(nestedDir, "src"))).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, nestedDir)).Owner!.Host);
+        Assert.Equal("mcp", Assert.Single(OwnerLookup.FindLive(records, Path.Combine(nestedDir, "src"))).Owner!.Host);
     }
 
     [Fact]
@@ -127,18 +127,18 @@ public sealed class OwnerLookupTests : IDisposable
         using var owner = WorktreeOwnership.Acquire(_directory, a, "daemon");
         var records = OwnerLookup.ListAll(_directory);
 
-        using var process = OwnerLookup.VerifyOwnerProcess((records).ShouldHaveSingleItem(), records, out var reason);
+        using var process = OwnerLookup.VerifyOwnerProcess(Assert.Single(records), records, out var reason);
         using var self = System.Diagnostics.Process.GetCurrentProcess();
         if (!OwnerLookup.IsPlausibleOwner(self.ProcessName, self.StartTime.ToUniversalTime(), records[0].Owner!, out _))
         {
             // On Windows the test host runs as testhost.exe, which is correctly not treated as piston/dotnet.
-            (process).ShouldBeNull();
-            (reason).ShouldContain("not piston/dotnet");
+            Assert.Null(process);
+            Assert.Contains("not piston/dotnet", reason);
             return;
         }
 
-        (process is not null).ShouldBeTrue(reason);
-        (process.Id).ShouldBe(Environment.ProcessId);
+        Assert.True(process is not null, reason);
+        Assert.Equal(Environment.ProcessId, process.Id);
     }
 
     [Fact]
@@ -148,17 +148,17 @@ public sealed class OwnerLookupTests : IDisposable
         OwnershipRecord record;
         using (var owner = WorktreeOwnership.Acquire(_directory, a, "daemon"))
         {
-            record = (OwnerLookup.ListAll(_directory)).ShouldHaveSingleItem();
+            record = Assert.Single(OwnerLookup.ListAll(_directory));
         }
 
-        (OwnerLookup.VerifyOwnerProcess(record, OwnerLookup.ListAll(_directory), out var released)).ShouldBeNull();
-        (released).ShouldContain("changed or was released");
+        Assert.Null(OwnerLookup.VerifyOwnerProcess(record, OwnerLookup.ListAll(_directory), out var released));
+        Assert.Contains("changed or was released", released);
 
         // A new owner took the worktree after the record was read: its details differ.
         using var next = WorktreeOwnership.Acquire(_directory, a, "mcp");
         var replaced = record with { Owner = record.Owner! with { AcquiredAt = record.Owner.AcquiredAt.AddMinutes(-5) } };
-        (OwnerLookup.VerifyOwnerProcess(replaced, OwnerLookup.ListAll(_directory), out var changed)).ShouldBeNull();
-        (changed).ShouldContain("changed or was released");
+        Assert.Null(OwnerLookup.VerifyOwnerProcess(replaced, OwnerLookup.ListAll(_directory), out var changed));
+        Assert.Contains("changed or was released", changed);
     }
 
     [Theory]
@@ -172,9 +172,9 @@ public sealed class OwnerLookupTests : IDisposable
         var acquired = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var owner = new ExecutionOwnerInfo(1234, "/w/App.slnx", "/w", acquired, "daemon");
 
-        (OwnerLookup.IsPlausibleOwner(
-            name, acquired.UtcDateTime.AddSeconds(startOffsetSeconds), owner, out var reason)).ShouldBe(plausible);
-        (reason.Length == 0).ShouldBe(plausible);
+        Assert.Equal(plausible, OwnerLookup.IsPlausibleOwner(
+            name, acquired.UtcDateTime.AddSeconds(startOffsetSeconds), owner, out var reason));
+        Assert.Equal(plausible, reason.Length == 0);
     }
 
     [Fact]
@@ -186,6 +186,6 @@ public sealed class OwnerLookupTests : IDisposable
             UseShellExecute = false,
         })!;
         await process.WaitForExitAsync(_ct);
-        (await OwnerLookup.TerminateAsync(process, TimeSpan.FromSeconds(1))).ShouldBeTrue();
+        Assert.True(await OwnerLookup.TerminateAsync(process, TimeSpan.FromSeconds(1)));
     }
 }

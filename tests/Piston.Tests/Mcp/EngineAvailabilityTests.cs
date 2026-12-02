@@ -19,8 +19,8 @@ public sealed class EngineAvailabilityTests
     public void Available_ByDefault()
     {
         var gate = new EngineAvailability();
-        (gate.State).ShouldBe(EngineAvailabilityState.Available);
-        (gate.Reason).ShouldBeNull();
+        Assert.Equal(EngineAvailabilityState.Available, gate.State);
+        Assert.Null(gate.Reason);
         gate.ThrowIfUnavailable();
     }
 
@@ -31,10 +31,10 @@ public sealed class EngineAvailabilityTests
         gate.SetOwnedElsewhere(Worktree,
             new ExecutionOwnerInfo(4242, "/work/wt/App.slnx", "/work/wt", DateTimeOffset.UnixEpoch, "daemon"));
 
-        var ex = (gate.ThrowIfUnavailable).ShouldThrowExactly<McpException>();
-        (ex.Message).ShouldStartsWith("Piston owned by another process (PID 4242, daemon, solution '/work/wt/App.slnx'");
-        (ex.Message).ShouldContain("/work/wt");
-        (ex.Message).ShouldEndsWith("This MCP server started no engine and will not run tests here.");
+        var ex = Assert.Throws<McpException>(gate.ThrowIfUnavailable);
+        Assert.StartsWith("Piston owned by another process (PID 4242, daemon, solution '/work/wt/App.slnx'", ex.Message);
+        Assert.Contains("/work/wt", ex.Message);
+        Assert.EndsWith("This MCP server started no engine and will not run tests here.", ex.Message);
     }
 
     [Fact]
@@ -42,8 +42,8 @@ public sealed class EngineAvailabilityTests
     {
         var gate = new EngineAvailability();
         gate.SetOwnedElsewhere(Worktree, null);
-        (gate.Reason).ShouldContain("details unavailable");
-        (gate.Reason).ShouldNotContain("dotnet test");
+        Assert.Contains("details unavailable", gate.Reason);
+        Assert.DoesNotContain("dotnet test", gate.Reason);
     }
 
     [Fact]
@@ -51,12 +51,12 @@ public sealed class EngineAvailabilityTests
     {
         var deleted = new EngineAvailability();
         deleted.SetWorktreeDeleted("/work/gone");
-        (deleted.State).ShouldBe(EngineAvailabilityState.WorktreeDeleted);
-        (deleted.Reason).ShouldContain("'/work/gone' no longer exists");
+        Assert.Equal(EngineAvailabilityState.WorktreeDeleted, deleted.State);
+        Assert.Contains("'/work/gone' no longer exists", deleted.Reason);
 
         var faulted = new EngineAvailability();
         faulted.SetFaulted("No solution found.");
-        (faulted.Reason).ShouldBe("Piston could not start: No solution found.");
+        Assert.Equal("Piston could not start: No solution found.", faulted.Reason);
     }
 
     [Fact]
@@ -65,12 +65,12 @@ public sealed class EngineAvailabilityTests
         var gate = new EngineAvailability();
         gate.SetWorktreeDeleted("/work/gone");
         gate.SetStopped();
-        (gate.State).ShouldBe(EngineAvailabilityState.WorktreeDeleted);
+        Assert.Equal(EngineAvailabilityState.WorktreeDeleted, gate.State);
 
         var running = new EngineAvailability();
         running.SetStopped();
-        (running.State).ShouldBe(EngineAvailabilityState.Stopped);
-        _ = (running.ThrowIfUnavailable).ShouldThrowExactly<McpException>();
+        Assert.Equal(EngineAvailabilityState.Stopped, running.State);
+        _ = Assert.Throws<McpException>(running.ThrowIfUnavailable);
     }
 
     [Fact]
@@ -93,13 +93,13 @@ public sealed class EngineAvailabilityTests
 
         foreach (var call in calls)
         {
-            var ex = await (call).ShouldThrowExactlyAsync<McpException>();
-            (ex.Message).ShouldBe(gate.Reason);
+            var ex = await Assert.ThrowsAsync<McpException>(call);
+            Assert.Equal(gate.Reason, ex.Message);
         }
 
-        (engine.ForceRunCalled).ShouldBeFalse();
-        (engine.ClearResultsCalled).ShouldBeFalse();
-        (engine.LastFilter).ShouldBeNull();
+        Assert.False(engine.ForceRunCalled);
+        Assert.False(engine.ClearResultsCalled);
+        Assert.Null(engine.LastFilter);
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public sealed class EngineAvailabilityTests
         engine.State.SolutionPath = Path.Combine(Path.GetTempPath(), "wt", "App.slnx");
         var text = await new TestTools(engine, NullMcpCallRecorder.Instance).VerifyAsync(5, ct: CancellationToken.None);
 
-        (text).ShouldStartsWith("Verdict: Passed");
-        (text).ShouldContain($"Solution: {engine.State.SolutionPath}");
+        Assert.StartsWith("Verdict: Passed", text);
+        Assert.Contains($"Solution: {engine.State.SolutionPath}", text);
     }
 
     [Fact]
@@ -127,15 +127,15 @@ public sealed class EngineAvailabilityTests
         engine.State.SolutionPath = Path.Combine(root, "App.slnx");
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
 
-        var ex = await (() =>
-            tools.VerifyAsync(5, Path.Combine(Path.GetTempPath(), "wt-b"), CancellationToken.None)).ShouldThrowExactlyAsync<McpException>();
-        (ex.Message).ShouldContain("Solution mismatch");
-        (ex.Message).ShouldNotContain("dotnet test");
-        (engine.LastVerifyTimeout).ShouldBeNull();
+        var ex = await Assert.ThrowsAsync<McpException>(() =>
+            tools.VerifyAsync(5, Path.Combine(Path.GetTempPath(), "wt-b"), CancellationToken.None));
+        Assert.Contains("Solution mismatch", ex.Message);
+        Assert.DoesNotContain("dotnet test", ex.Message);
+        Assert.Null(engine.LastVerifyTimeout);
 
         // The worktree directory or the solution itself both match.
-        (await tools.VerifyAsync(5, root, CancellationToken.None)).ShouldContain("Verdict: Passed");
-        (await tools.VerifyAsync(5, engine.State.SolutionPath, CancellationToken.None)).ShouldContain("Verdict: Passed");
+        Assert.Contains("Verdict: Passed", await tools.VerifyAsync(5, root, CancellationToken.None));
+        Assert.Contains("Verdict: Passed", await tools.VerifyAsync(5, engine.State.SolutionPath, CancellationToken.None));
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public sealed class EngineAvailabilityTests
             return; // Unix-style fixtures.
         }
 
-        (TestTools.SolutionMatches(actual, worktreeRoot, expected)).ShouldBe(matches);
+        Assert.Equal(matches, TestTools.SolutionMatches(actual, worktreeRoot, expected));
     }
 
     [Fact]
@@ -176,9 +176,9 @@ public sealed class EngineAvailabilityTests
             File.WriteAllText(Path.Combine(lower, "App.slnx"), "<Solution />");
             var distinct = Directory.GetDirectories(root).Length == 2;
 
-            (TestTools.SolutionMatches(solution, upper, lower)).ShouldBe(!distinct);
-            (TestTools.SolutionMatches(solution, upper, Path.Combine(lower, "App.slnx"))).ShouldBe(!distinct);
-            (TestTools.SolutionMatches(solution, upper, upper)).ShouldBeTrue();
+            Assert.Equal(!distinct, TestTools.SolutionMatches(solution, upper, lower));
+            Assert.Equal(!distinct, TestTools.SolutionMatches(solution, upper, Path.Combine(lower, "App.slnx")));
+            Assert.True(TestTools.SolutionMatches(solution, upper, upper));
         }
         finally
         {
@@ -205,9 +205,9 @@ public sealed class EngineAvailabilityTests
             var fileAlias = Path.Combine(root, "alias.slnx");
             _ = File.CreateSymbolicLink(fileAlias, solution);
 
-            (TestTools.SolutionMatches(solution, real, alias)).ShouldBeTrue();
-            (TestTools.SolutionMatches(solution, real, fileAlias)).ShouldBeTrue();
-            (TestTools.SolutionMatches(solution, real, root)).ShouldBeFalse();
+            Assert.True(TestTools.SolutionMatches(solution, real, alias));
+            Assert.True(TestTools.SolutionMatches(solution, real, fileAlias));
+            Assert.False(TestTools.SolutionMatches(solution, real, root));
         }
         finally
         {
