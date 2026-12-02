@@ -15,10 +15,7 @@ public sealed class CoverageCommandLineTests : IDisposable
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly string _root = Directory.CreateTempSubdirectory("piston-coverage-cli-").FullName;
 
-    public void Dispose()
-    {
-        Directory.Delete(_root, recursive: true);
-    }
+    public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Theory]
     [InlineData("daemon", "--coverage")]

@@ -468,10 +468,7 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         }
     }
 
-    public void Stop()
-    {
-        _orchestrator.Stop();
-    }
+    public void Stop() => _orchestrator.Stop();
 
     public void Pause()
     {
