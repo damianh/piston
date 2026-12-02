@@ -1,0 +1,105 @@
+@* Concise idle last-run outcome for the status bar center slot; full trigger → build → scope provenance lives in the tooltip. *@
+
+@if (Snapshot is { ActiveRun: null, LastRun: { } run })
+{
+    var summary = WatchStrip.Summarize(run, SolutionDirectory);
+    var tooltip = StatusBarModel.FormatRunTooltip(run, SolutionDirectory);
+    var fixedTests = run.FixedTests ?? [];
+    var newlyFailing = run.NewlyFailingTests ?? [];
+    var hasRestored = run.Restored || Snapshot.Suites.Any(s => s.Restored);
+
+    <span class="sb-run-summary" data-testid="run-summary">
+        @if (summary.BuildFailed)
+        {
+            <button type="button" class="sb-signal sb-tone-muted" title="@tooltip" @onclick="OnOpenRuns">
+                <span class="sb-signal-text">@summary.Trigger</span>
+                @if (summary.Duration is { } buildDuration)
+                {
+                    <span class="sb-signal-meta">· @buildDuration</span>
+                }
+            </button>
+        }
+        else
+        {
+            @if (fixedTests.Count > 0)
+            {
+                <button type="button" class="sb-signal sb-tone-pass" data-testid="run-summary-fixed"
+                        title="@TestList("Fixed", fixedTests)"
+                        @onclick="() => OnRevealTest.InvokeAsync(fixedTests[0])">
+                    <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8.5l3 3 6-6.5" />
+                    </svg>
+                    <span>@fixedTests.Count.ToString("N0") fixed</span>
+                </button>
+            }
+
+            @if (newlyFailing.Count > 0)
+            {
+                <button type="button" class="sb-signal sb-tone-error" data-testid="run-summary-newly-failing"
+                        title="@TestList("Newly failing", newlyFailing)"
+                        @onclick="() => OnRevealTest.InvokeAsync(newlyFailing[0])">
+                    <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                    </svg>
+                    <span>@newlyFailing.Count.ToString("N0") newly failing</span>
+                </button>
+            }
+
+            @if (WatchStrip.ShowOutcomeSummary(run))
+            {
+                var outcomeTone = run.Status is "Cancelled" or "Faulted" or "Incomplete"
+                    ? "sb-tone-warn"
+                    : run.Failed > 0
+                        ? "sb-tone-error"
+                        : run.TotalTests > 0 && run.Passed == run.TotalTests
+                            ? "sb-tone-pass"
+                            : "sb-tone-muted";
+                var outcomeText = run.Status is "Cancelled" or "Faulted" or "Incomplete"
+                    ? run.Status.ToLowerInvariant()
+                    : run.Failed > 0
+                        ? $"{run.Failed:N0} still failing"
+                        : run.TotalTests > 0
+                            ? WatchStrip.PassedSkippedLabel(run)
+                            : "no tests ran";
+                <button type="button" class="sb-signal @outcomeTone" title="@tooltip" @onclick="OnOpenRuns">
+                    <span class="sb-signal-text">@outcomeText</span>
+                </button>
+            }
+
+            @if (hasRestored)
+            {
+                <button type="button" class="sb-signal sb-tone-warn"
+                        title="@(run.Restored ? run.FreshnessReason ?? "Restored results have not been re-verified" : "Some preserved test suites have not been re-verified since restart")"
+                        @onclick="OnOpenRuns">
+                    <span>restored</span>
+                </button>
+            }
+
+            @if (summary.Duration is { } duration)
+            {
+                <button type="button" class="sb-signal sb-tone-muted" title="@tooltip" @onclick="OnOpenRuns">
+                    <span class="sb-signal-meta">· @duration</span>
+                </button>
+            }
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public StateSnapshotNotification? Snapshot { get; set; }
+
+    /// <summary>Selects a test by its project-scoped result key.</summary>
+    [Parameter] public EventCallback<TestOutcomeReferenceDto> OnRevealTest { get; set; }
+
+    /// <summary>Opens the Runs tab to inspect the full run details.</summary>
+    [Parameter] public EventCallback OnOpenRuns { get; set; }
+
+    private string? SolutionDirectory => Snapshot?.SolutionPath is { } path && path.LastIndexOfAny(['/', '\\']) is > 0 and var i
+        ? path[..i]
+        : null;
+
+    private static string TestList(string heading, IReadOnlyList<TestOutcomeReferenceDto> keys) =>
+        $"{heading} (click to show the first):{Environment.NewLine}" +
+        string.Join(Environment.NewLine, keys.Take(20).Select(t => $"{t.Project}: {WatchStrip.ShortTestName(t.Key)}")) +
+        (keys.Count > 20 ? $"{Environment.NewLine}… and {keys.Count - 20} more" : "");
+}

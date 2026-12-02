@@ -1,0 +1,83 @@
+@inject EngineClientService Client
+@inject ViewState View
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="flex flex-col flex-1 overflow-hidden">
+    <HeaderBar ActiveTab="@_activeTab" OnTabSelected="SetTab" Tabs="@_link.Tabs" />
+
+    <div class="flex-1 min-h-0 overflow-hidden">
+        @if (_activeTab == DashboardTab.Tests)
+        {
+            <TestsTab KeyboardEvent="@KeyboardEvent" OnTraceTest="TraceTest" />
+        }
+        else if (_activeTab == DashboardTab.Coverage)
+        {
+            <CoverageTab OnOpenTest="OpenTest" KeyboardEvent="@KeyboardEvent" />
+        }
+        else if (_activeTab == DashboardTab.Queue)
+        {
+            <QueueTab />
+        }
+        else if (_activeTab == DashboardTab.Runs)
+        {
+            <RunsTab OnOpenTest="OpenTest" />
+        }
+        else if (_activeTab == DashboardTab.Timeline)
+        {
+            <TimelineTab OnOpenTest="OpenTest" OnOpenRun="OpenRun" />
+        }
+        else if (_activeTab == DashboardTab.Machine && !_link.IsCanvas)
+        {
+            <MachineTab />
+        }
+    </div>
+
+    <StatusBar OnOpenQueue="@(() => SetTab(DashboardTab.Queue))"
+               OnOpenRuns="@(() => SetTab(DashboardTab.Runs))"
+               OnOpenTest="OpenTest" />
+</div>
+
+@code {
+    [Parameter] public KeyboardEventArgs? KeyboardEvent { get; set; }
+
+    private DashboardTab _activeTab = DashboardTab.Tests;
+    private DashboardLink _link = DashboardLink.Parse(null);
+
+    protected override void OnInitialized()
+    {
+        Client.ActivityEventReceived += OnActivityEvent;
+
+        // A link such as ?tab=coverage&mode=changes&base=branch opens a tab, e.g. from the Copilot canvas.
+        _link = DashboardLink.Parse(new Uri(Nav.Uri).Query);
+        View.ApplyLink(_link);
+        _activeTab = _link.InitialTab;
+    }
+
+    private void SetTab(DashboardTab tab) => _activeTab = _link.SelectTab(tab);
+
+    private void OpenTest(TestReference test)
+    {
+        View.RevealTest(test);
+        _activeTab = DashboardTab.Tests;
+    }
+
+    private void OpenRun(string runId)
+    {
+        View.RevealRun(runId);
+        _activeTab = DashboardTab.Runs;
+    }
+
+    private void TraceTest(TestReference test)
+    {
+        View.TracedTest = test;
+        _activeTab = DashboardTab.Timeline;
+    }
+
+    private void OnActivityEvent(ActivityEvent _) { /* keeps badge counts fresh if needed */ }
+
+    public void Dispose()
+    {
+        Client.ActivityEventReceived -= OnActivityEvent;
+    }
+}

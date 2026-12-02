@@ -1,0 +1,313 @@
+@inject EngineClientService Client
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="queue-board" @ref="_board">
+    @if (_queue is null || !Client.IsConnected)
+    {
+        <p class="queue-empty">@(Client.IsConnected ? "Loading the queue…" : "Waiting for a connection to Piston…")</p>
+    }
+    else
+    {
+        var running = _queue.Items.Where(i => i.State == "Running").ToArray();
+        var waiting = _queue.Items.Where(i => i.State != "Running" && !QueueView.IsTerminal(i)).OrderBy(i => i.Position).ToArray();
+        var finished = _queue.Items.Where(QueueView.IsTerminal).ToArray();
+        var selected = _queue.Items.FirstOrDefault(i => i.Id == _selectedId);
+        var showBackfill = _snapshot?.ImpactBackfill is not null;
+        var visible = running
+            .Concat(waiting.Where(i => !showBackfill || !QueueView.IsBackgroundMapping(i)))
+            .Concat(showBackfill && _coverageOpen ? waiting.Where(QueueView.IsBackgroundMapping) : [])
+            .Concat(_finishedOpen ? finished.Take(_finishedLimit) : [])
+            .ToArray();
+        var focusId = visible.Any(i => i.Id == _focusedId) ? _focusedId : visible.FirstOrDefault()?.Id;
+        <div class="queue-strip">
+            <span><strong>@_queue.Workers.Busy/@_queue.Workers.Total</strong> workers busy</span>
+            <span>@_queue.Workers.ExpressBusy/@_queue.Workers.Express express busy</span>
+            <span>@running.Length running · @waiting.Length waiting · @waiting.Count(i => i.State is "WaitingForResource" or "WaitingForDependency") blocked</span>
+            <span class="queue-strip-spacer"></span>
+            <button type="button" class="queue-button" disabled="@_actionPending" @onclick="TogglePauseAsync">@(_snapshot?.IsPaused == true ? "Resume" : "Pause")</button>
+        </div>
+        @if (_snapshot?.IsPaused == true)
+        {
+            <div class="queue-pause" role="status">Paused: automatic work is held. Explicit requests can still run.</div>
+        }
+        @if (_error is not null)
+        {
+            <div class="queue-error" role="alert">@_error</div>
+        }
+        <div class="queue-content">
+            <div class="queue-list" role="region" aria-label="Work queue" aria-describedby="queue-keyboard">
+                <span id="queue-keyboard" class="sr-only">Use arrow keys, J or K, Home and End to move between items. Press Enter or Space to select an item, and Escape to close its details.</span>
+                <section aria-labelledby="queue-running">
+                    <h2 class="queue-section" id="queue-running">Running <span>@running.Length</span></h2>
+                    @if (running.Length == 0)
+                    {
+                        <p class="queue-empty">Nothing running. Workers are idle.</p>
+                    }
+                    @foreach (var item in running)
+                    {
+                        <QueueRow @key="item.Id" Item="item" Selected="@(item.Id == _selectedId)" Focused="@(item.Id == focusId)" Now="_now" OnFocus="Focus" OnSelect="ToggleSelection" />
+                    }
+                </section>
+                <section aria-labelledby="queue-waiting">
+                    <h2 class="queue-section" id="queue-waiting">Waiting <span>@waiting.Length · in dispatch order</span></h2>
+                    @if (waiting.Length == 0)
+                    {
+                        <p class="queue-empty">Nothing queued. Saving a file or running tests puts items here.</p>
+                    }
+                    @foreach (var lane in new[] { "Interactive", "Bulk", "Background" })
+                    {
+                        var items = waiting.Where(i => i.Lane == lane
+                            && !(_snapshot?.ImpactBackfill is not null && QueueView.IsBackgroundMapping(i))).ToArray();
+                        if (items.Length > 0)
+                        {
+                            <h3 class="queue-lane-heading">@lane <span>@items.Length @(items.Length == 1 ? "item" : "items")</span></h3>
+                            @foreach (var item in items)
+                            {
+                                <QueueRow @key="item.Id" Item="item" Selected="@(item.Id == _selectedId)" Focused="@(item.Id == focusId)" Now="_now" OnFocus="Focus" OnSelect="ToggleSelection" />
+                            }
+                        }
+                    }
+                </section>
+                @if (_snapshot?.ImpactBackfill is { } backfill)
+                {
+                    var queuedCoverage = waiting.Where(QueueView.IsBackgroundMapping).ToArray();
+                    <section aria-labelledby="queue-background">
+                        <h2 class="queue-section" id="queue-background">Background <span>yields to other work</span></h2>
+                        <div class="queue-backfill queue-kind-MapCoverage">
+                            <span class="queue-chip">Map coverage</span>
+                            <span class="queue-name">Impact backfill</span>
+                            <span class="queue-reason">Measuring which lines each @(backfill.Granularity == "test" ? "test" : "class") executes</span>
+                            <span class="queue-timing">
+                                @backfill.Completed/@backfill.Total@(backfill.ActiveCount > 1 ? $" · {backfill.ActiveCount} active" : "")
+                                @if (queuedCoverage.Length > 0)
+                                {
+                                    <button type="button" class="queue-link" aria-expanded="@(_coverageOpen ? "true" : "false")"
+                                            @onclick="() => _coverageOpen = !_coverageOpen">@(_coverageOpen ? "Hide" : "Show") queued (@queuedCoverage.Length)</button>
+                                }
+                            </span>
+                        </div>
+                        @if (_coverageOpen)
+                        {
+                            @foreach (var item in queuedCoverage)
+                            {
+                                <QueueRow @key="item.Id" Item="item" Selected="@(item.Id == _selectedId)" Focused="@(item.Id == focusId)" Now="_now" OnFocus="Focus" OnSelect="ToggleSelection" />
+                            }
+                        }
+                    </section>
+                }
+                <section aria-labelledby="queue-finished">
+                    <h2 class="queue-section" id="queue-finished">
+                        <button type="button" aria-expanded="@(_finishedOpen ? "true" : "false")" @onclick="() => _finishedOpen = !_finishedOpen">
+                            @(_finishedOpen ? "▾" : "▸") Finished
+                        </button>
+                        <span>@finished.Length · keeps the latest 30</span>
+                    </h2>
+                    @if (_finishedOpen)
+                    {
+                        @if (finished.Length == 0)
+                        {
+                            <p class="queue-empty">Nothing has finished yet.</p>
+                        }
+                        @foreach (var item in finished.Take(_finishedLimit))
+                        {
+                            <QueueRow @key="item.Id" Item="item" Selected="@(item.Id == _selectedId)" Focused="@(item.Id == focusId)" Now="_now" OnFocus="Focus" OnSelect="ToggleSelection" />
+                        }
+                        @if (finished.Length > _finishedLimit)
+                        {
+                            <button type="button" class="queue-link queue-more" @onclick="() => _finishedLimit += 10">Show 10 more</button>
+                        }
+                        @if (_queue.FinishedDropped > 0)
+                        {
+                            <p class="queue-empty">@_queue.FinishedDropped older items dropped · see Runs for recent run history</p>
+                        }
+                    }
+                </section>
+            </div>
+            <aside class="queue-detail" aria-label="Queue item details">
+                @if (selected is null)
+                {
+                    <p class="queue-empty">Select an item to see why it is here.</p>
+                }
+                else
+                {
+                    <div class="queue-detail-inner queue-kind-@selected.Kind">
+                        <div class="queue-detail-head">
+                            <span class="queue-symbol queue-state-@selected.State @(selected is { State: "Ready", Position: > 0 } ? "queue-numbered" : "")">@QueueView.Symbol(selected)</span>
+                            <div>
+                                <span class="queue-chip">@QueueView.Kind(selected.Kind)</span>
+                                <strong>@QueueView.Name(selected)</strong>
+                                <div class="queue-detail-state">@QueueView.State(selected)</div>
+                            </div>
+                            <button type="button" class="queue-close" aria-label="Close item details" @onclick="() => _selectedId = null">✕</button>
+                        </div>
+                        <p class="queue-detail-why">@QueueView.Why(selected)</p>
+                        <dl class="queue-detail-fields">
+                            <dt>Item</dt><dd>Q-@selected.Id</dd>
+                            <dt>Lane</dt><dd>@selected.Lane</dd>
+                            @if (selected.Project is { } project) { <dt>Project</dt><dd>@project</dd> }
+                            @if (selected.Framework is { } framework) { <dt>Framework</dt><dd>@framework</dd> }
+                            @if (selected.Scope is { } scope) { <dt>Scope</dt><dd>@scope</dd> }
+                            @if (selected.Origin.Trigger is { } trigger) { <dt>Origin</dt><dd>@trigger</dd> }
+                            @if (selected.Origin.RunId is { } run) { <dt>Run</dt><dd>@run</dd> }
+                            @if (selected.Origin.ChangedFiles.Count > 0) { <dt>Changed files</dt><dd>@string.Join(", ", selected.Origin.ChangedFiles)</dd> }
+                            <dt>Input stamp</dt>
+                            <dd title="@(selected.InputStamp is { } input ? $"Captured inputs, not necessarily current: {input.Fingerprint.Algorithm}:{input.Fingerprint.Value}" : "Input identity was not captured for this item.")">@QueueView.InputStamp(selected.InputStamp)</dd>
+                            @if (selected.WaitingFor is { } wait)
+                            {
+                                <dt>Waiting for</dt><dd>@wait.Text
+                                    @if (wait.Item is { } blocker && _queue.Items.Any(i => i.Id == blocker))
+                                    {
+                                        <button type="button" class="queue-link" @onclick="() => Select(blocker)">Go to blocker</button>
+                                    }
+                                </dd>
+                            }
+                            @if (selected.SupersededBy is { } replacement)
+                            {
+                                <dt>Replaced by</dt><dd>Q-@replacement
+                                    @if (_queue.Items.Any(i => i.Id == replacement))
+                                    {
+                                        <button type="button" class="queue-link" @onclick="() => Select(replacement)">Go to</button>
+                                    }
+                                </dd>
+                            }
+                            <dt>Attempt</dt><dd>@(selected.Attempt + 1)</dd>
+                            <dt>Queued</dt><dd>@selected.EnqueuedAt.ToLocalTime().ToString("g")</dd>
+                            @if (selected.StartedAt is { } started) { <dt>Started</dt><dd>@started.ToLocalTime().ToString("g")@(selected.State == "Running" ? $" · {QueueView.Worker(selected.Worker)}" : "")</dd> }
+                            @if (selected.FinishedAt is { } completed) { <dt>Finished</dt><dd>@completed.ToLocalTime().ToString("g")</dd> }
+                        </dl>
+                        <h3 class="queue-detail-heading">Timeline</h3>
+                        <ol class="queue-timeline">
+                            @foreach (var (entry, index) in selected.Events.Select((entry, index) => (entry, index)))
+                            {
+                                <li><time>@entry.At.ToLocalTime().ToString("T")</time><span>@entry.Text</span></li>
+                                @if (index == 0 && selected.EventsDropped > 0)
+                                {
+                                    <li><time></time><span>@selected.EventsDropped earlier events not shown</span></li>
+                                }
+                            }
+                        </ol>
+                        @if (!QueueView.IsTerminal(selected))
+                        {
+                            <div class="queue-actions">
+                                @if (selected.State != "Running")
+                                {
+                                    <button type="button" class="queue-button" disabled="@_actionPending" @onclick="() => ActAsync(selected.Id, true)">Run next</button>
+                                }
+                                <button type="button" class="queue-button" disabled="@_actionPending" @onclick="() => ActAsync(selected.Id, false)">Cancel</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    private QueueDto? _queue;
+    private ElementReference _board;
+    private StateSnapshotNotification? _snapshot;
+    private long? _selectedId;
+    private long? _focusedId;
+    private bool _finishedOpen = true;
+    private bool _coverageOpen;
+    private int _finishedLimit = 10;
+    private bool _actionPending;
+    private string? _error;
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        _queue = Client.CurrentQueue;
+        _snapshot = Client.CurrentSnapshot;
+        Client.QueueChanged += OnQueueChanged;
+        Client.StateChanged += OnStateChanged;
+        Client.ConnectionStateChanged += OnConnectionStateChanged;
+        _timer = new Timer(_ => _ = InvokeAsync(() =>
+        {
+            if (_queue?.Items.Any(item => !QueueView.IsTerminal(item)) == true)
+            {
+                _now = DateTimeOffset.UtcNow;
+                StateHasChanged();
+            }
+        }),
+            null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("pistonQueue.restoreFocus", _board);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private void OnQueueChanged(QueueDto queue) => _ = InvokeAsync(() =>
+    {
+        _queue = queue;
+        if (_selectedId is { } id && !queue.Items.Any(i => i.Id == id))
+        {
+            _selectedId = null;
+        }
+        if (_focusedId is { } focused && !queue.Items.Any(i => i.Id == focused))
+        {
+            _focusedId = null;
+        }
+        StateHasChanged();
+    });
+
+    private void OnStateChanged(StateSnapshotNotification snapshot) => _ = InvokeAsync(() => { _snapshot = snapshot; StateHasChanged(); });
+    private void OnConnectionStateChanged() => _ = InvokeAsync(() =>
+    {
+        _queue = Client.CurrentQueue;
+        if (_queue is null) { _selectedId = null; _focusedId = null; }
+        StateHasChanged();
+    });
+
+    private void Select(long id) { _selectedId = id; _error = null; }
+    private void Focus(long id) => _focusedId = id;
+    private void ToggleSelection(long id)
+    {
+        _selectedId = _selectedId == id ? null : id;
+        _error = null;
+    }
+
+    private async Task ActAsync(long id, bool runNext)
+    {
+        _actionPending = true;
+        _error = null;
+        try
+        {
+            var (accepted, error) = runNext ? await Client.RunQueueItemNextAsync(id) : await Client.CancelQueueItemAsync(id);
+            _error = error ?? (accepted ? null : "The item changed before the action was accepted.");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _actionPending = false; }
+    }
+
+    private async Task TogglePauseAsync()
+    {
+        _actionPending = true;
+        _error = null;
+        try
+        {
+            if (_snapshot?.IsPaused == true) { await Client.ResumeAsync(); }
+            else { await Client.PauseAsync(); }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _actionPending = false; }
+    }
+
+    public void Dispose()
+    {
+        Client.QueueChanged -= OnQueueChanged;
+        Client.StateChanged -= OnStateChanged;
+        Client.ConnectionStateChanged -= OnConnectionStateChanged;
+        _timer?.Dispose();
+    }
+}

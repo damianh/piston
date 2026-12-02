@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "roslynk": {
+      "version": "3.0.0",
+      "commands": [
+        "roslynk"
+      ],
+      "rollForward": false
+    }
+  }
+}

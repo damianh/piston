@@ -1,0 +1,162 @@
+@using Piston.Protocol.Dtos
+@using Piston.Web.Models
+@inject EngineClientService Client
+@implements IDisposable
+
+<div class="flex flex-col h-full overflow-hidden text-xs">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 shrink-0 bg-gray-900 border-b border-gray-800">
+        <div class="flex items-center gap-2 text-gray-300">
+            <span class="font-semibold text-gray-100">Machine</span>
+            @if (_overview is { } current)
+            {
+                <span class="text-gray-500">Updated @current.CapturedAt.ToLocalTime().ToString("T")</span>
+            }
+        </div>
+        @if (_overview is null && _error is null)
+        {
+            <span class="text-gray-500">Loading machine overview…</span>
+        }
+    </div>
+
+    <div class="flex-1 min-h-0 overflow-y-auto">
+        @if (_error is not null)
+        {
+            <div class="px-4 py-2 text-red-300 bg-red-900/20 border-b border-red-900" role="alert">
+                Could not refresh machine overview: @_error
+            </div>
+        }
+        @if (_overview?.Error is { Length: > 0 } overviewError)
+        {
+            <div class="px-4 py-2 text-yellow-300 bg-yellow-900/20 border-b border-yellow-900" role="status">
+                @overviewError
+            </div>
+        }
+
+        <section aria-labelledby="worktrees-heading">
+            <h2 id="worktrees-heading" class="px-4 py-2 text-gray-200 font-semibold border-b border-gray-800">
+                Owned worktrees <span class="ml-1 text-gray-500 font-normal tabular-nums">@(_overview is { OwnersAvailable: true } owners ? owners.Worktrees.Count.ToString() : "?")</span>
+            </h2>
+            @if (_overview is { OwnersAvailable: false })
+            {
+                <p class="px-4 py-4 text-gray-500 italic">Worktree ownership is unknown. Retrying automatically.</p>
+            }
+            else if (_overview is { Worktrees.Count: 0 })
+            {
+                <p class="px-4 py-4 text-gray-500 italic">No worktrees are currently owned by Piston.</p>
+            }
+            else if (_overview is { } overview)
+            {
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[48rem] text-left">
+                        <thead class="text-gray-500 bg-gray-900/50">
+                            <tr>
+                                <th scope="col" class="px-4 py-1.5 font-medium">Ownership</th>
+                                <th scope="col" class="px-3 py-1.5 font-medium">Worktree</th>
+                                <th scope="col" class="px-3 py-1.5 font-medium">Solution</th>
+                                <th scope="col" class="px-3 py-1.5 font-medium">Owner</th>
+                                <th scope="col" class="px-3 py-1.5 font-medium">Since</th>
+                                <th scope="col" class="px-3 py-1.5 font-medium">Dashboard</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var worktree in MachineOverviewView.Worktrees(overview))
+                            {
+                                var linkLabel = MachineOverviewView.DashboardLinkLabel(worktree);
+                                <tr class="border-t border-gray-800 @(worktree.Liveness == "Stale" ? "opacity-60" : "")">
+                                    <td class="px-4 py-2 whitespace-nowrap">
+                                        <span class="@MachineOverviewView.LivenessColor(worktree.Liveness)">@worktree.Liveness</span>
+                                    </td>
+                                    <td class="px-3 py-2 max-w-72 truncate text-gray-200" title="@worktree.WorktreePath">
+                                        @worktree.WorktreePath
+                                    </td>
+                                    <td class="px-3 py-2 max-w-64 truncate text-gray-400" title="@worktree.SolutionPath">
+                                        @worktree.SolutionPath
+                                    </td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-gray-400">
+                                        @(worktree.Host ?? "Piston")@(worktree.ProcessId is { } pid ? $" · PID {pid}" : "")
+                                    </td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-gray-500 tabular-nums">
+                                        @(worktree.AcquiredAt?.ToLocalTime().ToString("g") ?? "—")
+                                    </td>
+                                    <td class="px-3 py-2 whitespace-nowrap">
+                                        @if (worktree.DashboardUrl is { } dashboardUrl
+                                             && !worktree.IsCurrent
+                                             && worktree.Liveness == "Live")
+                                        {
+                                            <a class="text-blue-400 hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-blue-400"
+                                               href="@dashboardUrl" target="_blank" rel="noopener noreferrer">@linkLabel</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-gray-500">@linkLabel</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+    </div>
+</div>
+
+@code {
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(2);
+    private readonly CancellationTokenSource _disposeCts = new();
+    private MachineOverviewDto? _overview;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellationToken = _disposeCts.Token;
+        await RefreshAsync(cancellationToken);
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            _ = PollAsync(cancellationToken);
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(RefreshInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(() => RefreshAsync(cancellationToken));
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _overview = await Client.GetMachineOverviewAsync(cancellationToken);
+            _error = _overview is null ? "The daemon returned no overview." : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
+    }
+}

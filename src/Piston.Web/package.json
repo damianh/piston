@@ -1,0 +1,11 @@
+{
+  "name": "piston-dashboard-styles",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i Styles/tailwind.css -o wwwroot/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.4",
+    "tailwindcss": "^4.3.4"
+  }
+}

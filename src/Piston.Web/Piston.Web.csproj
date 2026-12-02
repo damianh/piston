@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- Dashboard is served on localhost; pre-compressed .gz/.br copies triple the packed size for no benefit. -->
+    <BlazorEnableCompression>false</BlazorEnableCompression>
+    <CompressionEnabled>false</CompressionEnabled>
+    <!-- Drop icudt*.dat shards while keeping browser local timezone support (ToLocalTime). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Piston.Protocol\Piston.Protocol.csproj" />
+  </ItemGroup>
+
+  <!-- Clean publish wwwroot once per publish so stale .gz/.br or untrimmed files from earlier builds never leak. -->
+  <Target Name="CleanPublishWwwroot" BeforeTargets="ComputeFilesToPublish" Condition="'$(PublishDir)' != ''">
+    <RemoveDir Directories="$(PublishDir)wwwroot" Condition="Exists('$(PublishDir)wwwroot')" />
+  </Target>
+
+</Project>

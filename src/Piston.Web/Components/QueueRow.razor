@@ -1,0 +1,57 @@
+<button type="button" class="queue-row queue-kind-@Item.Kind @(Selected ? "is-selected" : "")"
+        aria-pressed="@(Selected ? "true" : "false")" data-queue-id="@Item.Id"
+        tabindex="@(Focused ? "0" : "-1")" title="@QueueView.Why(Item)"
+        @onfocus="() => OnFocus.InvokeAsync(Item.Id)"
+        @onclick="() => OnSelect.InvokeAsync(Item.Id)">
+    <span class="queue-symbol queue-state-@Item.State @(Item is { State: "Ready", Position: > 0 } ? "queue-numbered" : "")"
+          title="@QueueView.State(Item)" aria-label="@QueueView.State(Item)">@QueueView.Symbol(Item)</span>
+    <span class="queue-chip">@QueueView.Kind(Item.Kind)</span>
+    @if (Item.State == "Running")
+    {
+        <span class="queue-lane">@Item.Lane</span>
+    }
+    @if (Item.Scope is { Length: > 0 } scope)
+    {
+        <span class="queue-scope" title="@scope">@scope</span>
+    }
+    <span class="queue-name" title="@Item.Project">@QueueView.Name(Item)</span>
+    @if (Item.Framework is { Length: > 0 } framework)
+    {
+        <span class="queue-framework">@framework</span>
+    }
+    <span class="queue-reason">@QueueView.Why(Item)</span>
+    <span class="queue-timing">
+        @if (Item.State == "Running")
+        {
+            <span class="queue-worker">@QueueView.Worker(Item.Worker)</span>
+            @if (Item.StartedAt is { } started)
+            {
+                <span>@QueueView.Duration(started, Now)</span>
+            }
+            @if (Item.Progress is { Total: > 0 } progress)
+            {
+                <span class="queue-progress" aria-label="@($"{progress.Done} of {progress.Total}")">
+                    <span style="width: @(Math.Clamp(100d * progress.Done / progress.Total, 0, 100).ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                </span>
+                <span>@progress.Done/@progress.Total</span>
+            }
+        }
+        else if (Item.FinishedAt is { } finished)
+        {
+            <span>@(Item.StartedAt is { } start ? QueueView.Duration(start, finished) : "–")</span>
+        }
+        else
+        {
+            <span>waiting @QueueView.Duration(Item.EnqueuedAt, Now)</span>
+        }
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public QueueItemDto Item { get; set; } = default!;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool Focused { get; set; }
+    [Parameter] public DateTimeOffset Now { get; set; }
+    [Parameter] public EventCallback<long> OnFocus { get; set; }
+    [Parameter] public EventCallback<long> OnSelect { get; set; }
+}

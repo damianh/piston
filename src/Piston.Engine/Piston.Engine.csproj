@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Piston.Engine.Tests" />
+    <InternalsVisibleTo Include="Piston.ExecutionLeaseHolder" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" />
+    <PackageReference Include="Mono.Cecil" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+  </ItemGroup>
+
+  <!-- Ship the VSTest live-events collector and shadow coverage runtime alongside the engine. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Piston.LiveCollector\Piston.LiveCollector.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="PistonLiveCollectorAssembly" />
+    <ProjectReference Include="..\Piston.CoverageRuntime\Piston.CoverageRuntime.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="PistonCoverageRuntimeAssembly" />
+    <ProjectReference Include="..\Piston.ProcessHost\Piston.ProcessHost.csproj" />
+  </ItemGroup>
+  <Target Name="IncludePistonLiveCollector" AfterTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <None Include="@(PistonLiveCollectorAssembly)"
+            Link="collectors\%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest"
+            CopyToPublishDirectory="PreserveNewest" />
+      <None Include="@(PistonCoverageRuntimeAssembly)"
+            Link="coverage-runtime\%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest"
+            CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <None Include="..\Piston.ProcessHost\bin\$(Configuration)\$(TargetFramework)\Piston.ProcessHost.runtimeconfig.json"
+          Link="Piston.ProcessHost.runtimeconfig.json"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

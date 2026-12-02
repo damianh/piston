@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Piston.ProcessHost/Piston.ProcessHost.csproj" />
+    <Project Path="src/Piston.CoverageRuntime/Piston.CoverageRuntime.csproj" />
+    <Project Path="src/Piston.Protocol/Piston.Protocol.csproj" />
+    <Project Path="src/Piston.Engine/Piston.Engine.csproj" />
+    <Project Path="src/Piston.LiveCollector/Piston.LiveCollector.csproj" />
+    <Project Path="src/Piston/Piston.csproj" />
+    <Project Path="src/Piston.Web/Piston.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Piston.Engine.Tests/Piston.Engine.Tests.csproj" />
+    <Project Path="tests/Piston.Tests/Piston.Tests.csproj" />
+    <Project Path="tests/Piston.TestProcessHost/Piston.TestProcessHost.csproj" />
+    <Project Path="tests/Piston.ExecutionLeaseHolder/Piston.ExecutionLeaseHolder.csproj" />
+  </Folder>
+</Solution>

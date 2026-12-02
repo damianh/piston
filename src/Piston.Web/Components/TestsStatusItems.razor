@@ -1,0 +1,20 @@
+@* Tests-tab failure stepping chevrons mounted directly inside the status bar's failed-count chip via SectionContent. *@
+@if (FailureCount > 0)
+{
+    <button type="button" class="sb-chevron" title="Previous failure ([)" aria-label="Previous failure" @onclick="OnPrevFailure">
+        <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3.5L5.5 8 10 12.5" />
+        </svg>
+    </button>
+    <button type="button" class="sb-chevron" title="Next failure (])" aria-label="Next failure" @onclick="OnNextFailure">
+        <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3.5L10.5 8 6 12.5" />
+        </svg>
+    </button>
+}
+
+@code {
+    [Parameter] public int FailureCount { get; set; }
+    [Parameter] public EventCallback OnPrevFailure { get; set; }
+    [Parameter] public EventCallback OnNextFailure { get; set; }
+}

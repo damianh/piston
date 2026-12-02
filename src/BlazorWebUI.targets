@@ -1,0 +1,41 @@
+<Project>
+  <!--
+    Publishes the Piston.Web Blazor WASM project and copies its static assets into
+    the importing project's output wwwroot/ so the DaemonHost web server can serve them.
+    Imported by the Piston .NET tool host.
+
+    Uses the MSBuild task (not `Exec dotnet publish`) so the web publish remains
+    part of the build graph.
+  -->
+  <PropertyGroup>
+    <_WebProjectPath>$(MSBuildThisFileDirectory)Piston.Web\Piston.Web.csproj</_WebProjectPath>
+    <_WebPublishDir>$(MSBuildThisFileDirectory)Piston.Web\bin\$(Configuration)\BlazorPublish\</_WebPublishDir>
+    <_TrimBlazor Condition="'$(Configuration)' == 'Release'">true</_TrimBlazor>
+    <_TrimBlazor Condition="'$(_TrimBlazor)' == ''">false</_TrimBlazor>
+  </PropertyGroup>
+
+  <Target Name="PublishBlazorWebUI" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(_WebProjectPath)"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(_WebPublishDir);PublishTrimmed=$(_TrimBlazor)"
+             RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;ToolPackageRuntimeIdentifiers;SelfContained;PublishSingleFile;PublishReadyToRun;TargetFramework;Platform;OutputPath;PackAsTool;UseAppHost;IsPacking" />
+    <RemoveDir Directories="$(OutputPath)wwwroot" Condition="Exists('$(OutputPath)wwwroot')" />
+    <ItemGroup>
+      <_BlazorFiles Include="$(_WebPublishDir)wwwroot\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BlazorFiles)"
+          DestinationFiles="@(_BlazorFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Also copy the Blazor assets on publish so self-contained publishes include the UI. -->
+  <Target Name="PublishBlazorWebUIOnPublish" AfterTargets="Publish">
+    <RemoveDir Directories="$(PublishDir)wwwroot" Condition="Exists('$(PublishDir)wwwroot')" />
+    <ItemGroup>
+      <_BlazorPublishFiles Include="$(_WebPublishDir)wwwroot\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BlazorPublishFiles)"
+          DestinationFiles="@(_BlazorPublishFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

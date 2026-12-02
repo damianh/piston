@@ -1,0 +1,315 @@
+name: Release tool
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_to_nuget:
+        description: "Ship a stable release to NuGet.org (otherwise only validate the package)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: piston-release
+  queue: max
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  context:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      kind: ${{ steps.source.outputs.kind }}
+      publish: ${{ steps.source.outputs.publish }}
+    steps:
+      - name: Check out trusted release tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: release-tooling
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Select the tested source commit
+        id: source
+        env:
+          RELEASE_MANUAL_PUBLISH: ${{ inputs.publish_to_nuget }}
+        run: dotnet run release-tooling/build.cs -- release-context
+
+  test:
+    needs: context
+    if: needs.context.outputs.kind == 'stable'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.context.outputs.source_sha }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - run: dotnet build Piston.slnx -c Release
+      - run: dotnet test Piston.slnx -c Release --no-build
+
+  distribution:
+    name: Distribution (${{ matrix.os }})
+    needs: context
+    if: needs.context.outputs.kind == 'stable'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.context.outputs.source_sha }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - run: dotnet run build.cs -- smoke-distribution
+
+  package:
+    needs: [context, test, distribution]
+    if: >-
+      !cancelled() && needs.context.result == 'success' &&
+      (needs.context.outputs.kind == 'dev' ||
+       (needs.test.result == 'success' && needs.distribution.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      tag: ${{ steps.prepare.outputs.tag }}
+      reused: ${{ steps.prepare.outputs.reused }}
+      artifact: ${{ steps.prepare.outputs.artifact }}
+    steps:
+      - name: Check out trusted release tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: release-tooling
+      - name: Check out the tested source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.context.outputs.source_sha }}
+          path: source
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Tag or reuse the calendar version
+        id: prepare
+        env:
+          RELEASE_SOURCE_DIR: ${{ github.workspace }}/source
+          RELEASE_SOURCE_SHA: ${{ needs.context.outputs.source_sha }}
+          RELEASE_KIND: ${{ needs.context.outputs.kind }}
+          RELEASE_PUBLISH: ${{ needs.context.outputs.publish }}
+        run: |
+          dotnet run release-tooling/build.cs -- release-prepare
+          echo "artifact=piston-nuget-tool-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - name: Pack framework-dependent tool
+        working-directory: source
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SOURCE_SHA: ${{ needs.context.outputs.source_sha }}
+        run: |
+          dotnet pack src/Piston/Piston.csproj -c Release "-p:Version=$VERSION" \
+            "-p:RepositoryCommit=$SOURCE_SHA" -p:RepositoryType=git -o "$GITHUB_WORKSPACE/packages"
+      - name: Check package contents
+        working-directory: source
+        env:
+          PISTON_PACKAGES: ${{ github.workspace }}/packages
+        run: dotnet run build.cs -- check-package
+      - name: Install isolated package and check CLI, web assets and HTTP MCP
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          dotnet tool install DamianH.Piston --version "$VERSION" --tool-path "$RUNNER_TEMP/piston-tool" \
+            --source "$GITHUB_WORKSPACE/packages" --no-cache
+          export SMOKE_TOOL="$RUNNER_TEMP/piston-tool/piston"
+          if cmp -s source/build.cs release-tooling/build.cs; then
+            SMOKE_VERSION="$VERSION" dotnet run release-tooling/build.cs -- smoke-tool
+          else
+            dotnet run source/build.cs -- smoke-tool
+            SMOKE_VERSION="$VERSION" SMOKE_VERSION_ONLY=true dotnet run release-tooling/build.cs -- smoke-tool
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.prepare.outputs.artifact }}
+          path: packages/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: [context, package]
+    if: >-
+      !cancelled() && needs.context.result == 'success' &&
+      needs.package.result == 'success' &&
+      needs.context.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out trusted release tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: release-tooling
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: packages
+      - name: Validate publishing configuration
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          if [ -z "$NUGET_USER" ]; then
+            echo "::error::Set NUGET_USER and configure the NuGet Trusted Publisher for release.yml and environment nuget."
+            exit 1
+          fi
+      - uses: NuGet/login@v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Reconcile an earlier publication
+        id: reconcile
+        env:
+          RELEASE_PACKAGE: ${{ github.workspace }}/packages/DamianH.Piston.${{ needs.package.outputs.version }}.nupkg
+          RELEASE_VERSION: ${{ needs.package.outputs.version }}
+          RELEASE_SOURCE_SHA: ${{ needs.context.outputs.source_sha }}
+          RELEASE_REUSED: ${{ needs.package.outputs.reused }}
+          RELEASE_ARTIFACT: ${{ needs.package.outputs.artifact }}
+        run: dotnet run release-tooling/build.cs -- release-reconcile
+      - name: Publish tool to NuGet.org
+        if: steps.reconcile.outputs.push == 'true'
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          push_with_retry() {
+            local package="$1"
+            shift
+            local attempt
+            for attempt in 1 2 3; do
+              if dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json \
+                --api-key "$NUGET_API_KEY" --timeout 600 "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                return 1
+              fi
+              local delay=$((attempt * 10))
+              echo "Push of $(basename "$package") failed (attempt $attempt/3); retrying in ${delay}s..."
+              sleep "$delay"
+            done
+          }
+
+          # Push the runtime-specific packages in parallel before the pointer package that names them.
+          # Older source commits produce no runtime packages, so an unmatched glob must expand to nothing.
+          version_lower="${VERSION,,}"
+          log_dir="$RUNNER_TEMP/nuget-push"
+          mkdir -p "$log_dir"
+          pids=()
+          names=()
+          logs=()
+          shopt -s nullglob
+          for package in packages/DamianH.Piston.*."$VERSION".nupkg; do
+            filename="$(basename "$package")"
+            log_file="$log_dir/$filename.log"
+            echo "Starting push of $filename..."
+            (
+              pkg_id="${filename%."$VERSION".nupkg}"
+              pkg_id_lower="${pkg_id,,}"
+              flatcontainer_url="https://api.nuget.org/v3-flatcontainer/${pkg_id_lower}/${version_lower}/${pkg_id_lower}.${version_lower}.nupkg"
+              if curl --silent --head --fail --max-time 15 "$flatcontainer_url" >/dev/null 2>&1; then
+                echo "Skipping $filename (already indexed on NuGet.org; verified by reconcile)."
+                exit 0
+              fi
+              push_with_retry "$package" --skip-duplicate
+            ) >"$log_file" 2>&1 &
+            pids+=("$!")
+            names+=("$filename")
+            logs+=("$log_file")
+          done
+
+          failed=0
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::Push ${names[$i]}"
+            cat "${logs[$i]}"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Failed to push ${names[$i]} (exit code $status)."
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+          dotnet nuget push "packages/DamianH.Piston.$VERSION.nupkg" --source https://api.nuget.org/v3/index.json \
+            --api-key "$NUGET_API_KEY" --timeout 600
+
+  github-release:
+    needs: [context, package, publish]
+    if: >-
+      !cancelled() && needs.context.result == 'success' &&
+      needs.package.result == 'success' && needs.publish.result == 'success' &&
+      needs.context.outputs.kind == 'stable'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out trusted release tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: release-tooling
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: packages
+      - name: Create or verify the stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PACKAGE: ${{ github.workspace }}/packages/DamianH.Piston.${{ needs.package.outputs.version }}.nupkg
+          RELEASE_VERSION: ${{ needs.package.outputs.version }}
+          RELEASE_SOURCE_SHA: ${{ needs.context.outputs.source_sha }}
+        run: dotnet run release-tooling/build.cs -- release-github-release

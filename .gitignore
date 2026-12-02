@@ -1,0 +1,46 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+node_modules/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# NuGet
+*.nupkg
+*.snupkg
+**/packages/
+!**/packages/build/
+nuget.config
+
+# Test results
+**/TestResults/
+*.trx
+!tests/**/Fixtures/*.trx
+*.coveragexml
+*.coverage
+
+# Rider / JetBrains
+.idea/
+*.sln.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Piston-specific
+.weave/
+.piston/
+
+publish/
+
+# Build script outputs
+artifacts/
+.tools/

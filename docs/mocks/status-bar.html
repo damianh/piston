@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<!--
+  DESIGN CONTRACT (Status Bar UX Redesign Mockup)
+  THESIS: A calm, scannable 3-zone instrument strip — never a crowded activity log.
+    Left   = engine phase, pause state, and active progress
+    Center = strictly ONE prioritized signal (hang alert > resource wait > retry > backfill > idle run outcome)
+    Right  = unified outcome counts with integrated SVG failure stepper (no duplicate counts, no OS emojis)
+    Header = live Queue count badge on the Queue tab (hidden when idle)
+  OWN-WORLD: Piston's dashboard. GitHub Primer light & dark tokens, Copilot canvas contract, text-xs, tabular numerals.
+  INTERACTIVE: Resize viewport (Desktop -> Narrow Canvas), toggle Before/After, switch themes & tabs, click alerts/stepper.
+-->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piston · Status Bar UX Redesign Mockup</title>
+<style>
+  /* GitHub Primer tokens (mirrors src/Piston.Web/Styles/tailwind.css) */
+  :root {
+    --gray-950: 255 255 255;
+    --gray-900: 246 248 250;
+    --gray-800: 225 230 235;
+    --gray-700: 209 217 224;
+    --gray-600: 110 119 129;
+    --gray-500: 101 109 118;
+    --gray-400: 89 99 110;
+    --gray-300: 37 41 46;
+    --gray-200: 31 35 40;
+    --gray-100: 31 35 40;
+
+    --red-300: 207 34 46;
+    --red-400: 209 36 47;
+    --red-600: 207 34 46;
+    --red-900: 255 206 203;
+    --yellow-300: 125 78 0;
+    --yellow-400: 154 103 0;
+    --yellow-500: 191 135 0;
+    --yellow-900: 240 220 160;
+    --green-400: 26 127 55;
+    --blue-400: 9 105 218;
+    --blue-500: 9 105 218;
+    --cyan-400: 9 105 218;
+    --cyan-500: 9 105 218;
+    --violet-400: 130 80 223;
+    --coral: 253 140 115;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+
+  .dark {
+    --gray-950: 13 17 23;
+    --gray-900: 21 27 35;
+    --gray-800: 42 49 60;
+    --gray-700: 61 68 77;
+    --gray-600: 101 108 118;
+    --gray-500: 125 133 144;
+    --gray-400: 145 152 161;
+    --gray-300: 209 215 224;
+    --gray-200: 230 237 243;
+    --gray-100: 240 246 252;
+
+    --red-300: 255 123 114;
+    --red-400: 248 81 73;
+    --red-600: 218 54 51;
+    --red-900: 110 30 32;
+    --yellow-300: 227 179 65;
+    --yellow-400: 210 153 34;
+    --yellow-500: 187 128 9;
+    --yellow-900: 92 66 12;
+    --green-400: 63 185 80;
+    --blue-400: 68 147 248;
+    --blue-500: 31 111 235;
+    --cyan-400: 68 147 248;
+    --cyan-500: 31 111 235;
+    --violet-400: 171 125 248;
+    --coral: 247 129 102;
+    color-scheme: dark;
+  }
+
+  /* Copilot Canvas theme contract simulation */
+  html[data-piston-canvas] {
+    --gray-950: 24 24 27;
+    --gray-900: 32 33 38;
+    --gray-800: 46 48 56;
+    --gray-700: 63 66 76;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    background: rgb(var(--gray-950));
+    color: rgb(var(--gray-200));
+    min-height: 100vh;
+    padding-bottom: 48px;
+  }
+
+  button, select, input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button { cursor: pointer; background: none; border: 0; }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--blue-400));
+    outline-offset: 1px;
+  }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  /* ── Workbench controls bar ─────────────────────────────────────────────── */
+  .workbench-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 10px 20px;
+    background: rgb(var(--gray-900));
+    border-bottom: 1px solid rgb(var(--gray-800));
+    font-size: 12px;
+  }
+
+  .wb-title {
+    font-weight: 600;
+    color: rgb(var(--gray-100));
+    margin-right: 4px;
+  }
+
+  .wb-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .wb-label {
+    color: rgb(var(--gray-400));
+    font-size: 11px;
+  }
+
+  .wb-select {
+    background: rgb(var(--gray-950));
+    border: 1px solid rgb(var(--gray-700));
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 12px;
+    color: rgb(var(--gray-100));
+    max-width: 310px;
+  }
+
+  .wb-pills {
+    display: inline-flex;
+    background: rgb(var(--gray-950));
+    border: 1px solid rgb(var(--gray-800));
+    border-radius: 5px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .wb-pill {
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: rgb(var(--gray-400));
+    transition: background-color 120ms, color 120ms;
+  }
+  .wb-pill:hover { color: rgb(var(--gray-100)); }
+  .wb-pill[aria-pressed="true"] {
+    background: rgb(var(--gray-800));
+    color: rgb(var(--gray-100));
+    font-weight: 600;
+  }
+
+  .wb-range {
+    width: 116px;
+    accent-color: rgb(var(--blue-400));
+    vertical-align: middle;
+  }
+
+  .wb-readout {
+    min-width: 96px;
+    font-size: 11px;
+    color: rgb(var(--gray-400));
+    font-variant-numeric: tabular-nums;
+  }
+  .wb-readout strong { color: rgb(var(--gray-200)); font-weight: 600; }
+
+  .wb-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: rgb(var(--gray-300));
+    cursor: pointer;
+    user-select: none;
+  }
+
+  /* ── Main layout ────────────────────────────────────────────────────────── */
+  .stage {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .preview-shell {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .frame-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: rgb(var(--gray-400));
+  }
+
+  .frame-meta strong { color: rgb(var(--gray-200)); font-weight: 600; }
+
+  .app-frame {
+    border: 1px solid rgb(var(--gray-700));
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgb(var(--gray-950));
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+
+  /* ── Simulated HeaderBar + TabBar ───────────────────────────────────────── */
+  .header-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-left: 10px;
+    height: 36px;
+    background: rgb(var(--gray-900));
+    border-bottom: 1px solid rgb(var(--gray-800));
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .brand {
+    color: rgb(var(--gray-400));
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .tab-bar {
+    display: flex;
+    align-self: stretch;
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 11px;
+    border-bottom: 2px solid transparent;
+    color: rgb(var(--gray-400));
+    font-size: 12px;
+    transition: color 120ms, border-color 120ms;
+  }
+  .tab-btn:hover {
+    color: rgb(var(--gray-100));
+    border-bottom-color: rgb(var(--gray-700));
+  }
+  .tab-btn[aria-selected="true"] {
+    border-bottom-color: rgb(var(--coral));
+    color: rgb(var(--gray-100));
+    font-weight: 600;
+  }
+
+  /* Proposed Queue tab live count badge */
+  .tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4.5px;
+    border-radius: 999px;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: rgb(var(--blue-500) / 0.18);
+    color: rgb(var(--blue-400));
+  }
+  .tab-badge.is-warn {
+    background: rgb(var(--yellow-500) / 0.18);
+    color: rgb(var(--yellow-400));
+  }
+  .tab-badge[hidden] { display: none; }
+
+  .header-right {
+    margin-left: auto;
+    margin-right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    color: rgb(var(--gray-400));
+  }
+  .header-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: rgb(var(--gray-400));
+  }
+  .header-icon:hover { background: rgb(var(--gray-800)); color: rgb(var(--gray-100)); }
+
+  /* ── Simulated body + Before comparison + Event log ─────────────────────── */
+  .sim-body {
+    padding: 14px 16px;
+    min-height: 132px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgb(var(--gray-950));
+  }
+
+  .sim-context {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: rgb(var(--gray-400));
+  }
+
+  .sim-context-title {
+    color: rgb(var(--gray-200));
+    font-weight: 600;
+  }
+
+  .event-log {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    background: rgb(var(--gray-900));
+    border: 1px solid rgb(var(--gray-800));
+    font-size: 11px;
+    color: rgb(var(--gray-400));
+    min-height: 28px;
+  }
+  .event-log strong { color: rgb(var(--blue-400)); font-weight: 600; }
+
+  .before-wrap {
+    border-top: 1px dashed rgb(var(--gray-700));
+    background: rgb(var(--gray-950));
+  }
+  .before-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 12px;
+    font-size: 10px;
+    color: rgb(var(--gray-500));
+    background: rgb(var(--gray-950));
+  }
+
+  /* ── BEFORE status bar (exact reproduction of current StatusBar.razor) ──── */
+  .old-status-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 16px;
+    height: 28px;
+    white-space: nowrap;
+    overflow: hidden;
+    background: rgb(var(--gray-900));
+    border-top: 1px solid rgb(var(--gray-800));
+    border-bottom: 1px solid rgb(var(--gray-800));
+    font-size: 12px;
+    color: rgb(var(--gray-500));
+    user-select: none;
+  }
+  .old-status-bar .trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .old-status-bar .shrink0 { flex-shrink: 0; }
+  .old-emoji-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 2px;
+    background: #2f81f7;
+    color: #fff;
+    font-size: 9px;
+    line-height: 1;
+  }
+  .old-warn-emoji {
+    display: inline-block;
+    color: #e3b341;
+  }
+  .old-longest {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: auto minmax(0, max-content) minmax(0, max-content) auto;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    min-width: min-content;
+    color: #f59e0b; /* simulates un-tokenized Tailwind amber-400 */
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     NEW REDESIGNED STATUS BAR (target implementation for StatusBar.razor + app.css)
+     ═══════════════════════════════════════════════════════════════════════════ */
+  .status-bar-shell {
+    container-type: inline-size;
+    container-name: statusbar;
+    flex-shrink: 0;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 28px;
+    padding: 0 12px;
+    background: rgb(var(--gray-900));
+    border-top: 1px solid rgb(var(--gray-800));
+    font-size: 12px;
+    line-height: 1;
+    color: rgb(var(--gray-400));
+    white-space: nowrap;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Zone 1: Left — engine phase, pause state, active progress */
+  .sb-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .sb-phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 500;
+  }
+
+  .sb-icon {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sb-spin { animation: sb-spin 1.1s linear infinite; }
+    @keyframes sb-spin { to { transform: rotate(360deg); } }
+    .sb-pulse { animation: sb-pulse 1.8s ease-in-out infinite; }
+    @keyframes sb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  }
+
+  .sb-paused {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgb(var(--yellow-500) / 0.14);
+    color: rgb(var(--yellow-400));
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sb-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sb-track {
+    display: block;
+    width: 56px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgb(var(--gray-800));
+    overflow: hidden;
+  }
+
+  .sb-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transform-origin: left center;
+    transition: transform 160ms ease-out;
+  }
+  .sb-fill-testing { background: rgb(var(--blue-500)); }
+  .sb-fill-building { background: rgb(var(--yellow-500)); }
+
+  .sb-ratio {
+    color: rgb(var(--gray-400));
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle hairline divider between left and center when center has content */
+  .sb-sep {
+    width: 1px;
+    height: 12px;
+    background: rgb(var(--gray-800));
+    flex-shrink: 0;
+  }
+
+  /* Zone 2: Center — strictly ONE prioritized signal */
+  .sb-center {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .sb-center[data-priority="alert"] {
+    min-width: 6rem;
+  }
+
+  .sb-signal {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-width: 0;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: left;
+    transition: background-color 120ms, color 120ms;
+  }
+
+  .sb-signal-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  button.sb-signal:hover {
+    background: rgb(var(--gray-800));
+  }
+
+  .sb-signal-meta {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.85;
+  }
+
+  .sb-signal-alert {
+    color: rgb(var(--yellow-400));
+  }
+  button.sb-signal-alert:hover {
+    background: rgb(var(--yellow-500) / 0.14);
+  }
+
+  .sb-signal-tag {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 500;
+    background: rgb(var(--yellow-500) / 0.15);
+    color: rgb(var(--yellow-400));
+  }
+
+  .sb-run-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .sb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    font-weight: 500;
+    transition: background-color 120ms;
+  }
+  .sb-link:hover { background: rgb(var(--gray-800)); }
+
+  .sb-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  /* Zone 3: Right — unified outcome counters + integrated failure stepper */
+  .sb-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sb-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Integrated failure counter + prev/next chevrons (Tests tab) */
+  .sb-fail-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 20px;
+    padding: 0 2px 0 6px;
+    border-radius: 4px;
+    background: rgb(var(--red-600) / 0.12);
+    color: rgb(var(--red-400));
+  }
+
+  .sb-fail-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    padding-right: 2px;
+  }
+
+  .sb-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    color: rgb(var(--red-400));
+    transition: background-color 120ms, color 120ms;
+  }
+  .sb-step-btn:hover {
+    background: rgb(var(--red-600) / 0.22);
+    color: rgb(var(--gray-100));
+  }
+  .sb-step-btn:active {
+    background: rgb(var(--red-600) / 0.32);
+  }
+
+  /* Semantic text colors (Primer tokens) */
+  .c-blue   { color: rgb(var(--blue-400)); }
+  .c-red    { color: rgb(var(--red-400)); }
+  .c-green  { color: rgb(var(--green-400)); }
+  .c-yellow { color: rgb(var(--yellow-400)); }
+  .c-violet { color: rgb(var(--violet-400)); }
+  .c-muted  { color: rgb(var(--gray-400)); }
+  .c-faint  { color: rgb(var(--gray-500)); }
+  .c-text   { color: rgb(var(--gray-200)); }
+  .bg-violet { background: rgb(var(--violet-400)); }
+
+  /* ── Container-query responsive collapse tiers ──────────────────────────── */
+  @container statusbar (max-width: 759px) {
+    .sb-track { display: none; }
+    .sb-count-secondary { display: none; }
+    .sb-alert-prefix { display: none; }
+    .status-bar:has(.sb-center[data-priority="alert"]) .sb-paused-detail { display: none; }
+  }
+
+  @container statusbar (max-width: 619px) {
+    .status-bar:has(.sb-center[data-priority="alert"]) .sb-count-running { display: none; }
+  }
+
+  @container statusbar (max-width: 519px) {
+    .status-bar { gap: 6px; padding: 0 8px; }
+    .sb-left { gap: 6px; }
+    .sb-right { gap: 6px; }
+    .sb-phase-label-busy { display: none; }
+    .sb-paused-detail { display: none; }
+    .sb-center[data-priority="ambient"] { display: none; }
+    .sb-sep[data-priority="ambient"] { display: none; }
+    .sb-count-running { display: none; }
+    .status-bar:has(.sb-center[data-priority="alert"]) .sb-count-pass { display: none; }
+  }
+
+  @container statusbar (max-width: 359px) {
+    .status-bar:has(.sb-center[data-priority="alert"]) .sb-ratio { display: none; }
+  }
+
+  /* ── All-states comparison strip below ──────────────────────────────────── */
+  .matrix-section {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .matrix-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .matrix-head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgb(var(--gray-100));
+  }
+
+  .matrix-head p {
+    font-size: 11px;
+    color: rgb(var(--gray-400));
+  }
+
+  .matrix-list {
+    border: 1px solid rgb(var(--gray-800));
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgb(var(--gray-950));
+  }
+
+  .matrix-row {
+    border-bottom: 1px solid rgb(var(--gray-800));
+    cursor: pointer;
+  }
+  .matrix-row:last-child { border-bottom: 0; }
+  .matrix-row.is-active .matrix-caption {
+    background: rgb(var(--blue-500) / 0.08);
+    color: rgb(var(--gray-100));
+  }
+
+  .matrix-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 12px;
+    font-size: 11px;
+    color: rgb(var(--gray-400));
+    background: rgb(var(--gray-950));
+  }
+  .matrix-caption strong { font-weight: 600; color: rgb(var(--gray-200)); }
+  .matrix-row:hover .matrix-caption { background: rgb(var(--gray-900) / 0.6); }
+
+  /* Keynotes table (concise, scannable) */
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px 24px;
+    padding: 14px 16px;
+    border: 1px solid rgb(var(--gray-800));
+    border-radius: 8px;
+    background: rgb(var(--gray-900));
+    font-size: 12px;
+  }
+  .diff-col h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgb(var(--gray-100));
+    margin-bottom: 6px;
+  }
+  .diff-col ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: rgb(var(--gray-400));
+  }
+  .diff-col li::before {
+    content: "· ";
+    color: rgb(var(--gray-500));
+  }
+</style>
+</head>
+<body>
+
+<div class="workbench-bar" role="region" aria-label="Mockup controls">
+  <span class="wb-title">Status Bar Redesign</span>
+
+  <div class="wb-group">
+    <label class="wb-label" for="scenario-select">Scenario</label>
+    <select id="scenario-select" class="wb-select"></select>
+  </div>
+
+  <div class="wb-group">
+    <span class="wb-label">Width</span>
+    <div class="wb-pills" role="group" aria-label="Viewport width presets">
+      <button type="button" class="wb-pill" data-width="1280">Desktop 1280</button>
+      <button type="button" class="wb-pill" data-width="820">Split 820</button>
+      <button type="button" class="wb-pill" data-width="540">Canvas 540</button>
+      <button type="button" class="wb-pill" data-width="420">Narrow 420</button>
+    </div>
+    <input id="width-slider" class="wb-range" type="range" min="360" max="1440" step="10" value="1280" aria-label="Custom viewport width">
+    <span id="width-readout" class="wb-readout"><strong>1280px</strong> · wide</span>
+  </div>
+
+  <div class="wb-group">
+    <span class="wb-label">Tab</span>
+    <div class="wb-pills" role="group" aria-label="Active tab">
+      <button type="button" class="wb-pill" data-tab="tests" aria-pressed="true">Tests</button>
+      <button type="button" class="wb-pill" data-tab="runs" aria-pressed="false">Runs</button>
+    </div>
+  </div>
+
+  <div class="wb-group">
+    <span class="wb-label">Theme</span>
+    <div class="wb-pills" role="group" aria-label="Color theme">
+      <button type="button" class="wb-pill" data-theme="dark" aria-pressed="true">Dark</button>
+      <button type="button" class="wb-pill" data-theme="light" aria-pressed="false">Light</button>
+      <button type="button" class="wb-pill" data-theme="canvas" aria-pressed="false">Canvas</button>
+    </div>
+  </div>
+
+  <label class="wb-check">
+    <input id="toggle-before" type="checkbox" checked>
+    Compare Before
+  </label>
+</div>
+
+<main class="stage">
+  <section id="preview-shell" class="preview-shell">
+    <div class="frame-meta">
+      <div>Interactive preview · <strong id="meta-scenario"></strong></div>
+      <div id="meta-tier"></div>
+    </div>
+
+    <div class="app-frame">
+      <!-- Simulated HeaderBar with live Queue badge -->
+      <header class="header-bar">
+        <span class="brand" title="D:\repos\Lucena\Lucena.slnx">⬡ Lucena.slnx</span>
+        <div class="tab-bar" role="tablist" id="header-tabs"></div>
+        <div class="header-right">
+          <button type="button" class="header-icon" title="Toggle theme" id="btn-quick-theme" aria-label="Toggle theme"></button>
+          <button type="button" class="header-icon" title="Settings" aria-label="Settings">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.72 6.35 L12.81 6.62 L14.48 6.74 L14.48 9.26 L12.81 9.38 L12.51 10.17 L12.37 10.42 L13.47 11.69 L11.69 13.47 L10.42 12.37 L9.65 12.72 L9.38 12.81 L9.26 14.48 L6.74 14.48 L6.62 12.81 L5.83 12.51 L5.58 12.37 L4.31 13.47 L2.53 11.69 L3.63 10.42 L3.28 9.65 L3.19 9.38 L1.52 9.26 L1.52 6.74 L3.19 6.62 L3.49 5.83 L3.63 5.58 L2.53 4.31 L4.31 2.53 L5.58 3.63 L6.35 3.28 L6.62 3.19 L6.74 1.52 L9.26 1.52 L9.38 3.19 L10.17 3.49 L10.42 3.63 L11.69 2.53 L13.47 4.31 L12.37 5.58Z"/>
+              <circle cx="8" cy="8" r="2"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Simulated dashboard workspace -->
+      <div class="sim-body">
+        <div class="sim-context">
+          <div>
+            <span class="sim-context-title" id="sim-tab-heading">Tests</span>
+            <span id="sim-scenario-note"></span>
+          </div>
+          <span>Shortcuts: <code>[</code> / <code>]</code> step failures · click any alert, link, or badge</span>
+        </div>
+
+        <div class="event-log" id="event-log" role="status" aria-live="polite">
+          Click the hanging-test alert, failure chevrons, Queue badge, or run summary links to test interactions.
+        </div>
+      </div>
+
+      <!-- Optional Before bar directly above After bar at identical width -->
+      <div id="before-wrap" class="before-wrap">
+        <div class="before-label">
+          <span>BEFORE (current crowded status bar at same width)</span>
+          <span>11 competing widgets · OS emoji glyphs · duplicate failure count</span>
+        </div>
+        <div id="old-bar" class="old-status-bar"></div>
+      </div>
+
+      <!-- REDESIGNED STATUS BAR -->
+      <div class="status-bar-shell">
+        <div id="new-bar" class="status-bar" role="status" aria-label="Engine status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scannable comparison matrix of all key states at the active viewport width -->
+  <section id="matrix-shell" class="matrix-section">
+    <div class="matrix-head">
+      <h2>All states at current width</h2>
+      <p>Click any row to load it into the interactive frame above</p>
+    </div>
+    <div id="matrix-list" class="matrix-list"></div>
+  </section>
+
+  <!-- What moved / changed summary -->
+  <section class="diff-grid" aria-label="UX change summary">
+    <div class="diff-col">
+      <h3>Removed from status bar</h3>
+      <ul>
+        <li><code>Queue · 5 running · 0 waiting</code> → moved to live pill on <strong>Queue</strong> tab (hidden when idle)</li>
+        <li><code>187 failures ◀ ▶</code> duplicate text &amp; emoji blocks → folded onto <code>✗ 187</code> with inline SVG chevrons</li>
+        <li><code>filter: …</code> echo → already visible in Tests toolbar input directly above</li>
+        <li>Active trigger→scope chain (<code>c... → e.</code>) &amp; running project list → live in Queue / Runs tabs</li>
+        <li>Non-hanging longest-test ticker → only surfaces when <code>PossiblyHanging</code> triggers</li>
+      </ul>
+    </div>
+    <div class="diff-col">
+      <h3>Center slot priority (strictly 1 item)</h3>
+      <ul>
+        <li>1. <strong>Possibly hanging test</strong> (clickable → reveals test in Tests tab)</li>
+        <li>2. <strong>Waiting for resources</strong> (clickable → opens Queue tab; blockers in tooltip)</li>
+        <li>3. <strong>Retrying failed tests</strong> (compact status)</li>
+        <li>4. <strong>Coverage backfill</strong> (idle background progress; clickable → Queue tab)</li>
+        <li>5. <strong>Concise last-run outcome</strong> (idle only; fixed/newly-failing jump links; trigger→scope in tooltip)</li>
+      </ul>
+    </div>
+    <div class="diff-col">
+      <h3>Responsive @container tiers</h3>
+      <ul>
+        <li><strong>Wide (≥ 760px)</strong>: all 3 zones + full progress track + all non-zero counters</li>
+        <li><strong>Medium (520–759px)</strong>: drops progress bar track (keeps ratio), drops secondary Skipped / Not run counts, shortens alert prefix</li>
+        <li><strong>Narrow (&lt; 520px canvas)</strong>: hides ambient center text (alerts stay visible), collapses busy phase label to icon + ratio</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  /* ── Crisp 12px inline SVG icons (zero OS emoji glyphs) ─────────────────── */
+  const ICON = {
+    spinner: `<svg class="sb-icon sb-spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25"/><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"/></svg>`,
+    spinnerStill: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25"/><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"/></svg>`,
+    watching: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" opacity="0.55"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>`,
+    idle: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>`,
+    build: `<svg class="sb-icon sb-spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.2" stroke-dasharray="10 6"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/></svg>`,
+    error: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`,
+    check: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>`,
+    warn: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 2.4L14 13H2L8 2.4z"/><path d="M8 6.4v3.1"/><circle cx="8" cy="11.3" r="0.6" fill="currentColor" stroke="none"/></svg>`,
+    pause: `<svg class="sb-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.8" width="3" height="10.4" rx="0.8"/><rect x="9.5" y="2.8" width="3" height="10.4" rx="0.8"/></svg>`,
+    clock: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.8V8l2.2 1.5"/></svg>`,
+    retry: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.8v2.7h-2.7"/></svg>`,
+    skipped: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M5 11l6-6" stroke-linecap="round"/></svg>`,
+    notRun: `<svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>`,
+    chevLeft: `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>`,
+    chevRight: `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`,
+    sun: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>`,
+    moon: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 9.7A5.5 5.5 0 1 1 6.3 3a4.4 4.4 0 0 0 6.7 6.7z"/></svg>`,
+  };
+
+  /* ── 11 Realistic Scenarios (starting with exact screenshot reproduction) ─ */
+  const SCENARIOS = [
+    {
+      id: 'screenshot',
+      name: '1. Testing + hanging test + 187 failures (screenshot repro)',
+      note: 'Exact state from the reported screenshot — compare Before vs After side by side.',
+      phase: 'Testing',
+      queue: { running: 5, waiting: 0, blocked: 0 },
+      progress: { done: 1857, total: 2440 },
+      runningProjects: ['Lucena.Protection.Tests', 'Os.Tests', 'Core.Tests', 'Api.Tests', 'Storage.Tests'],
+      hanging: {
+        shortName: 'NoDeadlockUnderContention',
+        fullName: 'Os.Tests.Concurrency.LockTests.NoDeadlockUnderContention',
+        project: 'Os.Tests',
+        elapsedSec: 73,
+      },
+      activeRun: { trigger: 'Config.cs +2 saved', scope: 'every test' },
+      counts: { running: 39, failed: 187, passed: 1670, skipped: 0, notRun: 544 },
+    },
+    {
+      id: 'testing-clean',
+      name: '2. Testing (normal progress, no alerts)',
+      note: 'Quiet, steady progress — no fast-flickering test names or noisy project lists.',
+      phase: 'Testing',
+      queue: { running: 4, waiting: 2, blocked: 0 },
+      progress: { done: 912, total: 1480 },
+      runningProjects: ['Piston.Engine.Tests', 'Piston.Tests'],
+      activeRun: { trigger: 'Scheduler.cs saved', scope: '2 projects' },
+      counts: { running: 18, failed: 0, passed: 912, skipped: 4, notRun: 546 },
+    },
+    {
+      id: 'resource-wait',
+      name: '3. Testing + waiting for exclusive resources',
+      note: 'Resource wait takes center slot & tints Queue tab badge; clicking opens Queue tab.',
+      phase: 'Testing',
+      queue: { running: 2, waiting: 3, blocked: 2 },
+      progress: { done: 310, total: 640 },
+      runningProjects: ['Api.Tests'],
+      resourceWait: {
+        count: 2,
+        summary: 'Api.Integration.Tests waiting 18s (port:5432 held by Billing.Tests, pid 4812)\nWorker.Integration.Tests waiting 11s (port:5432)',
+      },
+      activeRun: { trigger: 'run all', scope: 'every test' },
+      counts: { running: 12, failed: 2, passed: 308, skipped: 0, notRun: 318 },
+    },
+    {
+      id: 'retrying',
+      name: '4. Testing + retrying flaky failures',
+      note: 'Retry status takes center slot cleanly without colliding with progress.',
+      phase: 'Testing',
+      queue: { running: 1, waiting: 0, blocked: 0 },
+      progress: { done: 498, total: 500 },
+      retryStatus: 'Retrying 2 failed tests (attempt 2 of 3)',
+      activeRun: { trigger: 'OrderService.cs saved', scope: '12 tests by changed lines' },
+      counts: { running: 2, failed: 2, passed: 496, skipped: 0, notRun: 0 },
+    },
+    {
+      id: 'building',
+      name: '5. Building solution (3/8 projects)',
+      note: 'Build progress bar & ratio on left; Queue badge shows active build items.',
+      phase: 'Building',
+      queue: { running: 3, waiting: 5, blocked: 0 },
+      progress: { done: 3, total: 8 },
+      lastBuilt: 'Piston.Protocol',
+      activeRun: { trigger: 'StatusBarModel.cs saved', scope: '2 projects' },
+      counts: { running: 0, failed: 1, passed: 412, skipped: 3, notRun: 0 },
+    },
+    {
+      id: 'building-indeterminate',
+      name: '6. Building (indeterminate graph)',
+      note: 'Animated indeterminate track when total project count is not yet known.',
+      phase: 'Building',
+      queue: { running: 1, waiting: 0, blocked: 0 },
+      progress: { done: 0, total: 0 },
+      activeRun: { trigger: 'startup', scope: 'every test' },
+      counts: { running: 0, failed: 0, passed: 0, skipped: 0, notRun: 0 },
+    },
+    {
+      id: 'paused',
+      name: '7. Paused with queued file changes',
+      note: 'Paused pill stays clear and legible; Queue tab badge shows held items.',
+      phase: 'Watching',
+      paused: { changes: 3 },
+      queue: { running: 0, waiting: 3, blocked: 3 },
+      lastRun: {
+        outcome: 'allPassed',
+        passed: 1857,
+        total: 1857,
+        duration: '4.8s',
+        tooltip: 'WatchStrip.cs saved · build 1.2s · 14 tests by changed lines · 4.8s',
+      },
+      counts: { running: 0, failed: 0, passed: 1857, skipped: 12, notRun: 0 },
+    },
+    {
+      id: 'idle-fixed',
+      name: '8. Idle — all passed with 2 tests fixed',
+      note: 'Quiet idle bar with clickable jump link to the first fixed test; full provenance in tooltip.',
+      phase: 'Watching',
+      queue: { running: 0, waiting: 0, blocked: 0 },
+      lastRun: {
+        fixed: 2,
+        fixedFirst: 'StatusBarModelTests.HangingTestBeatsResourceWait',
+        duration: '2.1s',
+        tooltip: 'StatusBarModel.cs saved · build 0.9s · 8 tests by changed lines · 2.1s\nClick to inspect in Runs tab',
+      },
+      counts: { running: 0, failed: 0, passed: 1869, skipped: 12, notRun: 0 },
+    },
+    {
+      id: 'idle-newly-failing',
+      name: '9. Idle — 1 fixed, 3 newly failing',
+      note: 'Both delta links stay clickable; failure stepper sits directly on ✗ 12 without duplicating the count.',
+      phase: 'Watching',
+      queue: { running: 0, waiting: 0, blocked: 0 },
+      lastRun: {
+        fixed: 1,
+        fixedFirst: 'ParserTests.ParsesQuotes',
+        newlyFailing: 3,
+        newlyFailingFirst: 'TokenizerTests.HandlesMultiline',
+        duration: '3.4s',
+        tooltip: 'Tokenizer.cs +1 saved · build 1.4s · 24 tests by changed lines · 3.4s',
+      },
+      counts: { running: 0, failed: 12, passed: 1845, skipped: 12, notRun: 0 },
+    },
+    {
+      id: 'idle-build-failed',
+      name: '10. Idle — Build failed',
+      note: 'Error phase on left + concise build duration in center; details shown in BuildErrors panel.',
+      phase: 'Error',
+      queue: { running: 0, waiting: 0, blocked: 0 },
+      lastRun: {
+        buildFailed: true,
+        trigger: 'StatusBar.razor saved',
+        duration: '1.5s',
+        tooltip: 'StatusBar.razor saved · build failed after 1.5s\nClick to inspect in Runs tab',
+      },
+      counts: { running: 0, failed: 4, passed: 1840, skipped: 12, notRun: 0 },
+    },
+    {
+      id: 'idle-backfill',
+      name: '11. Idle — Background coverage backfill + restored results',
+      note: 'Background coverage mapping stays calm and clicks through to Queue tab.',
+      phase: 'Watching',
+      queue: { running: 1, waiting: 158, blocked: 0 },
+      backfill: { completed: 42, total: 200, granularity: 'tests', currentUnit: 'Piston.Engine.Tests.SchedulerTests.RespectsExpressLane' },
+      counts: { running: 0, failed: 0, passed: 1869, skipped: 12, notRun: 0 },
+    },
+  ];
+
+  const TABS = [
+    { id: 'tests', label: 'Tests' },
+    { id: 'coverage', label: 'Coverage' },
+    { id: 'queue', label: 'Queue' },
+    { id: 'runs', label: 'Runs' },
+    { id: 'timeline', label: 'Timeline' },
+  ];
+
+  const state = {
+    scenarioId: 'screenshot',
+    width: 1280,
+    tab: 'tests',
+    theme: 'dark',
+    showBefore: true,
+    failureIndex: 0,
+    tickOffset: 0,
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n) => Number(n).toLocaleString('en-US');
+
+  function fmtDur(sec) {
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}m ${s}s`;
+  }
+
+  function currentScenario() {
+    return SCENARIOS.find((s) => s.id === state.scenarioId) || SCENARIOS[0];
+  }
+
+  function logEvent(msg) {
+    $('#event-log').innerHTML = `<strong>Action</strong><span>${esc(msg)}</span>`;
+  }
+
+  /* ── Render HeaderBar tabs with live Queue badge ────────────────────────── */
+  function renderHeader(sc) {
+    const qTotal = (sc.queue?.running || 0) + (sc.queue?.waiting || 0);
+    const qWarn = (sc.queue?.blocked || 0) > 0;
+    const qTip = qTotal > 0
+      ? `Queue: ${sc.queue.running} running · ${sc.queue.waiting} waiting${qWarn ? ` · ${sc.queue.blocked} waiting/held` : ''}`
+      : 'Open the Queue tab';
+
+    $('#header-tabs').innerHTML = TABS.map((t) => {
+      const sel = t.id === state.tab;
+      const badge = t.id === 'queue' && qTotal > 0
+        ? `<span class="tab-badge${qWarn ? ' is-warn' : ''}" title="${esc(qTip)}">${fmt(qTotal)}</span>`
+        : '';
+      return `<button type="button" class="tab-btn" role="tab" aria-selected="${sel}" data-header-tab="${t.id}" title="${t.id === 'queue' ? esc(qTip) : ''}">${t.label}${badge}</button>`;
+    }).join('');
+
+    $('#btn-quick-theme').innerHTML = state.theme === 'light' ? ICON.moon : ICON.sun;
+  }
+
+  /* ── Render BEFORE bar (reproduces existing StatusBar.razor faithfully) ─── */
+  function renderOldBar(sc) {
+    const phaseMap = {
+      Testing: ['⟳', 'Testing', 'c-blue'],
+      Building: ['⚙', 'Building', 'c-yellow'],
+      Watching: ['◉', 'Watching', 'c-muted'],
+      Error: ['✗', 'Error', 'c-red'],
+    };
+    const [pIcon, pLabel, pCls] = phaseMap[sc.phase] || ['◉', sc.phase, 'c-muted'];
+    const parts = [];
+
+    parts.push(`<span class="shrink0 ${pCls}">${pIcon} ${pLabel}</span>`);
+    parts.push(`<span class="shrink0 c-muted">Queue · ${sc.queue?.running || 0} running · ${sc.queue?.waiting || 0} waiting</span>`);
+
+    if (sc.paused) {
+      parts.push(`<span class="shrink0 c-yellow">⏸ Paused · ${sc.paused.changes} changed</span>`);
+    }
+
+    if (sc.activeRun) {
+      parts.push(`<span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden"><span class="trunc c-text">${esc(sc.activeRun.trigger)}</span><span class="shrink0">→</span><span class="trunc">${esc(sc.activeRun.scope)}</span></span>`);
+    } else if (sc.lastRun) {
+      const bits = ['Config.cs saved', '→', sc.lastRun.buildFailed ? '<span class="c-red">build failed after 1.5s</span>' : 'build 1.2s', '→', '14 tests by changed lines'];
+      if (!sc.lastRun.buildFailed) {
+        bits.push('→');
+        if (sc.lastRun.fixed) bits.push(`<span class="c-green">✓ ${sc.lastRun.fixed} fixed</span>`);
+        if (sc.lastRun.newlyFailing) bits.push(`<span class="c-red">✗ ${sc.lastRun.newlyFailing} newly failing</span>`);
+        if (sc.lastRun.outcome === 'allPassed') bits.push(`<span class="c-green">all ${sc.lastRun.passed} passed</span>`);
+      }
+      if (sc.lastRun.duration) bits.push(`· ${sc.lastRun.duration}`);
+      parts.push(`<span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden">${bits.join(' ')}</span>`);
+    }
+
+    if (sc.phase === 'Testing' && sc.progress?.total > 0) {
+      const pct = Math.round((sc.progress.done / sc.progress.total) * 100);
+      parts.push(`<div class="shrink0" style="display:flex;align-items:center;gap:8px"><div class="sb-track" style="width:64px"><div class="sb-fill sb-fill-testing" style="width:${pct}%"></div></div><span class="c-muted tnum">${sc.progress.done}/${sc.progress.total}</span></div>`);
+    } else if (sc.phase === 'Building') {
+      const pct = sc.progress?.total > 0 ? Math.round((sc.progress.done / sc.progress.total) * 100) : 33;
+      parts.push(`<div class="shrink0" style="display:flex;align-items:center;gap:8px"><div class="sb-track" style="width:64px"><div class="sb-fill sb-fill-building" style="width:${pct}%"></div></div>${sc.progress?.total > 0 ? `<span class="c-muted tnum">${sc.progress.done}/${sc.progress.total}</span>` : ''}</div>`);
+      if (sc.lastBuilt) parts.push(`<span class="trunc">built ${esc(sc.lastBuilt)}</span>`);
+    }
+
+    if (sc.runningProjects?.length) {
+      parts.push(`<span style="display:flex;align-items:center;gap:6px;min-width:0" class="c-blue"><span class="sb-dot" style="background:rgb(var(--blue-400))"></span><span class="trunc">running ${esc(sc.runningProjects.join(', '))}</span></span>`);
+    }
+
+    if (sc.resourceWait) {
+      parts.push(`<span class="trunc c-yellow">⏸ ${sc.resourceWait.count} waiting for resources: Api.Integration.Tests (port:5432 held by Billing.Tests)</span>`);
+    }
+
+    if (sc.hanging) {
+      const elapsed = fmtDur(sc.hanging.elapsedSec + state.tickOffset);
+      parts.push(`<span class="old-longest"><span class="old-warn-emoji">⚠️</span><span class="trunc">${esc(sc.hanging.shortName)}</span><span class="trunc" style="max-width:128px">${esc(sc.hanging.project)}</span><span class="tnum">${elapsed}</span><span>possibly hanging</span></span>`);
+    }
+
+    if (sc.retryStatus) {
+      parts.push(`<span class="trunc c-yellow">↻ ${esc(sc.retryStatus)}</span>`);
+    }
+
+    if (sc.backfill) {
+      parts.push(`<span style="display:flex;align-items:center;gap:6px;min-width:0" class="c-violet"><span class="sb-dot bg-violet"></span><span class="shrink0 tnum">Mapping coverage ${sc.backfill.completed}/${sc.backfill.total} ${sc.backfill.granularity}</span><span class="trunc c-faint">${esc(sc.backfill.currentUnit.split('.').pop())}</span></span>`);
+    }
+
+    const c = sc.counts;
+    const right = [];
+    if (state.tab === 'tests' && c.failed > 0) {
+      right.push(`<span style="display:inline-flex;align-items:center;gap:4px"><span class="c-red">${c.failed} failure${c.failed === 1 ? '' : 's'}</span><span class="old-emoji-btn">◀</span><span class="old-emoji-btn">▶</span></span>`);
+    }
+    const cnt = [];
+    if (c.running > 0) cnt.push(`<span class="c-blue">⟳ ${c.running}</span>`);
+    if (c.failed > 0) cnt.push(`<span class="c-red">✗ ${c.failed}</span>`);
+    if (c.passed > 0) cnt.push(`<span class="c-green">✓ ${c.passed}</span>`);
+    if (c.skipped > 0) cnt.push(`<span class="c-yellow">● ${c.skipped}</span>`);
+    if (c.notRun > 0) cnt.push(`<span class="c-faint">◌ ${c.notRun}</span>`);
+    right.push(`<span style="display:inline-flex;align-items:center;gap:8px" class="tnum">${cnt.join('')}</span>`);
+
+    return parts.join('') + `<div style="display:flex;align-items:center;gap:14px;margin-left:auto;flex-shrink:0">${right.join('')}</div>`;
+  }
+
+  /* ── Render NEW REDESIGNED STATUS BAR ───────────────────────────────────── */
+  function renderNewBarHtml(sc, interactive) {
+    const busy = sc.phase === 'Testing' || sc.phase === 'Building' || sc.phase === 'Analyzing';
+
+    // 1. Left zone: phase + paused + progress
+    const phaseDef = {
+      Testing:  { icon: ICON.spinner,  label: 'Testing',      cls: 'c-blue',   busy: true },
+      Building: { icon: ICON.build,    label: 'Building',     cls: 'c-yellow', busy: true },
+      Watching: { icon: ICON.watching, label: 'Watching',     cls: 'c-muted',  busy: false },
+      Error:    { icon: ICON.error,    label: 'Build failed', cls: 'c-red',    busy: false },
+    }[sc.phase] || { icon: ICON.idle, label: sc.phase, cls: 'c-muted', busy: false };
+
+    let leftHtml = `<span class="sb-phase ${phaseDef.cls}" title="${esc(phaseDef.label)}">${phaseDef.icon}<span class="${phaseDef.busy ? 'sb-phase-label-busy' : ''}">${esc(phaseDef.label)}</span></span>`;
+
+    if (sc.paused) {
+      const chg = sc.paused.changes > 0 ? `<span class="sb-paused-detail"> · ${fmt(sc.paused.changes)} changed</span>` : '';
+      const tip = sc.paused.changes > 0
+        ? `Automatic runs are paused: ${fmt(sc.paused.changes)} ${sc.paused.changes === 1 ? 'file change' : 'file changes'} queued until you resume`
+        : 'Automatic runs are paused; file changes are queued until you resume';
+      leftHtml += `<span class="sb-paused" role="status" title="${esc(tip)}">${ICON.pause}<span>Paused${chg}</span></span>`;
+    }
+
+    if (sc.phase === 'Testing' && sc.progress?.total > 0) {
+      const pct = Math.min(100, Math.round((sc.progress.done / sc.progress.total) * 100));
+      leftHtml += `<span class="sb-progress" title="${fmt(sc.progress.done)} of ${fmt(sc.progress.total)} tests completed (${pct}%)">`
+        + `<span class="sb-track"><span class="sb-fill sb-fill-testing" style="width:${pct}%"></span></span>`
+        + `<span class="sb-ratio">${fmt(sc.progress.done)}/${fmt(sc.progress.total)}</span></span>`;
+    } else if (sc.phase === 'Building') {
+      const hasTotal = sc.progress?.total > 0;
+      const pct = hasTotal ? Math.min(100, Math.round((sc.progress.done / sc.progress.total) * 100)) : 35;
+      leftHtml += `<span class="sb-progress" title="${hasTotal ? `${sc.progress.done} of ${sc.progress.total} projects built` : 'Building solution'}">`
+        + `<span class="sb-track"><span class="sb-fill sb-fill-building${hasTotal ? '' : ' sb-pulse'}" style="width:${pct}%"></span></span>`
+        + (hasTotal ? `<span class="sb-ratio">${sc.progress.done}/${sc.progress.total}</span>` : '')
+        + `</span>`;
+    }
+
+    // 2. Center zone: strictly ONE prioritized signal
+    let centerHtml = '';
+    let centerPriority = 'none'; // 'alert' stays visible even on narrow canvas; 'ambient' collapses on <520px
+
+    if (sc.phase === 'Testing' && sc.hanging) {
+      centerPriority = 'alert';
+      const elapsed = fmtDur(sc.hanging.elapsedSec + state.tickOffset);
+      const tip = `Possibly hanging (${elapsed}): ${sc.hanging.fullName}\n${sc.hanging.project}\nClick to open in Tests tab`;
+      centerHtml = `<button type="button" class="sb-signal sb-signal-alert" data-act="open-hanging" title="${esc(tip)}">`
+        + `${ICON.warn}`
+        + `<span class="sb-signal-text"><span class="sb-alert-prefix">Possibly hanging: </span><strong>${esc(sc.hanging.shortName)}</strong></span>`
+        + `<span class="sb-signal-meta">· ${elapsed}</span>`
+        + `</button>`;
+    } else if (sc.phase === 'Testing' && sc.resourceWait) {
+      centerPriority = 'alert';
+      centerHtml = `<button type="button" class="sb-signal sb-signal-alert" data-act="open-queue" title="${esc(sc.resourceWait.summary + '\nClick to inspect in Queue tab')}">`
+        + `${ICON.clock}`
+        + `<span class="sb-signal-text">${sc.resourceWait.count} waiting for resources</span>`
+        + `</button>`;
+    } else if (sc.retryStatus) {
+      centerPriority = 'alert';
+      centerHtml = `<span class="sb-signal sb-signal-alert" title="${esc(sc.retryStatus)}">`
+        + `${ICON.retry}`
+        + `<span class="sb-signal-text">${esc(sc.retryStatus)}</span>`
+        + `</span>`;
+    } else if (sc.backfill && !busy) {
+      centerPriority = 'ambient';
+      const tip = `Measuring per-test line coverage (${sc.backfill.completed}/${sc.backfill.total} ${sc.backfill.granularity})\nCurrent: ${sc.backfill.currentUnit}\nClick to inspect in Queue tab`;
+      centerHtml = `<button type="button" class="sb-signal c-violet" data-act="open-queue" title="${esc(tip)}">`
+        + `<span class="sb-dot bg-violet sb-pulse"></span>`
+        + `<span class="sb-signal-text tnum">Mapping coverage ${sc.backfill.completed}/${sc.backfill.total}</span>`
+        + `</button>`;
+    } else if (!busy && sc.lastRun) {
+      centerPriority = 'ambient';
+      const lr = sc.lastRun;
+      const chunks = [];
+      if (lr.buildFailed) {
+        chunks.push(`<button type="button" class="sb-signal c-muted" data-act="open-runs" title="${esc(lr.tooltip)}"><span class="sb-signal-text">${esc(lr.trigger || 'Build failed')}</span><span class="sb-signal-meta">· ${esc(lr.duration)}</span></button>`);
+      } else {
+        if (lr.fixed > 0) {
+          chunks.push(`<button type="button" class="sb-link c-green" data-act="open-fixed" title="Fixed: ${esc(lr.fixedFirst)} (click to reveal)">${ICON.check}<span>${fmt(lr.fixed)} fixed</span></button>`);
+        }
+        if (lr.newlyFailing > 0) {
+          chunks.push(`<button type="button" class="sb-link c-red" data-act="open-newly-failing" title="Newly failing: ${esc(lr.newlyFailingFirst)} (click to reveal)">${ICON.error}<span>${fmt(lr.newlyFailing)} newly failing</span></button>`);
+        }
+        if (!lr.fixed && !lr.newlyFailing && lr.outcome === 'allPassed') {
+          chunks.push(`<button type="button" class="sb-signal c-green" data-act="open-runs" title="${esc(lr.tooltip)}"><span class="sb-signal-text">All ${fmt(lr.passed)} passed</span><span class="sb-signal-meta c-muted">· ${esc(lr.duration)}</span></button>`);
+        } else if (lr.duration) {
+          chunks.push(`<button type="button" class="sb-signal c-muted" data-act="open-runs" title="${esc(lr.tooltip)}"><span class="sb-signal-meta">· ${esc(lr.duration)}</span></button>`);
+        }
+      }
+      centerHtml = `<span class="sb-run-summary">${chunks.join('')}</span>`;
+    }
+
+    // 3. Right zone: unified outcome counts + integrated failure stepper
+    const c = sc.counts;
+    const rightParts = [];
+    if (c.running > 0) {
+      rightParts.push(`<span class="sb-count sb-count-running c-blue" title="${fmt(c.running)} running">${ICON.spinnerStill}<span>${fmt(c.running)}</span></span>`);
+    }
+    if (c.failed > 0) {
+      if (state.tab === 'tests') {
+        const pos = interactive && state.failureIndex > 0 ? ` (${state.failureIndex} of ${fmt(c.failed)})` : '';
+        rightParts.push(`<span class="sb-fail-group" title="${fmt(c.failed)} failed${pos}">`
+          + `<span class="sb-fail-count">${ICON.error}<span>${fmt(c.failed)}</span></span>`
+          + `<button type="button" class="sb-step-btn" data-act="prev-failure" title="Previous failure ([)" aria-label="Previous failure">${ICON.chevLeft}</button>`
+          + `<button type="button" class="sb-step-btn" data-act="next-failure" title="Next failure (])" aria-label="Next failure">${ICON.chevRight}</button>`
+          + `</span>`);
+      } else {
+        rightParts.push(`<span class="sb-count c-red" title="${fmt(c.failed)} failed">${ICON.error}<span>${fmt(c.failed)}</span></span>`);
+      }
+    }
+    if (c.passed > 0) {
+      rightParts.push(`<span class="sb-count sb-count-pass c-green" title="${fmt(c.passed)} passed">${ICON.check}<span>${fmt(c.passed)}</span></span>`);
+    }
+    if (c.skipped > 0) {
+      rightParts.push(`<span class="sb-count sb-count-secondary c-yellow" title="${fmt(c.skipped)} skipped">${ICON.skipped}<span>${fmt(c.skipped)}</span></span>`);
+    }
+    if (c.notRun > 0) {
+      rightParts.push(`<span class="sb-count sb-count-secondary c-faint" title="${fmt(c.notRun)} not run">${ICON.notRun}<span>${fmt(c.notRun)}</span></span>`);
+    }
+
+    const sepHtml = centerHtml ? `<span class="sb-sep" data-priority="${centerPriority}" aria-hidden="true"></span>` : '';
+    const centerWrap = centerHtml ? `<div class="sb-center" data-priority="${centerPriority}">${centerHtml}</div>` : '';
+
+    return `<div class="sb-left">${leftHtml}</div>${sepHtml}${centerWrap}<div class="sb-right">${rightParts.join('')}</div>`;
+  }
+
+  /* ── Full render pass ───────────────────────────────────────────────────── */
+  function render() {
+    const sc = currentScenario();
+    const tier = state.width >= 760 ? 'wide (≥ 760px)' : state.width >= 520 ? 'medium (520–759px)' : 'narrow canvas (< 520px)';
+
+    $('#preview-shell').style.width = `${state.width}px`;
+    $('#matrix-shell').style.width = `${state.width}px`;
+    $('#width-slider').value = String(state.width);
+    $('#width-readout').innerHTML = `<strong>${state.width}px</strong> · ${state.width >= 760 ? 'wide' : state.width >= 520 ? 'medium' : 'narrow'}`;
+    $('#meta-scenario').textContent = sc.name;
+    $('#meta-tier').textContent = `Container tier: ${tier}`;
+    $('#sim-tab-heading').textContent = TABS.find((t) => t.id === state.tab)?.label || 'Tests';
+    $('#sim-scenario-note').textContent = ` — ${sc.note}`;
+    $('#before-wrap').hidden = !state.showBefore;
+
+    document.querySelectorAll('[data-width]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.width) === state.width));
+    });
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.tab === state.tab));
+    });
+    document.querySelectorAll('[data-theme]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.theme === state.theme));
+    });
+
+    const htmlEl = document.documentElement;
+    htmlEl.classList.toggle('dark', state.theme !== 'light');
+    if (state.theme === 'canvas') htmlEl.setAttribute('data-piston-canvas', '1');
+    else htmlEl.removeAttribute('data-piston-canvas');
+
+    renderHeader(sc);
+    $('#old-bar').innerHTML = renderOldBar(sc);
+    $('#new-bar').innerHTML = renderNewBarHtml(sc, true);
+
+    $('#matrix-list').innerHTML = SCENARIOS.map((item) => {
+      const active = item.id === sc.id ? ' is-active' : '';
+      return `<div class="matrix-row${active}" data-pick-scenario="${item.id}">`
+        + `<div class="matrix-caption"><strong>${esc(item.name)}</strong><span>Queue badge: ${(item.queue?.running || 0) + (item.queue?.waiting || 0) || 'hidden'}</span></div>`
+        + `<div class="status-bar-shell"><div class="status-bar">${renderNewBarHtml(item, false)}</div></div>`
+        + `</div>`;
+    }).join('');
+  }
+
+  /* ── Init controls & event delegation ───────────────────────────────────── */
+  $('#scenario-select').innerHTML = SCENARIOS.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('#scenario-select').addEventListener('change', (e) => {
+    state.scenarioId = e.target.value;
+    state.failureIndex = 0;
+    render();
+  });
+
+  $('#width-slider').addEventListener('input', (e) => {
+    state.width = Number(e.target.value);
+    render();
+  });
+
+  $('#toggle-before').addEventListener('change', (e) => {
+    state.showBefore = e.target.checked;
+    render();
+  });
+
+  document.addEventListener('click', (e) => {
+    const wBtn = e.target.closest('[data-width]');
+    if (wBtn) { state.width = Number(wBtn.dataset.width); render(); return; }
+
+    const tBtn = e.target.closest('[data-tab]');
+    if (tBtn) { state.tab = tBtn.dataset.tab; render(); return; }
+
+    const thBtn = e.target.closest('[data-theme]');
+    if (thBtn) { state.theme = thBtn.dataset.theme; render(); return; }
+
+    if (e.target.closest('#btn-quick-theme')) {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      render();
+      return;
+    }
+
+    const hTab = e.target.closest('[data-header-tab]');
+    if (hTab) {
+      state.tab = hTab.dataset.headerTab;
+      logEvent(`Switched to ${TABS.find((t) => t.id === state.tab)?.label} tab.`);
+      render();
+      return;
+    }
+
+    const pick = e.target.closest('[data-pick-scenario]');
+    if (pick && !e.target.closest('[data-act]')) {
+      state.scenarioId = pick.dataset.pickScenario;
+      state.failureIndex = 0;
+      $('#scenario-select').value = state.scenarioId;
+      render();
+      return;
+    }
+
+    const act = e.target.closest('[data-act]');
+    if (!act) return;
+    const sc = currentScenario();
+    switch (act.dataset.act) {
+      case 'open-hanging':
+        state.tab = 'tests';
+        logEvent(`Revealed hanging test in Tests tab: ${sc.hanging.fullName} (${sc.hanging.project}).`);
+        render();
+        break;
+      case 'open-queue':
+        state.tab = 'queue';
+        logEvent('Opened Queue tab to inspect waiting items / background mapping.');
+        render();
+        break;
+      case 'open-runs':
+        state.tab = 'runs';
+        logEvent('Opened Runs tab for full run trigger, build time, and scope history.');
+        render();
+        break;
+      case 'open-fixed':
+        state.tab = 'tests';
+        logEvent(`Revealed first fixed test in Tests tab: ${sc.lastRun.fixedFirst}.`);
+        render();
+        break;
+      case 'open-newly-failing':
+        state.tab = 'tests';
+        logEvent(`Revealed first newly failing test in Tests tab: ${sc.lastRun.newlyFailingFirst}.`);
+        render();
+        break;
+      case 'prev-failure':
+        stepFailure(-1);
+        break;
+      case 'next-failure':
+        stepFailure(1);
+        break;
+    }
+  });
+
+  function stepFailure(delta) {
+    const sc = currentScenario();
+    const n = sc.counts.failed;
+    if (!n) return;
+    state.failureIndex = state.failureIndex === 0
+      ? (delta > 0 ? 1 : n)
+      : ((state.failureIndex - 1 + delta + n) % n) + 1;
+    logEvent(`Jumped to failure ${fmt(state.failureIndex)} of ${fmt(n)} in Tests tab.`);
+    render();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.key === '[') stepFailure(-1);
+    else if (e.key === ']') stepFailure(1);
+  });
+
+  // Gentle live 1s tick for the hanging-test elapsed counter
+  setInterval(() => {
+    const sc = currentScenario();
+    if (sc.hanging) {
+      state.tickOffset += 1;
+      render();
+    }
+  }, 1000);
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="xunit.analyzers" />
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="xunit.v3.core.mtp-v2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Piston.Engine\Piston.Engine.csproj" />
+    <ProjectReference Include="..\Piston.TestProcessHost\Piston.TestProcessHost.csproj" />
+    <ProjectReference Include="..\Piston.ExecutionLeaseHolder\Piston.ExecutionLeaseHolder.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Services\Fixtures\**\*.trx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Services\MtpNodes\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Coverage\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Piston.TestProcessHost\bin\$(Configuration)\$(TargetFramework)\Piston.TestProcessHost.runtimeconfig.json"
+          Link="Piston.TestProcessHost.runtimeconfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Piston.ExecutionLeaseHolder\bin\$(Configuration)\$(TargetFramework)\Piston.ExecutionLeaseHolder.runtimeconfig.json"
+          Link="Piston.ExecutionLeaseHolder.runtimeconfig.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

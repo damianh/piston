@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Piston": {
+      "commandName": "Project",
+      "commandLineArgs": "daemon",
+      "workingDirectory": "$(SolutionDir)",
+      "launchBrowser": true,
+      "launchUrl": "http://localhost:5199",
+      "applicationUrl": "http://localhost:5199"
+    }
+  }
+}

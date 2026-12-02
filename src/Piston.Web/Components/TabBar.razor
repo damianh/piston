@@ -1,0 +1,29 @@
+@using Piston.Web.Components
+@using Piston.Web.Models
+
+<div class="flex self-stretch" role="tablist">
+    @foreach (var tab in Tabs)
+    {
+        var tabName = tab.ToString();
+        var isActive = tab == ActiveTab;
+        var showQueueBadge = tab == DashboardTab.Queue && QueueBadge is { IsVisible: true };
+        <button class="inline-flex items-center gap-1.5 px-3 border-b-2 @(isActive ? "border-coral text-gray-100 font-semibold" : "border-transparent text-gray-400 hover:text-gray-100 hover:border-gray-700")"
+                role="tab" aria-selected="@(isActive ? "true" : "false")"
+                title="@(showQueueBadge ? QueueBadge!.Tooltip : null)"
+                @onclick="() => OnTabSelected.InvokeAsync(tab)">
+            <span>@tabName</span>
+            @if (showQueueBadge)
+            {
+                <span class="tab-badge @(QueueBadge!.HasBlocked ? "tab-badge-warn" : "tab-badge-info")"
+                      data-testid="queue-tab-badge">@QueueBadge.ActiveCount</span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardTab ActiveTab { get; set; }
+    [Parameter, EditorRequired] public EventCallback<DashboardTab> OnTabSelected { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardTab> Tabs { get; set; } = [];
+    [Parameter] public StatusBarModel.QueueBadge? QueueBadge { get; set; }
+}

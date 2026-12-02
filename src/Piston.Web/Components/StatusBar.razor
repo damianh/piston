@@ -1,0 +1,266 @@
+@using System.Globalization
+@using Piston.Protocol.Dtos
+@inject EngineClientService Client
+@implements IDisposable
+
+<div class="status-bar-shell bg-gray-900 border-t border-gray-800 text-xs text-gray-500 select-none">
+    <div class="status-bar">
+    @if (Snapshot is null)
+    {
+        <div class="sb-left">
+            <span class="sb-phase sb-tone-muted">Connecting…</span>
+        </div>
+    }
+    else
+    {
+        var now = DateTimeOffset.UtcNow;
+        var phaseInfo = StatusBarModel.DescribePhase(Snapshot);
+        var progress = StatusBarModel.DescribeProgress(Snapshot);
+        var center = StatusBarModel.SelectCenterSignal(Snapshot, now);
+        var counts = StatusBarModel.CountTests(Snapshot);
+
+        <div class="sb-left">
+            <span class="sb-phase @phaseInfo.ToneClass @(progress is not null ? "sb-phase-busy" : "")" title="@phaseInfo.Label">
+                @RenderPhaseIcon(phaseInfo)
+                <span class="sb-phase-label">@phaseInfo.Label</span>
+            </span>
+
+            @if (Snapshot.IsPaused)
+            {
+                <span class="sb-paused" role="status" data-testid="paused-indicator"
+                      title="@(Snapshot.PausedChangeCount > 0 ? $"Automatic runs are paused: {Snapshot.PausedChangeCount:N0} {(Snapshot.PausedChangeCount == 1 ? "file change" : "file changes")} queued until you resume" : "Automatic runs are paused: file changes are queued until you resume")">
+                    <svg class="sb-icon-sm" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <rect x="3.5" y="2.5" width="3" height="11" rx="0.8" />
+                        <rect x="9.5" y="2.5" width="3" height="11" rx="0.8" />
+                    </svg>
+                    <span>Paused@if (Snapshot.PausedChangeCount > 0) {<span class="sb-paused-detail"> · @Snapshot.PausedChangeCount.ToString("N0") changed</span>}</span>
+                </span>
+            }
+
+            @if (progress is not null)
+            {
+                <span class="sb-progress">
+                    <span class="sb-track">
+                        @if (progress.IsIndeterminate)
+                        {
+                            <span class="sb-fill @progress.FillClass sb-fill-indeterminate"></span>
+                        }
+                        else
+                        {
+                            var scale = (progress.Percent / 100.0).ToString("0.####", CultureInfo.InvariantCulture);
+                            <span class="sb-fill @progress.FillClass" style="transform: scaleX(@scale)"></span>
+                        }
+                    </span>
+                    @if (!string.IsNullOrEmpty(progress.RatioText))
+                    {
+                        <span class="sb-ratio">@progress.RatioText</span>
+                    }
+                </span>
+            }
+        </div>
+
+        @if (center.Kind != StatusBarModel.CenterKind.None)
+        {
+            <span class="sb-divider @(center.IsAlert ? "sb-divider-alert" : "sb-divider-ambient")" aria-hidden="true"></span>
+            <div class="sb-center @(center.IsAlert ? "sb-center-alert" : "sb-center-ambient")">
+                @switch (center.Kind)
+                {
+                    case StatusBarModel.CenterKind.HangingTest when center.Hanging is { } h:
+                        <button type="button" class="sb-signal sb-tone-warn" data-testid="longest-running-test"
+                                title="@h.Tooltip" @onclick="() => OnOpenTest.InvokeAsync(h.Target)">
+                            <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M8 2.2L14 13H2L8 2.2Z" />
+                                <path d="M8 6.4v3" stroke-linecap="round" />
+                                <circle cx="8" cy="11.2" r="0.7" fill="currentColor" stroke="none" />
+                            </svg>
+                            <span class="sb-hang-prefix">Possibly hanging:</span>
+                            <span class="sb-signal-text font-medium">@h.ShortName</span>
+                            <span class="sb-signal-meta">· @h.Elapsed</span>
+                        </button>
+                        break;
+
+                    case StatusBarModel.CenterKind.ResourceWait when center.ResourceWait is { } w:
+                        <button type="button" class="sb-signal sb-tone-warn" data-testid="resource-wait"
+                                title="@w.Tooltip" @onclick="OnOpenQueue">
+                            <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="8" cy="8" r="5.5" />
+                                <path d="M8 5v3.2l2.2 1.3" />
+                            </svg>
+                            <span class="sb-signal-text">@w.Label</span>
+                        </button>
+                        break;
+
+                    case StatusBarModel.CenterKind.Retrying when center.RetryText is { } retrying:
+                        <span class="sb-signal sb-tone-warn" data-testid="retry-status" title="@retrying">
+                            <svg class="sb-icon sb-spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                                <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" />
+                                <path d="M13.5 3.5v2.8h-2.8" />
+                            </svg>
+                            <span class="sb-signal-text">@retrying</span>
+                        </span>
+                        break;
+
+                    case StatusBarModel.CenterKind.CoverageBackfill when center.Backfill is { } bf:
+                        <button type="button" class="sb-signal sb-tone-violet" title="@bf.Tooltip" @onclick="OnOpenQueue">
+                            <span class="sb-pulse-dot" aria-hidden="true"></span>
+                            <span class="sb-signal-text tabular-nums">@bf.Label</span>
+                        </button>
+                        break;
+
+                    case StatusBarModel.CenterKind.LastRun:
+                        <LastRunSummary Snapshot="@Snapshot" OnRevealTest="RevealTestAsync" OnOpenRuns="OnOpenRuns" />
+                        break;
+                }
+            </div>
+        }
+
+        <div class="sb-right">
+            @if (counts.Running > 0)
+            {
+                <span class="sb-count sb-count-run sb-tone-info" title="@($"{counts.Running:N0} running")">
+                    <svg class="sb-icon sb-spin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" />
+                        <path d="M13.5 3.5v2.8h-2.8" />
+                    </svg>
+                    <span>@counts.Running.ToString("N0")</span>
+                </span>
+            }
+
+            @if (counts.Failed > 0)
+            {
+                <span class="sb-fail-group">
+                    <span class="sb-count sb-tone-error" title="@($"{counts.Failed:N0} failed")">
+                        <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                        </svg>
+                        <span>@counts.Failed.ToString("N0")</span>
+                    </span>
+                    <SectionOutlet SectionName="@FailureNavSection" />
+                </span>
+            }
+
+            @if (counts.Passed > 0)
+            {
+                <span class="sb-count sb-count-pass sb-tone-pass" title="@($"{counts.Passed:N0} passed")">
+                    <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8.5l3 3 6-6.5" />
+                    </svg>
+                    <span>@counts.Passed.ToString("N0")</span>
+                </span>
+            }
+
+            @if (counts.Skipped > 0)
+            {
+                <span class="sb-count sb-count-secondary sb-tone-warn" title="@($"{counts.Skipped:N0} skipped")">
+                    <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="8" cy="8" r="5" />
+                        <path d="M5.5 10.5l5-5" />
+                    </svg>
+                    <span>@counts.Skipped.ToString("N0")</span>
+                </span>
+            }
+
+            @if (counts.NotRun > 0)
+            {
+                <span class="sb-count sb-count-secondary sb-tone-muted" title="@($"{counts.NotRun:N0} not run")">
+                    <svg class="sb-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <circle cx="8" cy="8" r="4.5" />
+                    </svg>
+                    <span>@counts.NotRun.ToString("N0")</span>
+                </span>
+            }
+        </div>
+    }
+    </div>
+</div>
+
+@code {
+    public const string FailureNavSection = "status-bar-failure-nav";
+
+    [Parameter] public EventCallback OnOpenQueue { get; set; }
+
+    [Parameter] public EventCallback OnOpenRuns { get; set; }
+
+    /// <summary>Opens a test in the Tests tab (e.g. a possibly hanging test, or a fixed/newly failing test).</summary>
+    [Parameter] public EventCallback<TestReference> OnOpenTest { get; set; }
+
+    private StateSnapshotNotification? Snapshot { get; set; }
+
+    // Advances elapsed durations for hanging tests and resource waits while no progress arrives.
+    private Timer? _tick;
+
+    private Task RevealTestAsync(TestOutcomeReferenceDto test) =>
+        OnOpenTest.InvokeAsync(new TestReference(test.ProjectId ?? test.Project, test.Key));
+
+    protected override void OnInitialized()
+    {
+        Client.StateChanged += OnStateChanged;
+        Snapshot = Client.CurrentSnapshot;
+        _tick = new Timer(_ =>
+        {
+            if (Snapshot?.Phase == PistonPhaseDto.Testing
+                && (Snapshot.LongestRunningTest?.PossiblyHanging == true
+                    || Snapshot.ProjectResourceWaits is { Count: > 0 }))
+            {
+                _ = InvokeAsync(StateHasChanged);
+            }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void OnStateChanged(StateSnapshotNotification snapshot)
+    {
+        Snapshot = snapshot;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Client.StateChanged -= OnStateChanged;
+        _tick?.Dispose();
+    }
+
+    private static RenderFragment RenderPhaseIcon(StatusBarModel.PhaseInfo info) => builder =>
+    {
+        var iconClass = info.IsAnimated ? "sb-icon sb-spin" : "sb-icon";
+        builder.OpenElement(0, "svg");
+        builder.AddAttribute(1, "class", iconClass);
+        builder.AddAttribute(2, "viewBox", "0 0 16 16");
+        builder.AddAttribute(3, "fill", "none");
+        builder.AddAttribute(4, "stroke", "currentColor");
+        builder.AddAttribute(5, "aria-hidden", "true");
+
+        switch (info.Icon)
+        {
+            case StatusBarModel.PhaseIcon.Spin:
+                builder.AddAttribute(6, "stroke-width", "1.6");
+                builder.AddAttribute(7, "stroke-linecap", "round");
+                builder.AddMarkupContent(8, """<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 3.5v2.8h-2.8"/>""");
+                break;
+            case StatusBarModel.PhaseIcon.Build:
+                builder.AddAttribute(6, "stroke-width", "1.5");
+                builder.AddAttribute(7, "stroke-linecap", "round");
+                builder.AddMarkupContent(8, """<circle cx="8" cy="8" r="2.2"/><path d="M8 2.5v1.6M8 11.9v1.6M2.5 8h1.6M11.9 8h1.6M4.1 4.1l1.1 1.1M10.8 10.8l1.1 1.1M11.9 4.1l-1.1 1.1M5.2 10.8l-1.1 1.1"/>""");
+                break;
+            case StatusBarModel.PhaseIcon.Error:
+                builder.AddAttribute(6, "stroke-width", "1.8");
+                builder.AddAttribute(7, "stroke-linecap", "round");
+                builder.AddMarkupContent(8, """<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>""");
+                break;
+            case StatusBarModel.PhaseIcon.Trust:
+                builder.AddAttribute(6, "stroke-width", "1.5");
+                builder.AddAttribute(7, "stroke-linejoin", "round");
+                builder.AddMarkupContent(8, """<path d="M8 2.2L14 13H2L8 2.2Z"/><path d="M8 6.4v3" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.7" fill="currentColor" stroke="none"/>""");
+                break;
+            case StatusBarModel.PhaseIcon.Watching:
+                builder.AddAttribute(6, "stroke-width", "1.5");
+                builder.AddMarkupContent(8, """<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/>""");
+                break;
+            default:
+                builder.AddAttribute(6, "stroke-width", "1.5");
+                builder.AddMarkupContent(8, """<circle cx="8" cy="8" r="4.5"/>""");
+                break;
+        }
+
+        builder.CloseElement();
+    };
+}

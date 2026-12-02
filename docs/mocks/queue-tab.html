@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<!--
+  DESIGN CONTRACT (Queue tab mock)
+  THESIS: a dispatch board, not a log. It shows what the engine will do next, in order, and why anything waits.
+  OWN-WORLD: Piston's dashboard. GitHub Primer neutrals, Tailwind utilities, text-xs, tabular numerals, state colours only.
+  STORY: an agent saved a file mid-run; the developer opens Queue to see whether the build runs now or waits behind four long tests.
+  FIRST VIEWPORT: summary strip (workers busy, counts), Running, then Waiting in dispatch order under lane headers.
+  The simulation in sim.js applies the proposed scheduler rules; nothing here talks to a real engine.
+-->
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piston · Queue tab mock</title>
+<style>/*! tailwindcss v4.3.4 | MIT License | https://tailwindcss.com */
+@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-translate-x:0;--tw-translate-y:0;--tw-translate-z:0;--tw-divide-y-reverse:0;--tw-border-style:solid;--tw-leading:initial;--tw-font-weight:initial;--tw-ordinal:initial;--tw-slashed-zero:initial;--tw-numeric-figure:initial;--tw-numeric-spacing:initial;--tw-numeric-fraction:initial;--tw-shadow:0 0 #0000;--tw-shadow-color:initial;--tw-shadow-alpha:100%;--tw-inset-shadow:0 0 #0000;--tw-inset-shadow-color:initial;--tw-inset-shadow-alpha:100%;--tw-ring-color:initial;--tw-ring-shadow:0 0 #0000;--tw-inset-ring-color:initial;--tw-inset-ring-shadow:0 0 #0000;--tw-ring-inset:initial;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-offset-shadow:0 0 #0000;--tw-blur:initial;--tw-brightness:initial;--tw-contrast:initial;--tw-grayscale:initial;--tw-hue-rotate:initial;--tw-invert:initial;--tw-opacity:initial;--tw-saturate:initial;--tw-sepia:initial;--tw-drop-shadow:initial;--tw-drop-shadow-color:initial;--tw-drop-shadow-alpha:100%;--tw-drop-shadow-size:initial;--tw-outline-style:solid;--tw-content:""}}}@layer theme{:root,:host{--color-red-500:oklch(63.7% .237 25.331);--color-amber-400:oklch(82.8% .189 84.429);--color-amber-500:oklch(76.9% .188 70.08);--color-amber-700:oklch(55.5% .163 48.998);--color-yellow-950:oklch(28.6% .066 53.813);--color-green-300:oklch(87.1% .15 154.449);--color-green-500:oklch(72.3% .219 149.579);--color-green-900:oklch(39.3% .095 152.535);--color-emerald-300:oklch(84.5% .143 164.978);--color-emerald-500:oklch(69.6% .17 162.48);--color-sky-300:oklch(82.8% .111 230.318);--color-sky-500:oklch(68.5% .169 237.323);--color-blue-200:oklch(88.2% .059 254.128);--color-blue-300:oklch(80.9% .105 251.813);--color-blue-600:oklch(54.6% .245 262.881);--color-violet-300:oklch(81.1% .111 293.571);--color-black:#000;--color-white:#fff;--spacing:.25rem;--container-sm:24rem;--container-lg:32rem;--container-xl:36rem;--text-xs:.75rem;--text-xs--line-height:calc(1 / .75);--text-sm:.875rem;--text-sm--line-height:calc(1.25 / .875);--text-base:1rem;--text-base--line-height:calc(1.5 / 1);--text-lg:1.125rem;--text-lg--line-height:calc(1.75 / 1.125);--text-2xl:1.5rem;--text-2xl--line-height:calc(2 / 1.5);--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--leading-relaxed:1.625;--radius-sm:.25rem;--radius-md:.375rem;--radius-lg:.5rem;--animate-pulse:pulse 2s cubic-bezier(.4, 0, .6, 1) infinite;--default-transition-duration:.15s;--default-transition-timing-function:cubic-bezier(.4, 0, .2, 1)}}@layer base{*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,:host{-webkit-text-size-adjust:100%;tab-size:4;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Noto Sans,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;line-height:1.5}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,samp,pre{font-feature-settings:normal;font-variation-settings:normal;font-family:ui-monospace,SFMono-Regular,SF Mono,Menlo,Consolas,Liberation Mono,monospace;font-size:1em}small{font-size:80%}sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}:-moz-focusring:where(:not(iframe)){outline:auto}progress{vertical-align:baseline}summary{display:list-item}ol,ul,menu{list-style:none}img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}img,video{max-width:100%;height:auto}button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}:where(select:is([multiple],[size])) optgroup{font-weight:bolder}:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}::file-selector-button{margin-inline-end:4px}::placeholder{opacity:1}@supports (not ((-webkit-appearance:-apple-pay-button))) or (contain-intrinsic-size:1px){::placeholder{color:currentColor}@supports (color:color-mix(in lab, red, red)){::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}}textarea{resize:vertical}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}::-webkit-datetime-edit{display:inline-flex}::-webkit-datetime-edit-fields-wrapper{padding:0}::-webkit-datetime-edit{padding-block:0}::-webkit-datetime-edit-year-field{padding-block:0}::-webkit-datetime-edit-month-field{padding-block:0}::-webkit-datetime-edit-day-field{padding-block:0}::-webkit-datetime-edit-hour-field{padding-block:0}::-webkit-datetime-edit-minute-field{padding-block:0}::-webkit-datetime-edit-second-field{padding-block:0}::-webkit-datetime-edit-millisecond-field{padding-block:0}::-webkit-datetime-edit-meridiem-field{padding-block:0}::-webkit-calendar-picker-indicator{line-height:1}:-moz-ui-invalid{box-shadow:none}button,input:where([type=button],[type=reset],[type=submit]){appearance:button}::file-selector-button{appearance:button}::-webkit-inner-spin-button{height:auto}::-webkit-outer-spin-button{height:auto}[hidden]:where(:not([hidden=until-found])){display:none!important}:root{--gray-950:255 255 255;--gray-900:246 248 250;--gray-800:225 230 235;--gray-700:209 217 224;--gray-600:110 119 129;--gray-500:101 109 118;--gray-400:89 99 110;--gray-300:37 41 46;--gray-200:31 35 40;--gray-100:31 35 40;--red-300:207 34 46;--red-400:209 36 47;--red-600:207 34 46;--red-900:255 206 203;--yellow-300:125 78 0;--yellow-400:154 103 0;--yellow-500:191 135 0;--yellow-600:154 103 0;--yellow-900:240 220 160;--green-400:26 127 55;--blue-400:9 105 218;--blue-500:9 105 218;--cyan-400:9 105 218;--cyan-500:9 105 218;--violet-400:130 80 223;--sky-400:5 80 174;--coral:253 140 115}.dark{--gray-950:13 17 23;--gray-900:21 27 35;--gray-800:42 49 60;--gray-700:61 68 77;--gray-600:101 108 118;--gray-500:125 133 144;--gray-400:145 152 161;--gray-300:209 215 224;--gray-200:230 237 243;--gray-100:240 246 252;--red-300:255 123 114;--red-400:248 81 73;--red-600:218 54 51;--red-900:110 30 32;--yellow-300:227 179 65;--yellow-400:210 153 34;--yellow-500:187 128 9;--yellow-600:210 153 34;--yellow-900:92 66 12;--green-400:63 185 80;--blue-400:68 147 248;--blue-500:31 111 235;--cyan-400:68 147 248;--cyan-500:31 111 235;--violet-400:171 125 248;--sky-400:108 182 255;--coral:247 129 102}html{color-scheme:light}html.dark{color-scheme:dark}}@layer components;@layer utilities{.pointer-events-none{pointer-events:none}.collapse{visibility:collapse}.visible{visibility:visible}.sr-only{clip-path:inset(50%);white-space:nowrap;border-width:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}.absolute{position:absolute}.fixed{position:fixed}.relative{position:relative}.static{position:static}.sticky{position:sticky}.inset-0{inset:0}.top-0{top:0}.top-1\/2{top:50%}.right-0{right:0}.right-1\.5{right:calc(var(--spacing) * 1.5)}.bottom-0{bottom:0}.left-0{left:0}.z-10{z-index:10}.z-40{z-index:40}.z-50{z-index:50}.container{width:100%}@media (min-width:40rem){.container{max-width:40rem}}@media (min-width:48rem){.container{max-width:48rem}}@media (min-width:64rem){.container{max-width:64rem}}@media (min-width:80rem){.container{max-width:80rem}}@media (min-width:96rem){.container{max-width:96rem}}.m-0{margin:0}.my-1{margin-block:var(--spacing)}.mt-0\.5{margin-top:calc(var(--spacing) * .5)}.mt-1{margin-top:var(--spacing)}.mt-2{margin-top:calc(var(--spacing) * 2)}.mt-4{margin-top:calc(var(--spacing) * 4)}.mr-1{margin-right:var(--spacing)}.mr-2{margin-right:calc(var(--spacing) * 2)}.mb-0\.5{margin-bottom:calc(var(--spacing) * .5)}.mb-1{margin-bottom:var(--spacing)}.mb-1\.5{margin-bottom:calc(var(--spacing) * 1.5)}.mb-2{margin-bottom:calc(var(--spacing) * 2)}.mb-3{margin-bottom:calc(var(--spacing) * 3)}.mb-4{margin-bottom:calc(var(--spacing) * 4)}.mb-5{margin-bottom:calc(var(--spacing) * 5)}.ml-1{margin-left:var(--spacing)}.ml-2{margin-left:calc(var(--spacing) * 2)}.ml-16{margin-left:calc(var(--spacing) * 16)}.ml-20{margin-left:calc(var(--spacing) * 20)}.ml-\[4\.5rem\]{margin-left:4.5rem}.ml-auto{margin-left:auto}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.inline-flex{display:inline-flex}.h-1\.5{height:calc(var(--spacing) * 1.5)}.h-2{height:calc(var(--spacing) * 2)}.h-2\.5{height:calc(var(--spacing) * 2.5)}.h-3{height:calc(var(--spacing) * 3)}.h-3\.5{height:calc(var(--spacing) * 3.5)}.h-4{height:calc(var(--spacing) * 4)}.h-6{height:calc(var(--spacing) * 6)}.h-7{height:calc(var(--spacing) * 7)}.h-9{height:calc(var(--spacing) * 9)}.h-11{height:calc(var(--spacing) * 11)}.h-full{height:100%}.h-px{height:1px}.h-screen{height:100vh}.max-h-24{max-height:calc(var(--spacing) * 24)}.max-h-32{max-height:calc(var(--spacing) * 32)}.max-h-40{max-height:calc(var(--spacing) * 40)}.max-h-48{max-height:calc(var(--spacing) * 48)}.max-h-64{max-height:calc(var(--spacing) * 64)}.max-h-96{max-height:calc(var(--spacing) * 96)}.max-h-\[40\%\]{max-height:40%}.max-h-none{max-height:none}.min-h-0{min-height:0}.w-1{width:var(--spacing)}.w-1\.5{width:calc(var(--spacing) * 1.5)}.w-1\/3{width:33.3333%}.w-2{width:calc(var(--spacing) * 2)}.w-2\.5{width:calc(var(--spacing) * 2.5)}.w-3{width:calc(var(--spacing) * 3)}.w-3\.5{width:calc(var(--spacing) * 3.5)}.w-4{width:calc(var(--spacing) * 4)}.w-6{width:calc(var(--spacing) * 6)}.w-10{width:calc(var(--spacing) * 10)}.w-12{width:calc(var(--spacing) * 12)}.w-14{width:calc(var(--spacing) * 14)}.w-16{width:calc(var(--spacing) * 16)}.w-20{width:calc(var(--spacing) * 20)}.w-40{width:calc(var(--spacing) * 40)}.w-48{width:calc(var(--spacing) * 48)}.w-\[7\.5rem\]{width:7.5rem}.w-full{width:100%}.w-px{width:1px}.max-w-32{max-width:calc(var(--spacing) * 32)}.max-w-64{max-width:calc(var(--spacing) * 64)}.max-w-72{max-width:calc(var(--spacing) * 72)}.max-w-full{max-width:100%}.max-w-lg{max-width:var(--container-lg)}.max-w-none{max-width:none}.max-w-sm{max-width:var(--container-sm)}.max-w-xl{max-width:var(--container-xl)}.min-w-0{min-width:0}.min-w-6{min-width:calc(var(--spacing) * 6)}.min-w-44{min-width:calc(var(--spacing) * 44)}.min-w-\[48rem\]{min-width:48rem}.flex-1{flex:1}.shrink-0{flex-shrink:0}.basis-full{flex-basis:100%}.-translate-y-1\/2{--tw-translate-y:calc(calc(1 / 2 * 100%) * -1);translate:var(--tw-translate-x) var(--tw-translate-y)}.animate-pulse{animation:var(--animate-pulse)}.cursor-col-resize{cursor:col-resize}.cursor-not-allowed{cursor:not-allowed}.cursor-pointer{cursor:pointer}.cursor-row-resize{cursor:row-resize}.resize{resize:both}.appearance-none{appearance:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-\[auto_1fr\]{grid-template-columns:auto 1fr}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.items-end{align-items:flex-end}.items-start{align-items:flex-start}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.justify-end{justify-content:flex-end}.justify-start{justify-content:flex-start}.gap-0\.5{gap:calc(var(--spacing) * .5)}.gap-1{gap:var(--spacing)}.gap-1\.5{gap:calc(var(--spacing) * 1.5)}.gap-2{gap:calc(var(--spacing) * 2)}.gap-3{gap:calc(var(--spacing) * 3)}.gap-4{gap:calc(var(--spacing) * 4)}.gap-6{gap:calc(var(--spacing) * 6)}.gap-x-3{column-gap:calc(var(--spacing) * 3)}.gap-x-4{column-gap:calc(var(--spacing) * 4)}.gap-x-5{column-gap:calc(var(--spacing) * 5)}.gap-y-0\.5{row-gap:calc(var(--spacing) * .5)}.gap-y-1{row-gap:var(--spacing)}.gap-y-2{row-gap:calc(var(--spacing) * 2)}:where(.divide-y>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(1px * var(--tw-divide-y-reverse));border-bottom-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)))}:where(.divide-gray-800>:not(:last-child)){border-color:rgb(var(--gray-800) / 1)}.self-stretch{align-self:stretch}.truncate{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.rounded{border-radius:.25rem}.rounded-full{border-radius:2147483647px}.rounded-lg{border-radius:var(--radius-lg)}.rounded-md{border-radius:var(--radius-md)}.rounded-sm{border-radius:var(--radius-sm)}.rounded-b-lg{border-bottom-right-radius:var(--radius-lg);border-bottom-left-radius:var(--radius-lg)}.border{border-style:var(--tw-border-style);border-width:1px}.border-0{border-style:var(--tw-border-style);border-width:0}.border-t{border-top-style:var(--tw-border-style);border-top-width:1px}.border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.border-b{border-bottom-style:var(--tw-border-style);border-bottom-width:1px}.border-b-2{border-bottom-style:var(--tw-border-style);border-bottom-width:2px}.border-amber-700{border-color:var(--color-amber-700)}.border-coral{border-color:rgb(var(--coral) / 1)}.border-gray-700{border-color:rgb(var(--gray-700) / 1)}.border-gray-800{border-color:rgb(var(--gray-800) / 1)}.border-red-900{border-color:rgb(var(--red-900) / 1)}.border-transparent{border-color:#0000}.border-yellow-900{border-color:rgb(var(--yellow-900) / 1)}.bg-amber-500\/15{background-color:#f99c0026}@supports (color:color-mix(in lab, red, red)){.bg-amber-500\/15{background-color:color-mix(in oklab, var(--color-amber-500) 15%, transparent)}}.bg-black\/50{background-color:#00000080}@supports (color:color-mix(in lab, red, red)){.bg-black\/50{background-color:color-mix(in oklab, var(--color-black) 50%, transparent)}}.bg-blue-500,.bg-blue-500\/10{background-color:rgb(var(--blue-500) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-blue-500\/10{background-color:color-mix(in oklab, rgb(var(--blue-500) / 1) 10%, transparent)}}.bg-blue-600{background-color:var(--color-blue-600)}.bg-coral,.bg-coral\/15{background-color:rgb(var(--coral) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-coral\/15{background-color:color-mix(in oklab, rgb(var(--coral) / 1) 15%, transparent)}}.bg-cyan-400{background-color:rgb(var(--cyan-400) / 1)}.bg-cyan-500{background-color:rgb(var(--cyan-500) / 1)}.bg-emerald-500\/15{background-color:#00bb7f26}@supports (color:color-mix(in lab, red, red)){.bg-emerald-500\/15{background-color:color-mix(in oklab, var(--color-emerald-500) 15%, transparent)}}.bg-gray-500\/10{background-color:rgb(var(--gray-500) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-gray-500\/10{background-color:color-mix(in oklab, rgb(var(--gray-500) / 1) 10%, transparent)}}.bg-gray-600{background-color:rgb(var(--gray-600) / 1)}.bg-gray-700,.bg-gray-700\/60{background-color:rgb(var(--gray-700) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-gray-700\/60{background-color:color-mix(in oklab, rgb(var(--gray-700) / 1) 60%, transparent)}}.bg-gray-800{background-color:rgb(var(--gray-800) / 1)}.bg-gray-900,.bg-gray-900\/50{background-color:rgb(var(--gray-900) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-gray-900\/50{background-color:color-mix(in oklab, rgb(var(--gray-900) / 1) 50%, transparent)}}.bg-gray-950,.bg-gray-950\/80{background-color:rgb(var(--gray-950) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-gray-950\/80{background-color:color-mix(in oklab, rgb(var(--gray-950) / 1) 80%, transparent)}}.bg-gray-950\/90{background-color:rgb(var(--gray-950) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-gray-950\/90{background-color:color-mix(in oklab, rgb(var(--gray-950) / 1) 90%, transparent)}}.bg-green-400,.bg-green-400\/10{background-color:rgb(var(--green-400) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-green-400\/10{background-color:color-mix(in oklab, rgb(var(--green-400) / 1) 10%, transparent)}}.bg-green-500{background-color:var(--color-green-500)}.bg-green-900\/60{background-color:#0d542b99}@supports (color:color-mix(in lab, red, red)){.bg-green-900\/60{background-color:color-mix(in oklab, var(--color-green-900) 60%, transparent)}}.bg-red-400,.bg-red-400\/15{background-color:rgb(var(--red-400) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-red-400\/15{background-color:color-mix(in oklab, rgb(var(--red-400) / 1) 15%, transparent)}}.bg-red-400\/40{background-color:rgb(var(--red-400) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-red-400\/40{background-color:color-mix(in oklab, rgb(var(--red-400) / 1) 40%, transparent)}}.bg-red-500{background-color:var(--color-red-500)}.bg-red-500\/15{background-color:#fb2c3626}@supports (color:color-mix(in lab, red, red)){.bg-red-500\/15{background-color:color-mix(in oklab, var(--color-red-500) 15%, transparent)}}.bg-red-600{background-color:rgb(var(--red-600) / 1)}.bg-red-900\/20{background-color:rgb(var(--red-900) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-red-900\/20{background-color:color-mix(in oklab, rgb(var(--red-900) / 1) 20%, transparent)}}.bg-red-900\/40{background-color:rgb(var(--red-900) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-red-900\/40{background-color:color-mix(in oklab, rgb(var(--red-900) / 1) 40%, transparent)}}.bg-red-900\/60{background-color:rgb(var(--red-900) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-red-900\/60{background-color:color-mix(in oklab, rgb(var(--red-900) / 1) 60%, transparent)}}.bg-sky-500\/15{background-color:#00a5ef26}@supports (color:color-mix(in lab, red, red)){.bg-sky-500\/15{background-color:color-mix(in oklab, var(--color-sky-500) 15%, transparent)}}.bg-transparent{background-color:#0000}.bg-violet-400{background-color:rgb(var(--violet-400) / 1)}.bg-yellow-400,.bg-yellow-400\/10{background-color:rgb(var(--yellow-400) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-yellow-400\/10{background-color:color-mix(in oklab, rgb(var(--yellow-400) / 1) 10%, transparent)}}.bg-yellow-400\/15{background-color:rgb(var(--yellow-400) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-yellow-400\/15{background-color:color-mix(in oklab, rgb(var(--yellow-400) / 1) 15%, transparent)}}.bg-yellow-500,.bg-yellow-500\/15{background-color:rgb(var(--yellow-500) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-yellow-500\/15{background-color:color-mix(in oklab, rgb(var(--yellow-500) / 1) 15%, transparent)}}.bg-yellow-900\/20{background-color:rgb(var(--yellow-900) / 1)}@supports (color:color-mix(in lab, red, red)){.bg-yellow-900\/20{background-color:color-mix(in oklab, rgb(var(--yellow-900) / 1) 20%, transparent)}}.bg-yellow-950\/30{background-color:#4320044d}@supports (color:color-mix(in lab, red, red)){.bg-yellow-950\/30{background-color:color-mix(in oklab, var(--color-yellow-950) 30%, transparent)}}.object-contain{object-fit:contain}.p-0{padding:0}.p-0\.5{padding:calc(var(--spacing) * .5)}.p-1\.5{padding:calc(var(--spacing) * 1.5)}.p-2{padding:calc(var(--spacing) * 2)}.p-3{padding:calc(var(--spacing) * 3)}.p-4{padding:calc(var(--spacing) * 4)}.p-6{padding:calc(var(--spacing) * 6)}.px-1{padding-inline:var(--spacing)}.px-1\.5{padding-inline:calc(var(--spacing) * 1.5)}.px-2{padding-inline:calc(var(--spacing) * 2)}.px-2\.5{padding-inline:calc(var(--spacing) * 2.5)}.px-3{padding-inline:calc(var(--spacing) * 3)}.px-4{padding-inline:calc(var(--spacing) * 4)}.py-0\.5{padding-block:calc(var(--spacing) * .5)}.py-1{padding-block:var(--spacing)}.py-1\.5{padding-block:calc(var(--spacing) * 1.5)}.py-2{padding-block:calc(var(--spacing) * 2)}.py-3{padding-block:calc(var(--spacing) * 3)}.py-3\.5{padding-block:calc(var(--spacing) * 3.5)}.py-4{padding-block:calc(var(--spacing) * 4)}.pt-0\.5{padding-top:calc(var(--spacing) * .5)}.pt-1{padding-top:var(--spacing)}.pt-1\.5{padding-top:calc(var(--spacing) * 1.5)}.pt-\[12vh\]{padding-top:12vh}.pr-2{padding-right:calc(var(--spacing) * 2)}.pr-3{padding-right:calc(var(--spacing) * 3)}.pr-4{padding-right:calc(var(--spacing) * 4)}.pr-6{padding-right:calc(var(--spacing) * 6)}.pb-0\.5{padding-bottom:calc(var(--spacing) * .5)}.pb-1{padding-bottom:var(--spacing)}.pl-2{padding-left:calc(var(--spacing) * 2)}.pl-3{padding-left:calc(var(--spacing) * 3)}.pl-4{padding-left:calc(var(--spacing) * 4)}.text-center{text-align:center}.text-left{text-align:left}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SFMono-Regular,SF Mono,Menlo,Consolas,Liberation Mono,monospace}.font-sans{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Noto Sans,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji}.text-2xl{font-size:var(--text-2xl);line-height:var(--tw-leading,var(--text-2xl--line-height))}.text-base{font-size:var(--text-base);line-height:var(--tw-leading,var(--text-base--line-height))}.text-lg{font-size:var(--text-lg);line-height:var(--tw-leading,var(--text-lg--line-height))}.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}.text-\[10px\]{font-size:10px}.text-\[12px\]{font-size:12px}.leading-4{--tw-leading:calc(var(--spacing) * 4);line-height:calc(var(--spacing) * 4)}.leading-5{--tw-leading:calc(var(--spacing) * 5);line-height:calc(var(--spacing) * 5)}.leading-6{--tw-leading:calc(var(--spacing) * 6);line-height:calc(var(--spacing) * 6)}.leading-relaxed{--tw-leading:var(--leading-relaxed);line-height:var(--leading-relaxed)}.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}.font-normal{--tw-font-weight:var(--font-weight-normal);font-weight:var(--font-weight-normal)}.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}.break-words{overflow-wrap:break-word}.break-all{word-break:break-all}.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-amber-400{color:var(--color-amber-400)}.text-blue-300{color:var(--color-blue-300)}.text-blue-400{color:rgb(var(--blue-400) / 1)}.text-coral{color:rgb(var(--coral) / 1)}.text-cyan-400{color:rgb(var(--cyan-400) / 1)}.text-emerald-300{color:var(--color-emerald-300)}.text-gray-100{color:rgb(var(--gray-100) / 1)}.text-gray-200{color:rgb(var(--gray-200) / 1)}.text-gray-300{color:rgb(var(--gray-300) / 1)}.text-gray-400{color:rgb(var(--gray-400) / 1)}.text-gray-500{color:rgb(var(--gray-500) / 1)}.text-gray-600{color:rgb(var(--gray-600) / 1)}.text-gray-700{color:rgb(var(--gray-700) / 1)}.text-green-300{color:var(--color-green-300)}.text-green-400{color:rgb(var(--green-400) / 1)}.text-green-500{color:var(--color-green-500)}.text-red-300,.text-red-300\/90{color:rgb(var(--red-300) / 1)}@supports (color:color-mix(in lab, red, red)){.text-red-300\/90{color:color-mix(in oklab, rgb(var(--red-300) / 1) 90%, transparent)}}.text-red-400{color:rgb(var(--red-400) / 1)}.text-sky-300{color:var(--color-sky-300)}.text-sky-400{color:rgb(var(--sky-400) / 1)}.text-violet-300{color:var(--color-violet-300)}.text-violet-400{color:rgb(var(--violet-400) / 1)}.text-white{color:var(--color-white)}.text-yellow-300{color:rgb(var(--yellow-300) / 1)}.text-yellow-400{color:rgb(var(--yellow-400) / 1)}.text-yellow-500{color:rgb(var(--yellow-500) / 1)}.text-yellow-600{color:rgb(var(--yellow-600) / 1)}.italic{font-style:italic}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, )}.underline{text-decoration-line:underline}.decoration-gray-600{-webkit-text-decoration-color:rgb(var(--gray-600) / 1);-webkit-text-decoration-color:rgb(var(--gray-600) / 1);text-decoration-color:rgb(var(--gray-600) / 1)}.underline-offset-2{text-underline-offset:2px}.accent-blue-500{accent-color:rgb(var(--blue-500) / 1)}.opacity-0{opacity:0}.opacity-50{opacity:.5}.opacity-60{opacity:.6}.opacity-70{opacity:.7}.shadow-\[0_8px_24px_rgba\(1\,4\,9\,0\.35\)\]{--tw-shadow:0 8px 24px var(--tw-shadow-color,#01040959);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px var(--tw-shadow-color,#0000001a), 0 8px 10px -6px var(--tw-shadow-color,#0000001a);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.ring-blue-500\/40{--tw-ring-color:rgb(var(--blue-500) / 1)}@supports (color:color-mix(in lab, red, red)){.ring-blue-500\/40{--tw-ring-color:color-mix(in oklab, rgb(var(--blue-500) / 1) 40%, transparent)}}.ring-blue-500\/70{--tw-ring-color:rgb(var(--blue-500) / 1)}@supports (color:color-mix(in lab, red, red)){.ring-blue-500\/70{--tw-ring-color:color-mix(in oklab, rgb(var(--blue-500) / 1) 70%, transparent)}}.ring-gray-700{--tw-ring-color:rgb(var(--gray-700) / 1)}.ring-yellow-500\/40{--tw-ring-color:rgb(var(--yellow-500) / 1)}@supports (color:color-mix(in lab, red, red)){.ring-yellow-500\/40{--tw-ring-color:color-mix(in oklab, rgb(var(--yellow-500) / 1) 40%, transparent)}}.blur{--tw-blur:blur(8px);filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.filter{filter:var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, )}.transition{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.transition-opacity{transition-property:opacity;transition-timing-function:var(--tw-ease,var(--default-transition-timing-function));transition-duration:var(--tw-duration,var(--default-transition-duration))}.outline-none{--tw-outline-style:none;outline-style:none}.select-all{-webkit-user-select:all;user-select:all}.select-none{-webkit-user-select:none;user-select:none}.ring-inset{--tw-ring-inset:inset}@media (hover:hover){:is(:where(.group):hover .group-hover\:opacity-100){opacity:1}}:is(:where(.peer):checked~.peer-checked\:bg-gray-800){background-color:rgb(var(--gray-800) / 1)}:is(:where(.peer):checked~.peer-checked\:text-gray-100){color:rgb(var(--gray-100) / 1)}:is(:where(.peer):checked~.peer-checked\:ring-1){--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}:is(:where(.peer):checked~.peer-checked\:ring-gray-700){--tw-ring-color:rgb(var(--gray-700) / 1)}:is(:where(.peer):checked~.peer-checked\:ring-inset){--tw-ring-inset:inset}:is(:where(.peer):focus-visible~.peer-focus-visible\:outline){outline-style:var(--tw-outline-style);outline-width:1px}:is(:where(.peer):focus-visible~.peer-focus-visible\:outline-2){outline-style:var(--tw-outline-style);outline-width:2px}:is(:where(.peer):focus-visible~.peer-focus-visible\:outline-offset-1){outline-offset:1px}:is(:where(.peer):focus-visible~.peer-focus-visible\:outline-blue-500){outline-color:rgb(var(--blue-500) / 1)}.before\:absolute:before{content:var(--tw-content);position:absolute}.before\:inset-x-0:before{content:var(--tw-content);inset-inline:0}.before\:inset-y-0:before{content:var(--tw-content);inset-block:0}.before\:-top-1:before{content:var(--tw-content);top:calc(var(--spacing) * -1)}.before\:-right-1:before{content:var(--tw-content);right:calc(var(--spacing) * -1)}.before\:-bottom-1:before{content:var(--tw-content);bottom:calc(var(--spacing) * -1)}.before\:-left-1:before{content:var(--tw-content);left:calc(var(--spacing) * -1)}.before\:content-\[\'\'\]:before{--tw-content:"";content:var(--tw-content)}.first\:mt-0:first-child{margin-top:0}@media (hover:hover){.hover\:border-gray-600:hover{border-color:rgb(var(--gray-600) / 1)}.hover\:border-gray-700:hover{border-color:rgb(var(--gray-700) / 1)}.hover\:border-red-400:hover{border-color:rgb(var(--red-400) / 1)}.hover\:bg-blue-500:hover{background-color:rgb(var(--blue-500) / 1)}.hover\:bg-gray-700:hover{background-color:rgb(var(--gray-700) / 1)}.hover\:bg-gray-800:hover,.hover\:bg-gray-800\/50:hover{background-color:rgb(var(--gray-800) / 1)}@supports (color:color-mix(in lab, red, red)){.hover\:bg-gray-800\/50:hover{background-color:color-mix(in oklab, rgb(var(--gray-800) / 1) 50%, transparent)}}.hover\:bg-yellow-500\/25:hover{background-color:rgb(var(--yellow-500) / 1)}@supports (color:color-mix(in lab, red, red)){.hover\:bg-yellow-500\/25:hover{background-color:color-mix(in oklab, rgb(var(--yellow-500) / 1) 25%, transparent)}}.hover\:text-blue-200:hover{color:var(--color-blue-200)}.hover\:text-gray-100:hover{color:rgb(var(--gray-100) / 1)}.hover\:text-gray-200:hover{color:rgb(var(--gray-200) / 1)}.hover\:text-gray-300:hover{color:rgb(var(--gray-300) / 1)}.hover\:text-red-300:hover{color:rgb(var(--red-300) / 1)}.hover\:text-yellow-400:hover{color:rgb(var(--yellow-400) / 1)}.hover\:underline:hover{text-decoration-line:underline}.hover\:decoration-gray-300:hover{-webkit-text-decoration-color:rgb(var(--gray-300) / 1);-webkit-text-decoration-color:rgb(var(--gray-300) / 1);text-decoration-color:rgb(var(--gray-300) / 1)}.hover\:ring-gray-500:hover{--tw-ring-color:rgb(var(--gray-500) / 1)}}.focus\:border-blue-500:focus{border-color:rgb(var(--blue-500) / 1)}.focus\:bg-gray-800:focus{background-color:rgb(var(--gray-800) / 1)}.focus\:outline-hidden:focus{--tw-outline-style:none;outline-style:none}@media (forced-colors:active){.focus\:outline-hidden:focus{outline-offset:2px;outline:2px solid #0000}}.focus-visible\:bg-blue-500:focus-visible{background-color:rgb(var(--blue-500) / 1)}.focus-visible\:bg-gray-800:focus-visible{background-color:rgb(var(--gray-800) / 1)}.focus-visible\:text-gray-300:focus-visible{color:rgb(var(--gray-300) / 1)}.focus-visible\:decoration-gray-300:focus-visible{-webkit-text-decoration-color:rgb(var(--gray-300) / 1);-webkit-text-decoration-color:rgb(var(--gray-300) / 1);text-decoration-color:rgb(var(--gray-300) / 1)}.focus-visible\:ring-1:focus-visible{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}.focus-visible\:ring-blue-500:focus-visible{--tw-ring-color:rgb(var(--blue-500) / 1)}.focus-visible\:outline:focus-visible,.focus-visible\:outline-1:focus-visible{outline-style:var(--tw-outline-style);outline-width:1px}.focus-visible\:outline-blue-400:focus-visible{outline-color:rgb(var(--blue-400) / 1)}.disabled\:cursor-not-allowed:disabled{cursor:not-allowed}.disabled\:text-gray-500:disabled{color:rgb(var(--gray-500) / 1)}.disabled\:opacity-40:disabled{opacity:.4}.disabled\:opacity-50:disabled{opacity:.5}@media (hover:hover){.disabled\:hover\:bg-gray-800:disabled:hover{background-color:rgb(var(--gray-800) / 1)}.disabled\:hover\:bg-transparent:disabled:hover{background-color:#0000}}.data-\[dragging\]\:bg-blue-500[data-dragging]{background-color:rgb(var(--blue-500) / 1)}@media (min-width:40rem){.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (min-width:48rem){.md\:max-h-none{max-height:none}.md\:w-72{width:calc(var(--spacing) * 72)}.md\:flex-row{flex-direction:row}.md\:border-r{border-right-style:var(--tw-border-style);border-right-width:1px}.md\:border-b-0{border-bottom-style:var(--tw-border-style);border-bottom-width:0}}.dark\:bg-black\/60:is(.dark *){background-color:#0009}@supports (color:color-mix(in lab, red, red)){.dark\:bg-black\/60:is(.dark *){background-color:color-mix(in oklab, var(--color-black) 60%, transparent)}}}@property --tw-translate-x{syntax:"*";inherits:false;initial-value:0}@property --tw-translate-y{syntax:"*";inherits:false;initial-value:0}@property --tw-translate-z{syntax:"*";inherits:false;initial-value:0}@property --tw-divide-y-reverse{syntax:"*";inherits:false;initial-value:0}@property --tw-border-style{syntax:"*";inherits:false;initial-value:solid}@property --tw-leading{syntax:"*";inherits:false}@property --tw-font-weight{syntax:"*";inherits:false}@property --tw-ordinal{syntax:"*";inherits:false}@property --tw-slashed-zero{syntax:"*";inherits:false}@property --tw-numeric-figure{syntax:"*";inherits:false}@property --tw-numeric-spacing{syntax:"*";inherits:false}@property --tw-numeric-fraction{syntax:"*";inherits:false}@property --tw-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-shadow-color{syntax:"*";inherits:false}@property --tw-shadow-alpha{syntax:"<percentage>";inherits:false;initial-value:100%}@property --tw-inset-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-inset-shadow-color{syntax:"*";inherits:false}@property --tw-inset-shadow-alpha{syntax:"<percentage>";inherits:false;initial-value:100%}@property --tw-ring-color{syntax:"*";inherits:false}@property --tw-ring-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-inset-ring-color{syntax:"*";inherits:false}@property --tw-inset-ring-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-ring-inset{syntax:"*";inherits:false}@property --tw-ring-offset-width{syntax:"<length>";inherits:false;initial-value:0}@property --tw-ring-offset-color{syntax:"*";inherits:false;initial-value:#fff}@property --tw-ring-offset-shadow{syntax:"*";inherits:false;initial-value:0 0 #0000}@property --tw-blur{syntax:"*";inherits:false}@property --tw-brightness{syntax:"*";inherits:false}@property --tw-contrast{syntax:"*";inherits:false}@property --tw-grayscale{syntax:"*";inherits:false}@property --tw-hue-rotate{syntax:"*";inherits:false}@property --tw-invert{syntax:"*";inherits:false}@property --tw-opacity{syntax:"*";inherits:false}@property --tw-saturate{syntax:"*";inherits:false}@property --tw-sepia{syntax:"*";inherits:false}@property --tw-drop-shadow{syntax:"*";inherits:false}@property --tw-drop-shadow-color{syntax:"*";inherits:false}@property --tw-drop-shadow-alpha{syntax:"<percentage>";inherits:false;initial-value:100%}@property --tw-drop-shadow-size{syntax:"*";inherits:false}@property --tw-outline-style{syntax:"*";inherits:false;initial-value:solid}@property --tw-content{syntax:"*";inherits:false;initial-value:""}@keyframes pulse{50%{opacity:.5}}</style>
+<style>/* Supplement to the dashboard's compiled Tailwind: only what the Queue tab mock needs beyond it.
+   Colours come from the dashboard's themed variables (space-separated RGB triplets). */
+[hidden]{display:none!important}
+:root{--mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,"Liberation Mono",monospace}
+html,body{margin:0}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid rgb(var(--blue-400));outline-offset:1px}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono)}
+html:not(.dark) .text-amber-400{color:#8a5a00}
+html:not(.dark) .text-violet-300{color:#6e40c9}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .9s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin,.animate-pulse{animation:none}}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#f6f8fa}
+::-webkit-scrollbar-thumb{background:#d1d9e0;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#6e7781}
+html.dark ::-webkit-scrollbar-track{background:#151b23}
+html.dark ::-webkit-scrollbar-thumb{background:#3d444d}
+html.dark ::-webkit-scrollbar-thumb:hover{background:#656c76}
+
+/* ---- mock controls (not product UI) ---- */
+#mockbar{flex-shrink:0;border-bottom:1px dashed rgb(var(--gray-600));background:rgb(var(--gray-900));font-size:12px}
+.mb-row{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .625rem;padding:.25rem .75rem}
+.mb-title{font-weight:600;color:rgb(var(--gray-400))}
+.mb-lbl{color:rgb(var(--gray-500))}
+.mb-f{display:inline-flex;align-items:center;gap:.375rem;color:rgb(var(--gray-400))}
+.msel{height:24px;max-width:15rem;border-radius:4px;border:1px solid rgb(var(--gray-700));background:rgb(var(--gray-800));color:rgb(var(--gray-200));padding:0 .375rem;font-size:12px}
+.seg{display:inline-flex}
+.seg .btn{border-radius:0}
+.seg .btn:first-child{border-radius:4px 0 0 4px}
+.seg .btn:last-child{border-radius:0 4px 4px 0}
+.seg .btn+.btn{margin-left:-1px}
+#mb-clock{color:rgb(var(--gray-500))}
+
+/* ---- shared controls ---- */
+.btn{display:inline-flex;align-items:center;gap:.375rem;height:24px;padding:0 .5rem;border-radius:4px;border:1px solid rgb(var(--gray-700));background:transparent;color:rgb(var(--gray-300));font-size:12px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:rgb(var(--gray-600));color:rgb(var(--gray-100))}
+.btn[aria-pressed=true],.btn[aria-expanded=true]{background:rgb(var(--gray-800));color:rgb(var(--gray-100))}
+.btn:disabled{opacity:.5}
+.btn.on-warn{color:rgb(var(--yellow-400));border-color:rgb(var(--yellow-900))}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:4px;border:0;background:transparent;color:rgb(var(--gray-400))}
+.icon-btn:hover{background:rgb(var(--gray-800));color:rgb(var(--gray-100))}
+.link{background:none;border:0;padding:0;font-size:inherit;color:rgb(var(--blue-400));text-decoration:underline;text-underline-offset:2px}
+.link:hover{color:rgb(var(--blue-500))}
+.tab-badge{margin-left:.375rem;padding:0 .3rem;border-radius:8px;font-size:10px;line-height:16px;display:inline-block;min-width:16px;text-align:center;background:rgb(var(--gray-800));color:rgb(var(--gray-300));font-variant-numeric:tabular-nums}
+
+/* ---- summary strip, banners, legend ---- */
+.strip{display:flex;align-items:flex-start;gap:.375rem 1rem;padding:.375rem 1rem;background:rgb(var(--gray-900));border-bottom:1px solid rgb(var(--gray-800));font-size:12px;color:rgb(var(--gray-400))}
+.strip-info{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:center;align-content:center;gap:.375rem 1rem;min-width:0;min-height:24px}
+.strip-actions{display:flex;flex:none;align-items:center;gap:.5rem;margin-left:auto}
+.pips{display:inline-flex;align-items:center;gap:.25rem}
+.pip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:4px;border:1px solid rgb(var(--gray-700));font-size:10px;font-variant-numeric:tabular-nums;color:rgb(var(--gray-500))}
+.pip.busy{color:rgb(var(--c));border-color:rgb(var(--c) / .6);background:rgb(var(--c) / .12)}
+.pip.xp{margin-left:.25rem}
+.pip.off{border-style:dashed;opacity:.6}
+.ctr{display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
+.ctr b{font-weight:600;color:rgb(var(--gray-200));font-variant-numeric:tabular-nums}
+.banner{display:flex;align-items:center;gap:.5rem;padding:.25rem 1rem;font-size:12px;border-bottom:1px solid rgb(var(--gray-800))}
+.banner.warn{background:rgb(var(--yellow-900) / .2);color:rgb(var(--yellow-400));border-bottom-color:rgb(var(--yellow-900))}
+.banner.info{background:rgb(var(--gray-900));color:rgb(var(--gray-300))}
+.legend{padding:.5rem 1rem;background:rgb(var(--gray-950));border-bottom:1px solid rgb(var(--gray-800));font-size:12px;color:rgb(var(--gray-300))}
+.legend-list{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin:0;padding:0;list-style:none}
+.legend-list li{display:inline-flex;align-items:center;gap:.375rem}
+.legend-kinds{flex-direction:column;flex-wrap:nowrap;gap:.25rem;margin-top:.5rem;padding-top:.5rem;border-top:1px solid rgb(var(--gray-800))}
+.legend-kinds li{display:flex;align-items:flex-start;gap:.75rem}
+.legend-kinds .chip{margin-top:1px}
+.note{margin:0;padding:.375rem .75rem;font-size:11px;color:rgb(var(--gray-400))}
+
+/* ---- sections and lanes ---- */
+#list-wrap{container-type:inline-size}
+.sec-h{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:.5rem;margin:0;padding:.25rem .75rem;font-size:11px;font-weight:600;color:rgb(var(--gray-400));background:rgb(var(--gray-900));border-top:1px solid rgb(var(--gray-800));border-bottom:1px solid rgb(var(--gray-800))}
+.sec-h .n{font-weight:400;font-variant-numeric:tabular-nums;color:rgb(var(--gray-500))}
+.sec-btn{display:inline-flex;align-items:center;gap:.375rem;border:0;background:transparent;padding:0;font:inherit;color:inherit}
+.sec-btn svg{transition:transform .15s}
+.sec-btn[aria-expanded=false] svg{transform:rotate(-90deg)}
+.lane-h{display:flex;flex-wrap:wrap;align-items:center;gap:.125rem .5rem;padding:.375rem .75rem .25rem;font-size:11px;color:rgb(var(--gray-500));border-bottom:1px solid rgb(var(--gray-800))}
+.lane-name{display:inline-flex;align-items:center;gap:.25rem;font-weight:600;color:rgb(var(--gray-300))}
+.empty{margin:0;padding:.75rem 1rem;color:rgb(var(--gray-500));font-style:italic}
+.more{display:block;padding:.375rem .75rem}
+
+/* ---- rows ---- */
+.row{display:flex;align-items:center;gap:.5rem;padding:.375rem .75rem;border-bottom:1px solid rgb(var(--gray-800));cursor:pointer;min-width:0;scroll-margin-top:2.25rem}
+.row:hover{background:rgb(var(--gray-900))}
+.row[aria-selected=true]{background:rgb(var(--blue-400) / .08);box-shadow:inset 0 0 0 1px rgb(var(--blue-500) / .7)}
+.row[aria-selected=true] .fw{color:rgb(var(--gray-400))}
+@media (forced-colors:active){.row[aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}}
+.row:focus-visible{outline:2px solid rgb(var(--blue-400));outline-offset:-2px}
+.sym-wrap{display:flex;align-items:center;justify-content:center;width:16px;height:20px;flex-shrink:0}
+.name{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw{flex-shrink:0;font-size:11px;color:rgb(var(--gray-500));white-space:nowrap}
+.why{flex:1 1 0;min-width:0;font-size:11px;color:rgb(var(--gray-400));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kc{width:5.5rem;justify-content:center}
+.dur{min-width:2.5rem;text-align:right}
+.ago{min-width:3.75rem;text-align:right}
+.rt{display:flex;align-items:center;gap:.5rem;flex-shrink:0;height:20px;font-size:11px;color:rgb(var(--gray-400));font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:.25rem;height:16px;padding:0 .375rem;border-radius:4px;font-size:10px;line-height:1;font-weight:500;white-space:nowrap;color:rgb(var(--c));background:rgb(var(--c) / .12);flex-shrink:0}
+.chip-soft{--c:var(--gray-400)}
+.lane{display:inline-flex;align-items:center;gap:.25rem;height:16px;padding:0 .375rem;border-radius:4px;border:1px solid rgb(var(--gray-700));font-size:10px;line-height:1;white-space:nowrap;color:rgb(var(--gray-400));flex-shrink:0}
+.pill{display:inline-flex;align-items:center;gap:.25rem;height:18px;padding:0 .375rem;border-radius:9px;font-size:11px;background:rgb(var(--gray-800));color:rgb(var(--gray-300))}
+.bar-wrap{display:inline-block;width:4rem;height:6px;border-radius:3px;background:rgb(var(--gray-700));overflow:hidden}
+.bar-fill{display:block;height:100%;border-radius:3px;background:rgb(var(--c));width:0}
+.cnt{min-width:3.5rem;text-align:right}
+.k-build{--c:var(--yellow-400)}
+.k-test,.k-discover{--c:var(--cyan-400)}
+.k-mapcoverage{--c:var(--violet-400)}
+.k-plan,.k-publish,.k-load{--c:var(--gray-400)}
+html:not(.dark) .chip,html:not(.dark) .pip.busy{color:color-mix(in srgb,rgb(var(--c)) 78%,#000)}
+@container (max-width:700px){.why-run{display:none}}
+@container (max-width:560px){.bar-wrap,.ago,.fw{display:none}}
+@container (max-width:440px){.why{display:none}}
+
+/* ---- aggregated backfill row ---- */
+.bgrow{display:flex;align-items:center;gap:.5rem;padding:.375rem .75rem;border-bottom:1px solid rgb(var(--gray-800))}
+.bg-units{margin:0;padding:.25rem .75rem .5rem 2.25rem;list-style:none;font-size:11px;color:rgb(var(--gray-400));border-bottom:1px solid rgb(var(--gray-800))}
+.bg-units li{padding:.0625rem 0}
+
+/* ---- detail ---- */
+.detail-aside{width:22rem;flex-shrink:0;overflow-y:auto;border-left:1px solid rgb(var(--gray-800))}
+.detail-inline{padding:.25rem .75rem .5rem 2.25rem;background:rgb(var(--gray-900));border-bottom:1px solid rgb(var(--gray-800))}
+.detail{padding:.75rem 1rem 1rem;font-size:12px}
+.detail-inline .detail{padding:.5rem 0}
+.hint{margin:0;padding:1rem;color:rgb(var(--gray-500));font-size:12px}
+.d-head{display:flex;align-items:flex-start;gap:.5rem}
+.d-title{flex:1;min-width:0}
+.d-kind{display:flex;align-items:center;flex-wrap:wrap;gap:.375rem;font-size:13px}
+.d-state{color:rgb(var(--gray-400))}
+.d-why{margin:.5rem 0 .75rem;color:rgb(var(--gray-200));line-height:1.45}
+.d-h{margin:1rem 0 .375rem;font-size:11px;font-weight:600;color:rgb(var(--gray-400))}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:.25rem .75rem;margin:0}
+.dl dt{color:rgb(var(--gray-500))}
+.dl dd{margin:0;min-width:0;overflow-wrap:anywhere;color:rgb(var(--gray-200))}
+.needs{margin:0;padding:0;list-style:none}
+.tl{margin:0;padding:0;list-style:none}
+.tl li{display:flex;gap:.5rem;padding:.125rem 0;color:rgb(var(--gray-200))}
+.tl .t{flex:0 0 4.5rem;color:rgb(var(--gray-500));font-variant-numeric:tabular-nums}
+.tl .tl-gap{color:rgb(var(--gray-500));font-style:italic}
+.d-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:1rem}
+
+/* ---- design notes drawer ---- */
+#notes{position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(28rem,100%);display:flex;flex-direction:column;background:rgb(var(--gray-950));border-left:1px solid rgb(var(--gray-700));box-shadow:0 0 24px rgb(0 0 0 / .35)}
+.notes-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid rgb(var(--gray-800));background:rgb(var(--gray-900))}
+.notes-body{flex:1;overflow-y:auto;padding:.5rem 1rem 1.5rem;font-size:12px;line-height:1.5;color:rgb(var(--gray-300))}
+.notes-body h4{margin:1rem 0 .25rem;font-size:12px;font-weight:600;color:rgb(var(--gray-100))}
+.notes-body p{margin:.25rem 0}
+.notes-body ul,.notes-body ol{margin:.25rem 0;padding-left:1.5rem}
+.notes-body ul{list-style:disc}
+.notes-body ol{list-style:decimal}
+.notes-body li{margin:.125rem 0}
+.notes-body table{width:100%;border-collapse:collapse;margin:.25rem 0}
+.notes-body th,.notes-body td{padding:.25rem .5rem;text-align:left;vertical-align:top;border-top:1px solid rgb(var(--gray-800))}
+.notes-body th{color:rgb(var(--gray-500));font-weight:500}
+.notes-body code{font-family:var(--mono);font-size:11px;color:rgb(var(--gray-200))}
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 font-sans text-sm h-screen overflow-hidden flex flex-col">
+
+<div id="mockbar" role="region" aria-label="Mock controls">
+  <div class="mb-row">
+    <span class="mb-title">Mock controls</span>
+    <button class="btn" data-act="controls" aria-expanded="true" aria-controls="mb-body">Controls</button>
+    <button class="btn" data-act="notes" aria-pressed="false" aria-controls="notes">Design notes</button>
+    <span id="mb-clock" class="tnum"></span>
+  </div>
+  <div id="mb-body">
+    <div class="mb-row">
+      <label class="mb-f">Scenario <select id="mb-scenario" class="msel"></select></label>
+      <span class="seg" role="group" aria-label="Express slot">
+        <button class="btn" data-act="express" data-v="on" aria-pressed="true">Express on</button><button class="btn" data-act="express" data-v="off" aria-pressed="false">Express off</button>
+      </span>
+      <span class="seg" role="group" aria-label="Clock speed">
+        <button class="btn" data-act="speed" data-v="1" aria-pressed="true">1×</button><button class="btn" data-act="speed" data-v="2" aria-pressed="false">2×</button><button class="btn" data-act="speed" data-v="4" aria-pressed="false">4×</button>
+      </span>
+      <button class="btn" data-act="play" aria-pressed="false">Freeze time</button>
+      <button class="btn" data-act="restart">Restart scenario</button>
+    </div>
+    <div class="mb-row">
+      <span class="mb-lbl">Simulate</span>
+      <label class="mb-f"><span class="sr-only">File to save</span><select id="mb-file" class="msel"></select></label>
+      <button class="btn" data-act="save">Save file</button>
+      <button class="btn" data-act="agent">Agent: run_tests</button>
+      <label class="mb-f"><span class="sr-only">Test project</span><select id="mb-proj" class="msel"></select></label>
+      <button class="btn" data-act="runthese">Run these tests</button>
+      <button class="btn" data-act="reset">Reset</button>
+      <button class="btn" data-act="clearholds">Clear resource block</button>
+    </div>
+  </div>
+</div>
+
+<header class="flex items-center gap-4 pl-2 h-9 shrink-0 whitespace-nowrap overflow-hidden bg-gray-900 border-b border-gray-800 text-xs select-none">
+  <span class="min-w-0 max-w-64 truncate text-gray-400 font-semibold">⬡ Shop.slnx</span>
+  <div id="tabs" class="flex self-stretch" role="tablist" aria-label="Dashboard tabs"></div>
+  <div class="ml-auto mr-2 flex items-center gap-0.5">
+    <button class="p-1.5 rounded text-gray-400 hover:text-gray-100 hover:bg-gray-800" data-act="theme" aria-label="Switch between light and dark theme">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg>
+    </button>
+    <button class="p-1.5 rounded text-gray-400" style="opacity:.45;cursor:not-allowed" disabled title="Not part of this mock" aria-label="Settings (not part of this mock)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="queue-view" class="flex flex-col flex-1 min-h-0">
+  <div class="strip">
+    <div class="strip-info" id="strip-info"></div>
+    <div class="strip-actions">
+      <button class="btn" id="btn-legend" data-act="legend" aria-pressed="false" aria-controls="legend">Legend</button>
+      <button class="btn" id="btn-pause" data-act="pause">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx=".8"/><rect x="9.5" y="2.5" width="3" height="11" rx=".8"/></svg>
+        <span id="btn-pause-label">Pause</span>
+      </button>
+    </div>
+  </div>
+  <div class="banner warn" id="banner-pause" role="status" hidden>
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx=".8"/><rect x="9.5" y="2.5" width="3" height="11" rx=".8"/></svg>
+    <span>Paused: automatic items are held. Explicit requests (agent <span class="mono">run_tests</span>, Run these tests) still run.</span>
+  </div>
+  <div class="banner info" id="banner-reset" role="status" hidden>
+    <svg class="spin" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity=".25"/><path d="M8 2a6 6 0 0 1 6 6"/></svg>
+    <span>Reset in progress: reloading the project graph. Nothing else starts until it finishes; queued items were dropped and a full run is planned afterwards. Requests made now are accepted and handled after it.</span>
+  </div>
+  <div class="legend" id="legend" hidden>
+    <ul class="legend-list" id="legend-states" aria-label="Item states"></ul>
+    <ul class="legend-list legend-kinds" id="legend-kinds" aria-label="Item types"></ul>
+  </div>
+
+  <div id="main" class="flex flex-1 min-h-0">
+    <div id="list-wrap" class="flex-1 min-w-0 overflow-y-auto">
+      <section aria-labelledby="h-running">
+        <h3 class="sec-h" id="h-running">Running <span class="n" id="n-running"></span></h3>
+        <div id="sec-running" role="listbox" aria-label="Running items"></div>
+        <p class="empty" id="e-running">Nothing running. Workers are idle.</p>
+      </section>
+
+      <section aria-labelledby="h-waiting">
+        <h3 class="sec-h" id="h-waiting">Waiting <span class="n" id="n-waiting"></span><span class="n">in dispatch order</span></h3>
+        <div class="lane-h" id="lane-int">
+          <span class="lane-name"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"/></svg>Interactive</span>
+          <span id="n-int"></span><span id="d-int"></span>
+        </div>
+        <div id="sec-int" role="listbox" aria-label="Interactive lane"></div>
+        <div class="lane-h" id="lane-bulk">
+          <span class="lane-name">Bulk</span><span id="n-bulk"></span><span>starts after interactive items, in the order shown</span>
+        </div>
+        <div id="sec-bulk" role="listbox" aria-label="Bulk lane"></div>
+        <p class="empty" id="e-waiting">Nothing queued. Saving a file or running tests puts items here.</p>
+      </section>
+
+      <section id="sec-bg" aria-labelledby="h-bg" hidden>
+        <h3 class="sec-h" id="h-bg">Background <span class="n" id="n-bg"></span><span class="n">yields to everything else</span></h3>
+        <div class="bgrow k-mapcoverage" id="bg-row"></div>
+        <ul class="bg-units" id="bg-units" hidden></ul>
+      </section>
+
+      <section aria-labelledby="h-fin">
+        <h3 class="sec-h" id="h-fin">
+          <button class="sec-btn" id="fin-toggle" data-act="fin-toggle" aria-expanded="true" aria-controls="fin-body">
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+            <span>Finished</span>
+          </button>
+          <span class="n" id="n-fin"></span><span class="n" id="cap-fin"></span>
+        </h3>
+        <div id="fin-body">
+          <div id="sec-fin" role="listbox" aria-label="Finished items"></div>
+          <p class="empty" id="e-fin">Nothing has finished yet.</p>
+          <div class="more" id="fin-more"><button class="link" data-act="more">Show 10 more</button></div>
+          <p class="note" id="fin-note" hidden></p>
+        </div>
+      </section>
+    </div>
+    <aside id="detail-aside" class="detail-aside" aria-label="Item detail"></aside>
+  </div>
+</main>
+
+<main id="placeholder" class="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500" hidden>
+  <p>The <span id="ph-name"></span> tab is not part of this mock.</p>
+  <button class="btn" data-act="tab" data-tab="queue">Back to Queue</button>
+</main>
+
+<footer id="statusbar" class="flex items-center gap-4 px-4 h-7 shrink-0 whitespace-nowrap overflow-hidden bg-gray-900 border-t border-gray-800 text-xs text-gray-500 select-none">
+  <div class="flex items-center gap-4 min-w-0 overflow-hidden">
+    <span id="sb-phase" class="shrink-0"></span>
+    <button id="sb-queue" class="shrink-0 flex items-center gap-2 rounded px-1 hover:text-gray-100" data-act="tab" data-tab="queue" aria-label="Open the Queue tab"></button>
+    <span id="sb-pause" class="flex items-center gap-1 shrink-0 text-yellow-400" role="status" hidden>
+      <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx=".8"/><rect x="9.5" y="2.5" width="3" height="11" rx=".8"/></svg>
+      <span id="sb-pause-n"></span>
+    </span>
+    <span id="sb-bf" class="flex items-center gap-1.5 shrink-0 text-violet-300" hidden>
+      <span class="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse"></span><span id="sb-bf-n"></span>
+    </span>
+  </div>
+  <div class="flex items-center gap-4 ml-auto shrink-0"><span id="sb-counts" class="flex items-center gap-2 tabular-nums"></span></div>
+</footer>
+
+<aside id="notes" role="complementary" aria-label="Design notes" hidden>
+  <div class="notes-head"><strong class="text-xs">Design notes</strong>
+    <button class="icon-btn" data-act="notes" aria-label="Close design notes"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <div class="notes-body"><h4>What this is</h4>
+<p>A simulation of the proposed scheduler rules (<code>sim.js</code>), not the real engine. Use the controls above to save a file, call <code>run_tests</code> as an agent, run these tests, Reset or pause. A headless harness checks the rules on every tick.</p>
+
+<h4>Reading the board</h4>
+<ul>
+<li><strong>Running</strong> holds a worker (W1 to W4) or the express slot, shown as a bolt.</li>
+<li><strong>Waiting</strong> is in dispatch order: the interactive lane first, then bulk. The number in a ring is the start order among items that are ready.</li>
+<li>Every item is one row: state symbol, type chip, project, then the reason it is where it is (a dependency, a resource, Pause, or "ready, waiting for a worker"), then its timing. The reason is cut to fit the width; hover for the full text or select the row.</li>
+</ul>
+
+<h4>What each item type means</h4>
+<table>
+<tr><th>Type</th><th>What it does</th></tr>
+<tr><td>Build</td><td>Compiles the projects a change touches.</td></tr>
+<tr><td>Test</td><td>Runs one test project, or only the selected tests in it.</td></tr>
+<tr><td>Discover</td><td>Lists the tests in a project, so a run knows what to run.</td></tr>
+<tr><td>Map coverage</td><td>Background work. Runs a test project under coverage to record which lines each test executes, so a later change runs only the tests that executed it. The status bar calls this "Mapping coverage".</td></tr>
+<tr><td>Plan</td><td>Works out which tests a change affects. A control step: no worker.</td></tr>
+<tr><td>Publish</td><td>Records a run's results. A control step: no worker.</td></tr>
+<tr><td>Load solution</td><td>Reloads the project graph after a Reset (<code>LoadGraph</code> in the design). A control step; nothing else starts until it finishes.</td></tr>
+</table>
+<p>The same text is the tooltip on each type chip and the second list in Legend.</p>
+
+<h4>Decisions this mock shows</h4>
+<ul>
+<li>Three lanes with strict priority: interactive, bulk, background.</li>
+<li>One express slot on top of the shared workers, for interactive items only. Toggle it above to compare.</li>
+<li>Reset is a control command and a barrier (Load solution, <code>LoadGraph</code> in the design). A request made during a Reset is accepted: saves and agent runs are absorbed by the full run planned after it, and Run these tests replays after it.</li>
+<li>Run these tests is an interactive item and is never refused when the engine is busy.</li>
+<li>Repeated requests for the same work attach to it instead of adding items: ten agent runs while a full run is queued make one Publish and one set of Test items.</li>
+<li>Cancel and Run next are both in v1. The tab ships with the scheduler, not earlier from today's snapshot.</li>
+<li>No aging in v1: a bulk item can wait behind interactive work, and its row says what it is waiting behind.</li>
+<li>No splitting: one item per test project per request, with an optional test selection.</li>
+</ul>
+
+<h4>What is bounded, and by what</h4>
+<table>
+<tr><th>What</th><th>Bound</th></tr>
+<tr><td>Live items</td><td>The solution. One Test, Discover or Map coverage item per project, builds that never overlap, one Publish, one Load solution. A request for work already queued or running attaches to it; a newer input supersedes older items.</td></tr>
+<tr><td>Finished items</td><td>The latest 30. Older ones drop and are counted ("N older items dropped"). Run history stays on the Runs tab (16 in memory, 50 stored today).</td></tr>
+<tr><td>One item's timeline</td><td>The first entry and the latest 19. The detail pane says how many earlier entries are not shown.</td></tr>
+<tr><td>Requests during a Reset</td><td>One entry per file, per project, and one for agent runs, each with a repeat count.</td></tr>
+</table>
+<p>A headless check holds these bounds on every tick of a soak of thousands of random actions, plus 300 saves in a row and 60 agent runs in a row.</p>
+
+<h4>Open questions</h4>
+<ol>
+<li>Backfill: one aggregated row (shown) or one row per unit?</li>
+<li>Tab order and badge: Tests, Coverage, Queue, Runs, Timeline.</li>
+<li>Pause: held items stay in Waiting (shown) or get their own section?</li>
+<li>A per-worker view as well as the list?</li>
+<li>Resource waits: a padlock (here) or the pause mark the status bar uses today?</li>
+<li>Discover: its own row (here) or folded into the Test row?</li>
+</ol>
+
+<h4>Data the tab needs from the engine</h4>
+<table>
+<tr><th>Shown</th><th>Field</th></tr>
+<tr><td>Symbol and label</td><td><code>State</code>; ready rank from <code>Position</code></td></tr>
+<tr><td>Kind and lane chips</td><td><code>Kind</code>, <code>Lane</code></td></tr>
+<tr><td>Name</td><td><code>Project</code>, <code>Framework</code>, <code>Scope</code>, <code>Attempt</code></td></tr>
+<tr><td>Why it waits</td><td><code>WaitingFor</code>, <code>Origin</code>, <code>SupersededBy</code></td></tr>
+<tr><td>Progress and times</td><td><code>Progress</code>, <code>EnqueuedAt</code>, <code>StartedAt</code>, <code>FinishedAt</code></td></tr>
+<tr><td>Worker pips, strip</td><td><code>Workers { Total, Busy, Express }</code>, item <code>Worker</code></td></tr>
+<tr><td>Pause and Reset banners</td><td><code>Paused</code>; a live <code>LoadGraph</code> item</td></tr>
+<tr><td>"N older items dropped"</td><td><code>FinishedDropped</code>; items beyond the cap are not sent</td></tr>
+<tr><td>Timeline, "N earlier entries not shown"</td><td>Capped <code>Events</code> per item (first and latest 19) and <code>EventsDropped</code></td></tr>
+<tr><td>Requests waiting during a Reset</td><td><code>Deferred [{ Kind, Text, Count }]</code></td></tr>
+</table>
+
+<h4>Findings in the existing dashboard</h4>
+<ul>
+<li><code>text-amber-400</code> is Tailwind's default colour, not a theme variable, so it has weak contrast on the light theme. The mock overrides it. The app needs a themed amber.</li>
+<li><code>text-violet-300</code>, used for the status bar's "Mapping coverage" text, is the same kind of unthemed default colour: 1.74:1 on the light theme. The mock overrides it; the app needs a themed violet.</li>
+<li>Opacity modifiers on theme colours (for example <code>bg-gray-800/50</code>) compile with full alpha. The mock writes its tints by hand; the app needs the same or an alpha-aware token.</li>
+</ul>
+</div>
+</aside>
+<div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+
+<script>/* Piston Queue tab mock - scheduler simulation.
+   Pure logic (no DOM) so it can also be exercised from node. Rules mirror plan.md:
+   three lanes with strict priority, an express slot on top of N shared workers,
+   control items take no worker, only background items are preempted,
+   blocked items reserve machine resources in queue order. */
+(function (root) {
+  'use strict';
+
+  const LANE_RANK = { interactive: 0, bulk: 1, background: 2 };
+  const STATE_WEIGHT = { ready: 0, resource: 1, dep: 2, held: 3 };
+  const LIVE = new Set(['running', 'ready', 'dep', 'resource', 'held']);
+  const TERMINAL = new Set(['done', 'failed', 'cancelled', 'superseded']);
+  const KIND = {
+    build: 'Build', test: 'Test', mapcoverage: 'Map coverage', plan: 'Plan',
+    discover: 'Discover', publish: 'Publish', load: 'Load solution',
+  };
+  /* Retention bounds the real queue snapshot would carry: the latest N terminal items and
+     the latest N journal entries per item. Live items are bounded by the solution itself. */
+  const FINISHED_KEEP = 30;
+  const EVENT_KEEP = 20;
+
+  const LIBS = {
+    Pricing: [], Orders: ['Pricing'], Shipping: [], Catalog: [], Billing: [], Inventory: [],
+    Reporting: ['Catalog'], Auth: [], Search: ['Catalog'], Notifications: [],
+  };
+  const TESTS = {
+    'Pricing.Tests': { refs: ['Pricing'], dur: 9, count: 120 },
+    'Orders.Tests': { refs: ['Orders'], dur: 14, count: 86 },
+    'Orders.Integration.Tests': { refs: ['Orders'], dur: 22, count: 31 },
+    'Shipping.Tests': { refs: ['Shipping'], dur: 70, count: 204 },
+    'Shipping.Integration.Tests': { refs: ['Shipping'], dur: 48, count: 22 },
+    'Catalog.Tests': { refs: ['Catalog'], dur: 40, count: 58 },
+    'Catalog.Integration.Tests': { refs: ['Catalog'], dur: 25, count: 24, needs: ['port:5432'] },
+    'Billing.Tests': { refs: ['Billing'], dur: 55, count: 96 },
+    'Billing.Integration.Tests': { refs: ['Billing'], dur: 35, count: 18, needs: ['port:5432'] },
+    'Inventory.Tests': { refs: ['Inventory'], dur: 80, count: 120 },
+    'Inventory.Integration.Tests': { refs: ['Inventory'], dur: 60, count: 14 },
+    'Reporting.Tests': { refs: ['Reporting'], dur: 30, count: 64 },
+    'Search.Tests': { refs: ['Search'], dur: 18, count: 52, fw: 'net8.0' },
+    'Auth.Tests': { refs: ['Auth'], dur: 12, count: 40 },
+    'Notifications.Tests': { refs: ['Notifications'], dur: 8, count: 27 },
+  };
+  const FILES = ['Pricing\\Calc.cs', 'Catalog\\Lookup.cs', 'Orders.Tests\\OrderTests.cs', 'Directory.Build.props'];
+  const FILE_PROJECT = {
+    'Pricing\\Calc.cs': 'Pricing', 'Catalog\\Lookup.cs': 'Catalog', 'Orders.Tests\\OrderTests.cs': 'Orders.Tests',
+  };
+
+  function closureOf(test) {
+    const seen = [];
+    const walk = (p) => {
+      if (seen.includes(p)) return;
+      (LIBS[p] || []).forEach(walk);
+      seen.push(p);
+    };
+    TESTS[test].refs.forEach(walk);
+    return [...seen, test];
+  }
+  function affectedTests(file) {
+    const project = FILE_PROJECT[file];
+    if (!project) return Object.keys(TESTS);
+    if (TESTS[project]) return [project];
+    return Object.keys(TESTS).filter((t) => closureOf(t).includes(project));
+  }
+  function targetsFor(tests) {
+    const libs = [];
+    for (const t of tests) for (const p of closureOf(t)) if (!TESTS[p] && !libs.includes(p)) libs.push(p);
+    return [...libs, ...tests];
+  }
+  function unionTargets(targets, closure) {
+    const libs = targets.filter((t) => !TESTS[t]);
+    const tests = targets.filter((t) => TESTS[t]);
+    for (const c of closure) {
+      const list = TESTS[c] ? tests : libs;
+      if (!list.includes(c)) list.push(c);
+    }
+    return [...libs, ...tests];
+  }
+  const buildLabel = (t) => t.slice(0, 2).join(', ') + (t.length > 2 ? ` +${t.length - 2}` : '');
+  const buildDur = (t) => Math.round((4 + t.length * 1.1) * 10) / 10;
+
+  function create() {
+    const S = {
+      now: 0, gen: 1, run: 1, nextId: 1, order: 1, promo: 0, scenario: 1,
+      paused: false, express: true, shared: 4,
+      items: [], holds: [], bf: null, stale: new Set(), deferred: [], droppedFinished: 0,
+    };
+    const byId = (id) => S.items.find((i) => i.id === id);
+    const isLive = (i) => LIVE.has(i.state);
+    const reads = (i) => (i.kind === 'test' || i.kind === 'discover' || i.kind === 'mapcoverage' ? i.closure || [] : []);
+    const writes = (i) => (i.kind === 'build' ? i.targets || [] : []);
+    const label = (i) => `${KIND[i.kind]} ${i.project}`;
+    const trigger = (o) => (o.trigger === 'file change' ? `file change · ${o.files.join(', ')}` : o.trigger);
+    const origin = (i) => (i.origin.run ? `${trigger(i.origin)} · run ${i.origin.run}` : trigger(i.origin));
+    const slotName = (s) => (s === 'X' ? 'the express slot' : s ? `worker ${s}` : 'the control path (no worker)');
+    const resetting = () => S.items.some((i) => isLive(i) && i.kind === 'load');
+
+    function ev(it, text, t) {
+      it.events.push({ t: t == null ? S.now : t, text });
+      if (it.events.length > EVENT_KEEP) { it.events.splice(1, 1); it.eventsDropped += 1; }
+    }
+    function setState(it, st) { if (it.state !== st) { it.state = st; it.stateSince = S.now; } }
+
+    function add(p) {
+      const it = Object.assign({
+        id: S.nextId++, kind: 'test', project: '', fw: '', lane: 'bulk', state: 'ready', control: false,
+        slot: null, dur: 5, progress: 0, count: 0, deps: [], after: [], needs: [], closure: [], targets: null,
+        scope: 'all tests', attempt: 1, prio: 0, order: S.order++, explicit: false, group: null,
+        stampGen: S.gen, enqueuedAt: S.now, stateSince: S.now, startedAt: null, finishedAt: null,
+        events: [], eventsDropped: 0, reason: '', outcome: '', waitingFor: null, supersededBy: null, onDone: null, willFail: false, rank: 0,
+        origin: { trigger: 'file change', files: [], run: S.run },
+      }, p);
+      if (!it.events.length) it.events.push({ t: it.enqueuedAt, text: `Enqueued · ${trigger(it.origin)}` });
+      S.items.push(it);
+      return it;
+    }
+    function addTest(project, p) {
+      const spec = TESTS[project];
+      return add(Object.assign({
+        kind: 'test', project, fw: spec.fw || 'net9.0', dur: spec.dur, count: spec.count,
+        needs: (spec.needs || []).slice(), closure: closureOf(project),
+      }, p));
+    }
+    function outcomeOf(it) {
+      switch (it.kind) {
+        case 'test': return `${it.count} passed`;
+        case 'discover': return `${it.count} tests found`;
+        case 'build': return `${it.targets ? it.targets.length : 0} projects built`;
+        case 'mapcoverage': return `${it.count} tests mapped`;
+        default: return 'ok';
+      }
+    }
+
+    function start(it, slot, at) {
+      it.slot = slot;
+      setState(it, 'running');
+      it.startedAt = at == null ? S.now : at;
+      it.waitingFor = null;
+      ev(it, `Started on ${slotName(slot)}`, it.startedAt);
+    }
+    function finish(it) {
+      setState(it, it.willFail ? 'failed' : 'done');
+      it.finishedAt = S.now; it.slot = null; it.progress = it.dur;
+      if (!it.outcome) it.outcome = outcomeOf(it);
+      ev(it, `${it.state === 'done' ? 'Finished' : 'Failed'} · ${it.outcome}`);
+      if (it.group === 'backfill') S.bf.done += 1;
+      if (it.kind === 'build' && it.state === 'done') it.targets.forEach((t) => S.stale.delete(t));
+      if (it.onDone) it.onDone(it);
+    }
+    function cancel(it, reason, state) {
+      setState(it, state || 'cancelled');
+      it.reason = reason; it.finishedAt = S.now; it.slot = null; it.waitingFor = null;
+      ev(it, `${it.state === 'superseded' ? 'Superseded' : 'Cancelled'} · ${reason}`);
+    }
+    function preempt(victim, by) {
+      victim.slot = null; victim.progress = 0; victim.startedAt = null;
+      setState(victim, 'ready');
+      ev(victim, `Preempted by ${label(by)} (${by.lane}); returned to the queue`);
+    }
+    /* Dependencies inherit the requester's lane, so a raised test never waits behind a bulk build. */
+    function raiseDeps(it, lane, prio) {
+      for (const d of it.deps) {
+        const dep = byId(d);
+        if (!dep || !isLive(dep) || dep.state === 'running') continue;
+        if (LANE_RANK[lane] < LANE_RANK[dep.lane] || (lane === dep.lane && prio < dep.prio)) {
+          dep.lane = lane;
+          if (prio != null) dep.prio = prio;
+          ev(dep, `Lane raised to ${lane} · ${label(it)} depends on it`);
+        }
+        raiseDeps(dep, lane, prio);
+      }
+    }
+    function attach(it, who, lane) {
+      it.explicit = true;
+      if (lane && LANE_RANK[lane] < LANE_RANK[it.lane]) {
+        it.lane = lane;
+        ev(it, `Attached · ${who}; lane raised to ${lane}`);
+        raiseDeps(it, lane, it.prio);
+      } else {
+        ev(it, `Attached · ${who} (same input stamp, nothing new to run)`);
+      }
+    }
+
+    function cmp(a, b) { return LANE_RANK[a.lane] - LANE_RANK[b.lane] || a.prio - b.prio || a.order - b.order; }
+    function cmpDisplay(a, b) {
+      return LANE_RANK[a.lane] - LANE_RANK[b.lane] || STATE_WEIGHT[a.state] - STATE_WEIGHT[b.state] || a.prio - b.prio || a.order - b.order;
+    }
+
+    function sharedFree() {
+      const used = new Set(S.items.filter((i) => i.state === 'running' && i.slot).map((i) => i.slot));
+      const out = [];
+      for (let n = 1; n <= S.shared; n++) if (!used.has(`W${n}`)) out.push(`W${n}`);
+      return out;
+    }
+    const expressFree = () => S.express && !S.items.some((i) => i.state === 'running' && i.slot === 'X');
+
+    function pickSlot(it) {
+      const free = sharedFree();
+      if (free.length) return free[0];
+      if (it.lane === 'interactive' && expressFree()) return 'X';
+      if (it.lane !== 'background') {
+        const victim = S.items
+          .filter((i) => i.state === 'running' && i.lane === 'background' && i.slot && i.slot !== 'X')
+          .sort((a, b) => b.startedAt - a.startedAt)[0];
+        if (victim) { const slot = victim.slot; preempt(victim, it); return slot; }
+      }
+      return null;
+    }
+
+    function dispatch() {
+      let moved = false;
+      if (S.paused) {
+        for (const it of S.items) {
+          if (it.state === 'running' && !it.explicit && !it.control) {
+            it.slot = null; it.progress = 0;
+            setState(it, 'held');
+            ev(it, 'Held · pause cancelled it; it returns when the engine resumes');
+            moved = true;
+          }
+        }
+      }
+      const reserved = new Map();
+      for (const h of S.holds) reserved.set(h.key, { ext: h });
+      for (const it of S.items) if (it.state === 'running') for (const k of it.needs) reserved.set(k, { item: it });
+
+      /* Project outputs: tests, discovery and coverage runs read them (shared); a build rewrites its targets (exclusive). */
+      const outW = new Map();
+      const outR = new Map();
+      const claim = (it, queued) => {
+        for (const t of writes(it)) if (!outW.has(t) || !queued) outW.set(t, { item: it, queued });
+        if (!queued) for (const t of reads(it)) if (!outR.has(t)) outR.set(t, { item: it });
+      };
+      for (const it of S.items) if (it.state === 'running') claim(it, false);
+      const outputBlock = (it) => {
+        for (const t of writes(it)) {
+          const w = outW.get(t);
+          if (w && w.item !== it) return { key: `outputs:${t}`, item: w.item, queued: w.queued };
+          const r = outR.get(t);
+          if (r && r.item !== it) return { key: `outputs:${t}`, item: r.item, queued: false };
+        }
+        for (const t of reads(it)) {
+          const w = outW.get(t);
+          if (w && w.item !== it) return { key: `outputs:${t}`, item: w.item, queued: w.queued };
+        }
+        return null;
+      };
+
+      const cands = S.items.filter((i) => isLive(i) && i.state !== 'running').sort(cmp);
+      for (const it of cands) {
+        it.waitingFor = null;
+        const blockers = it.deps.concat(it.after).map(byId).filter((d) => d && !TERMINAL.has(d.state));
+        if (blockers.length) {
+          setState(it, 'dep');
+          it.waitingFor = { item: blockers[0], more: blockers.length - 1 };
+          continue;
+        }
+        if (S.paused && !it.explicit && !it.control) {
+          if (it.state !== 'held') ev(it, 'Held · automatic work waits while the engine is paused');
+          setState(it, 'held');
+          continue;
+        }
+        if (it.state === 'held') ev(it, S.paused ? 'Released · an explicit request still runs while paused' : 'Released · the engine resumed');
+        let blockedBy = null;
+        for (const k of it.needs) {
+          const r = reserved.get(k);
+          if (r && r.item !== it) { blockedBy = Object.assign({ key: k }, r); break; }
+        }
+        if (!blockedBy) blockedBy = outputBlock(it);
+        if (blockedBy) {
+          setState(it, 'resource');
+          it.waitingFor = blockedBy;
+          for (const k of it.needs) reserved.set(k, { item: it, queued: true });
+          claim(it, true);
+          continue;
+        }
+        setState(it, 'ready');
+        if (it.control) {
+          start(it, null);
+          if (it.dur <= 0) finish(it);
+          moved = true;
+          continue;
+        }
+        const slot = pickSlot(it);
+        if (slot) {
+          start(it, slot);
+          for (const k of it.needs) reserved.set(k, { item: it });
+          claim(it, false);
+          moved = true;
+        } else {
+          for (const k of it.needs) if (!reserved.has(k)) reserved.set(k, { item: it, queued: true });
+          claim(it, true);
+        }
+      }
+      return moved;
+    }
+
+    function settle() {
+      for (let pass = 0; pass < 8; pass++) {
+        let changed = false;
+        for (const it of S.items) {
+          if (!isLive(it) || it.state === 'running') continue;
+          const bad = it.deps.map(byId).find((d) => d && (d.state === 'failed' || d.state === 'cancelled' || d.state === 'superseded'));
+          if (bad) {
+            cancel(it, `dependency ${bad.state === 'failed' ? 'failed' : `was ${bad.state}`}: ${label(bad)}`);
+            changed = true;
+          }
+        }
+        if (dispatch()) changed = true;
+        if (!changed) break;
+      }
+      trim();
+    }
+
+    function spawnBackfill(force) {
+      const bf = S.bf;
+      if (!bf || bf.done >= bf.total) return;
+      if (!force && S.items.some((i) => isLive(i) && (i.kind === 'publish' || i.kind === 'load'))) return;
+      const active = S.items.filter((i) => i.group === 'backfill' && isLive(i)).length;
+      const want = Math.min(S.shared - active, bf.total - bf.done - active);
+      const names = Object.keys(TESTS);
+      for (let k = 0; k < want; k++) {
+        const name = names[bf.cursor++ % names.length];
+        add({
+          kind: 'mapcoverage', project: name, fw: TESTS[name].fw || 'net9.0', lane: 'background', group: 'backfill',
+          dur: 7 + (bf.cursor % 4) * 1.5, count: TESTS[name].count, closure: closureOf(name),
+          origin: { trigger: 'impact backfill', files: [], run: null },
+        });
+      }
+    }
+
+    function trim() {
+      const done = S.items.filter((i) => TERMINAL.has(i.state)).sort((a, b) => b.finishedAt - a.finishedAt || b.id - a.id);
+      for (const old of done.slice(FINISHED_KEEP)) {
+        S.items.splice(S.items.indexOf(old), 1);
+        S.droppedFinished += 1;
+      }
+    }
+
+    function tick(dt) {
+      S.now += dt;
+      for (const it of S.items) {
+        if (it.state !== 'running') continue;
+        it.progress += dt;
+        if (it.progress >= it.dur) finish(it);
+      }
+      S.holds = S.holds.filter((h) => h.until == null || h.until > S.now);
+      spawnBackfill();
+      settle();
+      trim();
+    }
+
+    /* ---- requests ---- */
+    /* While a Reset runs, requests are accepted and coalesced by key (so the list stays bounded
+       by the solution); saves and agent runs are absorbed by the full run planned after the barrier,
+       "run these tests" replays against it. */
+    function defer(key, kind, text, project) {
+      const known = S.deferred.find((x) => x.key === key);
+      if (known) { known.n += 1; return 'deferred'; }
+      S.deferred.push({ key, kind, text, project: project || null, n: 1 });
+      const load = S.items.find((i) => isLive(i) && i.kind === 'load');
+      if (load) ev(load, `Accepted · ${text}`);
+      return 'deferred';
+    }
+
+    function save(file) {
+      if (resetting()) {
+        S.gen += 1;
+        return defer(`save:${file}`, 'save', `saved ${file} · the full run after the Reset reads it`);
+      }
+      S.gen += 1; S.run += 1;
+      const run = S.run;
+      const o = { trigger: 'file change', files: [file], run };
+      const aff = affectedTests(file);
+      let oldBuild = null;
+      const replaced = [];
+      for (const it of S.items.filter(isLive)) {
+        if (it.kind === 'publish') cancel(it, `superseded by run ${run}`, 'superseded');
+        else if (it.kind === 'build') { oldBuild = it; cancel(it, `superseded by change to ${file}`, 'superseded'); }
+        else if (['test', 'discover', 'mapcoverage'].includes(it.kind) && aff.includes(it.project)) {
+          if (it.kind === 'mapcoverage') cancel(it, `input changed by ${file}; coverage is mapped again later`, 'superseded');
+          else {
+            cancel(it, `superseded by change to ${file}`, 'superseded');
+            replaced.push(it);
+          }
+        }
+      }
+      const plan = add({ kind: 'plan', project: `run ${run}`, control: true, lane: 'interactive', dur: 0, origin: o });
+      finish(plan);
+      const kept = S.items.filter((i) => isLive(i) && (i.kind === 'test' || i.kind === 'discover'));
+      const changed = FILE_PROJECT[file];
+      let targets = changed && TESTS[changed] ? [changed] : targetsFor(aff);
+      const waitingOnOld = oldBuild ? kept.filter((i) => i.deps.includes(oldBuild.id)) : [];
+      for (const it of waitingOnOld) targets = unionTargets(targets, it.closure);
+      targets.forEach((t) => S.stale.add(t));
+      const build = add({
+        kind: 'build', project: buildLabel(targets), targets, closure: targets, lane: 'interactive',
+        dur: buildDur(targets), origin: o,
+      });
+      for (const it of waitingOnOld) it.deps = it.deps.map((d) => (d === oldBuild.id ? build.id : d));
+      const fresh = aff.map((p) => addTest(p, { lane: 'interactive', origin: o, deps: [build.id] }));
+      for (const old of replaced) {
+        const next = fresh.find((f) => f.project === old.project);
+        if (next) old.supersededBy = next.id;
+      }
+      for (const it of kept) {
+        ev(it, `Kept · the change to ${file} doesn't touch its closure; now part of run ${run}`);
+        it.origin = Object.assign({}, it.origin, { run });
+      }
+      const members = S.items.filter((i) => isLive(i) && ['test', 'discover', 'build'].includes(i.kind));
+      add({ kind: 'publish', project: `run ${run}`, control: true, lane: 'interactive', dur: 0.8, origin: o, after: members.map((m) => m.id) });
+      settle();
+      return true;
+    }
+
+    /* Live builds that already cover stale targets are attached to (their lane can only go up);
+       whatever stays uncovered gets one new build in the requester's lane. */
+    function buildsFor(closure, lane, o, who) {
+      const need = closure.filter((t) => S.stale.has(t));
+      const list = [];
+      const covered = new Set();
+      for (const b of S.items.filter((i) => isLive(i) && i.kind === 'build')) {
+        if (!need.some((t) => b.targets.includes(t))) continue;
+        attach(b, who, lane);
+        list.push(b);
+        b.targets.forEach((t) => covered.add(t));
+      }
+      const missing = need.filter((t) => !covered.has(t));
+      if (missing.length) {
+        list.push(add({
+          kind: 'build', project: buildLabel(missing), targets: missing, closure: missing, lane,
+          dur: buildDur(missing), origin: o, explicit: true,
+        }));
+      }
+      return list;
+    }
+    const depIds = (closure, builds) => builds.filter((b) => closure.some((c) => b.targets.includes(c))).map((b) => b.id);
+
+    /* A forced run asks for fresh results on the current input. While every test project already has a queued or
+       running item it attaches to the full run's Publish instead of adding another; otherwise the new run takes
+       over from the older Publish, so at most one Publish is live. */
+    function attachFullRun(pub, who) {
+      attach(pub, who);
+      for (const id of pub.after) {
+        const m = byId(id);
+        if (m && isLive(m)) { if (!m.explicit) attach(m, who); makeExplicit(m); }
+      }
+      settle();
+    }
+
+    function agentRun() {
+      if (resetting()) return defer('agent', 'agent', 'agent run_tests · the full run after the Reset covers it');
+      const all = Object.keys(TESTS);
+      const full = S.items.find((i) => isLive(i) && i.kind === 'publish' && i.fullRun);
+      if (full && all.every((p) => S.items.some((i) => isLive(i) && i.kind === 'test' && i.project === p))) {
+        attachFullRun(full, 'agent run_tests');
+        return true;
+      }
+      S.run += 1;
+      const run = S.run;
+      const o = { trigger: 'agent run_tests', files: [], run };
+      for (const p of S.items.filter((i) => isLive(i) && i.kind === 'publish')) cancel(p, `superseded by run ${run}`, 'superseded');
+      const plan = add({ kind: 'plan', project: `run ${run}`, control: true, lane: 'bulk', dur: 0, origin: o });
+      finish(plan);
+      const builds = buildsFor(targetsFor(all), 'bulk', o, 'agent run_tests');
+      const members = all.map((p) => {
+        const ex = S.items.find((i) => isLive(i) && i.kind === 'test' && i.project === p);
+        if (ex) { attach(ex, 'agent run_tests'); return ex; }
+        return addTest(p, { lane: 'bulk', origin: o, deps: depIds(closureOf(p), builds), explicit: true });
+      });
+      add({ kind: 'publish', project: `run ${run}`, control: true, lane: 'bulk', dur: 0.8, origin: o, fullRun: true, after: members.concat(builds).map((m) => m.id) });
+      settle();
+      return true;
+    }
+
+    function runThese(project) {
+      if (resetting()) return defer(`these:${project}`, 'these', `run these tests · ${project} · interactive lane, after the Reset`, project);
+      const ex = S.items.find((i) => isLive(i) && i.kind === 'test' && i.project === project);
+      if (ex) { attach(ex, 'run these tests (3 selected)', 'interactive'); settle(); return true; }
+      S.run += 1;
+      const o = { trigger: 'run these tests', files: [], run: S.run };
+      const builds = buildsFor(closureOf(project), 'interactive', o, 'run these tests');
+      addTest(project, {
+        lane: 'interactive', explicit: true, scope: '3 selected tests', count: 3,
+        dur: Math.max(3, Math.round(TESTS[project].dur * 0.2)), origin: o, deps: depIds(closureOf(project), builds),
+      });
+      settle();
+      return true;
+    }
+
+    function startFullRun(trig) {
+      const run = S.run;
+      const o = { trigger: trig, files: [], run };
+      const all = Object.keys(TESTS);
+      const targets = targetsFor(all);
+      targets.forEach((t) => S.stale.add(t));
+      const plan = add({ kind: 'plan', project: `run ${run}`, control: true, lane: 'bulk', dur: 0, origin: o });
+      finish(plan);
+      const build = add({
+        kind: 'build', project: buildLabel(targets), targets, closure: targets, lane: 'bulk',
+        dur: buildDur(targets), origin: o,
+      });
+      const discovers = all.map((p, i) => add({
+        kind: 'discover', project: p, fw: TESTS[p].fw || 'net9.0', lane: 'bulk', dur: 3 + (i % 4), count: TESTS[p].count,
+        closure: closureOf(p), deps: [build.id], origin: o,
+      }));
+      const tests = all.map((p, i) => addTest(p, { lane: 'bulk', origin: o, deps: [discovers[i].id] }));
+      const pub = add({ kind: 'publish', project: `run ${run}`, control: true, lane: 'bulk', dur: 0.8, origin: o, fullRun: true, after: tests.map((t) => t.id) });
+      return { plan, build, discovers, tests, pub };
+    }
+
+    function reset() {
+      if (resetting()) return false;
+      for (const it of S.items.filter(isLive)) cancel(it, 'cancelled by Reset');
+      S.gen += 1; S.run += 1;
+      if (S.bf) { S.bf.done = 0; S.bf.cursor = 0; }
+      add({
+        kind: 'load', project: 'solution graph', control: true, lane: 'interactive', dur: 2, explicit: true,
+        origin: { trigger: 'reset', files: [], run: S.run },
+        onDone: () => {
+          const full = startFullRun('reset');
+          const waiting = S.deferred;
+          S.deferred = [];
+          for (const d of waiting) {
+            if (d.kind === 'agent') attachFullRun(full.pub, 'agent run_tests');
+            else if (d.kind === 'these') runThese(d.project);
+          }
+        },
+      });
+      settle();
+      return true;
+    }
+
+    /* An explicit request is exempt from pause, and so is everything it needs first. */
+    function makeExplicit(it) {
+      it.explicit = true;
+      for (const d of it.deps) {
+        const dep = byId(d);
+        if (dep && isLive(dep) && dep.state !== 'running' && !dep.explicit) makeExplicit(dep);
+      }
+    }
+    function promote(id) {
+      const it = byId(id);
+      if (!it || !isLive(it) || it.state === 'running') return;
+      it.lane = 'interactive'; it.prio = -(++S.promo);
+      ev(it, 'Run next · you moved it to the front of the interactive lane');
+      raiseDeps(it, 'interactive', it.prio);
+      makeExplicit(it);
+      settle();
+    }
+    function cancelItem(id) {
+      const it = byId(id);
+      if (!it || !isLive(it)) return;
+      cancel(it, 'cancelled by you');
+      settle();
+    }
+    function setPaused(on) { S.paused = !!on; settle(); }
+    function setExpress(on) { S.express = !!on; }
+    function clearHolds() { S.holds = []; settle(); }
+
+    /* ---- scenario helpers ---- */
+    function runNow(it, slot, frac, enqText) {
+      it.progress = it.dur * frac;
+      it.startedAt = S.now - it.progress;
+      it.slot = slot;
+      it.state = 'running';
+      it.stateSince = it.startedAt;
+      it.events = [
+        { t: it.startedAt - 3, text: enqText || `Enqueued · ${trigger(it.origin)}` },
+        { t: it.startedAt, text: `Started on ${slotName(slot)}` },
+      ];
+      return it;
+    }
+    function ended(it, ago, state, text, ran) {
+      it.state = state; it.finishedAt = S.now - ago; it.slot = null; it.progress = it.dur; it.stateSince = it.finishedAt;
+      if (state === 'done' || state === 'failed') {
+        it.startedAt = it.finishedAt - (ran == null ? it.dur : ran);
+        ev(it, `Started on ${it.control ? slotName(null) : `worker W${1 + (it.id % 4)}`}`, it.startedAt);
+      }
+      if (state === 'done') it.outcome = outcomeOf(it);
+      else if (state === 'failed') it.outcome = text;
+      else it.reason = text;
+      const verb = { done: 'Finished', failed: 'Failed', cancelled: 'Cancelled', superseded: 'Superseded' }[state];
+      ev(it, `${verb} · ${state === 'done' ? it.outcome : text}`, it.finishedAt);
+      return it;
+    }
+    const keep = (it, file, t) => {
+      ev(it, `Kept · the change to ${file} doesn't touch its closure; now part of run ${S.run}`, t);
+      return it;
+    };
+
+    const SCEN = {
+      /* 1 - busy: a file was saved while a startup run is in flight */
+      1() {
+        S.gen = 7; S.run = 44; S.bf = { total: 40, done: 0, cursor: 0 };
+        const startup = { trigger: 'startup', files: [], run: 44 };
+        const fc = { trigger: 'file change', files: ['Pricing\\Calc.cs'], run: 44 };
+        const bulk = (p, slot, frac) => keep(
+          runNow(addTest(p, { origin: startup, stampGen: 3 }), slot, frac, 'Enqueued · startup (run 43)'), 'Pricing\\Calc.cs', -4);
+        const running = [
+          bulk('Shipping.Tests', 'W1', 120 / 204), bulk('Catalog.Tests', 'W2', 12 / 58),
+          bulk('Billing.Tests', 'W3', 40 / 96), bulk('Inventory.Tests', 'W4', 8 / 120),
+        ];
+        const plan = ended(add({ kind: 'plan', project: 'run 44', control: true, lane: 'interactive', dur: 0, origin: fc, enqueuedAt: -4 }), 4, 'done');
+        const targets = ['Pricing', 'Orders', 'Pricing.Tests', 'Orders.Tests', 'Orders.Integration.Tests'];
+        targets.forEach((t) => S.stale.add(t));
+        const build = add({
+          kind: 'build', project: buildLabel(targets), targets, closure: targets, lane: 'interactive', dur: 12, origin: fc,
+          enqueuedAt: -4,
+        });
+        // With the express slot off, all four shared workers are busy and the build simply waits for one.
+        if (S.express) runNow(build, 'X', 3 / 12, 'Enqueued · file change · Pricing\\Calc.cs');
+        const fresh = ['Pricing.Tests', 'Orders.Tests', 'Orders.Integration.Tests']
+          .map((p) => addTest(p, { lane: 'interactive', origin: fc, deps: [build.id], enqueuedAt: -4 }));
+        const rep = keep(addTest('Reporting.Tests', { origin: startup, stampGen: 3, enqueuedAt: -45 }), 'Pricing\\Calc.cs', -4);
+        const cat = keep(addTest('Catalog.Integration.Tests', { origin: startup, stampGen: 3, enqueuedAt: -45 }), 'Pricing\\Calc.cs', -4);
+        S.holds.push({ key: 'port:5432', by: 'Billing.Integration.Tests', where: '…\\other-worktree', pid: 4242, since: -12, until: 38 });
+        add({
+          kind: 'publish', project: 'run 44', control: true, lane: 'interactive', dur: 0.8, origin: fc, enqueuedAt: -4,
+          after: [...running, ...fresh, rep, cat].map((i) => i.id),
+        });
+        const everything = targetsFor(Object.keys(TESTS));
+        const oldBuild = ended(add({
+          kind: 'build', project: buildLabel(everything), targets: everything, lane: 'bulk', dur: 31.5,
+          origin: { trigger: 'startup', files: [], run: 43 }, enqueuedAt: -90,
+        }), 30, 'done');
+        fresh.forEach((f, i) => {
+          const old = ended(addTest(f.project, { origin: { trigger: 'startup', files: [], run: 43 }, enqueuedAt: -45 }), 3 + i * 0.1, 'superseded', 'superseded by change to Pricing\\Calc.cs');
+          old.supersededBy = f.id;
+        });
+        void plan; void oldBuild;
+      },
+
+      /* 2 - cold startup: build done, discovery fanning out, every test waiting on its discovery */
+      2() {
+        S.gen = 1; S.run = 1; S.bf = { total: 40, done: 0, cursor: 0 };
+        const { plan, build, discovers } = startFullRun('startup');
+        ended(plan, 14, 'done');
+        ended(build, 3, 'done');
+        S.stale.clear();
+        discovers.slice(0, 4).forEach((d, i) => runNow(d, `W${i + 1}`, [0.7, 0.5, 0.3, 0.1][i], 'Enqueued · startup (run 1)'));
+      },
+
+      /* 3 - blocked on machine resources */
+      3() {
+        S.gen = 5; S.run = 12; S.bf = { total: 40, done: 4, cursor: 4 };
+        const o = { trigger: 'agent run_tests', files: [], run: 12 };
+        const hold = runNow(addTest('Billing.Integration.Tests', { origin: o, explicit: true }), 'W1', 0.4);
+        const a = runNow(addTest('Shipping.Tests', { origin: o, explicit: true }), 'W2', 0.5);
+        const b = runNow(addTest('Inventory.Tests', { origin: o, explicit: true }), 'W3', 0.25);
+        const cat = addTest('Catalog.Integration.Tests', { origin: o, explicit: true, enqueuedAt: -30 });
+        const ord = addTest('Orders.Integration.Tests', { origin: o, explicit: true, needs: ['port:5432'], enqueuedAt: -28 });
+        const ship = addTest('Shipping.Integration.Tests', { origin: o, explicit: true, needs: ['port:8081'], enqueuedAt: -26 });
+        S.holds.push({ key: 'port:8081', by: 'Inventory.Integration.Tests', where: '…\\other-worktree', pid: 7312, since: -80, until: null });
+        add({
+          kind: 'publish', project: 'run 12', control: true, lane: 'bulk', dur: 0.8, origin: o, enqueuedAt: -30,
+          after: [hold, a, b, cat, ord, ship].map((i) => i.id),
+        });
+        ended(addTest('Pricing.Tests', { origin: o, explicit: true }), 22, 'done');
+        ended(addTest('Auth.Tests', { origin: o, explicit: true }), 15, 'done');
+      },
+
+      /* 4 - paused: automatic work is held, explicit requests still run */
+      4() {
+        S.gen = 9; S.run = 21; S.paused = true; S.bf = { total: 40, done: 12, cursor: 12 };
+        const fc = { trigger: 'file change', files: ['Catalog\\Lookup.cs'], run: 21 };
+        const ag = { trigger: 'agent run_tests', files: [], run: 20 };
+        const r1 = runNow(addTest('Pricing.Tests', { origin: ag, explicit: true }), 'W1', 0.45);
+        const r2 = runNow(addTest('Shipping.Tests', { origin: ag, explicit: true }), 'W2', 0.2);
+        const targets = ['Catalog', 'Reporting', 'Search', 'Catalog.Tests', 'Reporting.Tests', 'Search.Tests'];
+        targets.forEach((t) => S.stale.add(t));
+        const build = add({ kind: 'build', project: buildLabel(targets), targets, closure: targets, lane: 'interactive', dur: buildDur(targets), origin: fc, enqueuedAt: -9 });
+        const fresh = ['Catalog.Tests', 'Reporting.Tests', 'Search.Tests']
+          .map((p) => addTest(p, { lane: 'interactive', origin: fc, deps: [build.id], enqueuedAt: -9 }));
+        add({
+          kind: 'publish', project: 'run 21', control: true, lane: 'interactive', dur: 0.8, origin: fc, enqueuedAt: -9,
+          after: [build, ...fresh].map((i) => i.id),
+        });
+        ended(addTest('Auth.Tests', { origin: ag, explicit: true }), 40, 'done');
+        spawnBackfill(true);
+        void r1; void r2;
+      },
+
+      /* 5 - idle, backfill working on every worker */
+      5() {
+        S.gen = 4; S.run = 8; S.bf = { total: 40, done: 12, cursor: 12 };
+        ended(add({ kind: 'publish', project: 'run 8', control: true, lane: 'bulk', dur: 0.8, origin: { trigger: 'startup', files: [], run: 8 } }), 95, 'done');
+        spawnBackfill();
+        settle();
+        const units = S.items.filter((i) => i.group === 'backfill');
+        units.forEach((u, i) => { if (u.state === 'running') { u.progress = u.dur * [0.7, 0.45, 0.3, 0.1][i]; u.startedAt = S.now - u.progress; } });
+      },
+
+      /* 6 - the build failed, dependants cancelled, unaffected work continues */
+      6() {
+        S.gen = 6; S.run = 44; S.bf = { total: 40, done: 0, cursor: 0 };
+        const fc = { trigger: 'file change', files: ['Orders\\Order.cs'], run: 44 };
+        const startup = { trigger: 'startup', files: [], run: 44 };
+        const bulk = (p, slot, frac) => keep(
+          runNow(addTest(p, { origin: startup, stampGen: 3 }), slot, frac, 'Enqueued · startup (run 43)'), 'Orders\\Order.cs', -6);
+        const running = [
+          bulk('Shipping.Tests', 'W1', 0.5), bulk('Catalog.Tests', 'W2', 0.3), bulk('Inventory.Tests', 'W3', 0.6), bulk('Billing.Tests', 'W4', 0.2),
+        ];
+        const plan = ended(add({ kind: 'plan', project: 'run 44', control: true, lane: 'interactive', dur: 0, origin: fc, enqueuedAt: -8 }), 8, 'done');
+        const targets = ['Orders', 'Orders.Tests', 'Orders.Integration.Tests'];
+        targets.forEach((t) => S.stale.add(t));
+        const build = add({ kind: 'build', project: buildLabel(targets), targets, closure: targets, lane: 'interactive', dur: 6, origin: fc, enqueuedAt: -8 });
+        build.willFail = true;
+        ended(build, 3, 'failed', "error CS0103: The name 'Discount' does not exist in the current context · Orders\\Order.cs(42,17)", 4.5);
+        const cancelled = ['Orders.Tests', 'Orders.Integration.Tests'].map((p, i) => {
+          const t = addTest(p, { lane: 'interactive', origin: fc, deps: [build.id], enqueuedAt: -8 });
+          return ended(t, 3 - i * 0.1, 'cancelled', `dependency failed: ${label(build)}`);
+        });
+        const rep = keep(addTest('Reporting.Tests', { origin: startup, stampGen: 3, enqueuedAt: -45 }), 'Orders\\Order.cs', -6);
+        const srch = keep(addTest('Search.Tests', { origin: startup, stampGen: 3, enqueuedAt: -45 }), 'Orders\\Order.cs', -6);
+        add({
+          kind: 'publish', project: 'run 44', control: true, lane: 'interactive', dur: 0.8, origin: fc, enqueuedAt: -8,
+          after: [...running, rep, srch].map((i) => i.id),
+        });
+        void plan; void cancelled;
+      },
+
+      /* 7 - long integration tests hold every shared worker */
+      7() {
+        S.gen = 3; S.run = 17; S.bf = { total: 40, done: 12, cursor: 12 };
+        const o = { trigger: 'agent run_tests', files: [], run: 17 };
+        const long = (p, slot, frac) => runNow(addTest(p, { origin: o, explicit: true, dur: 180 }), slot, frac);
+        const running = [
+          long('Orders.Integration.Tests', 'W1', 0.25), long('Shipping.Integration.Tests', 'W2', 0.4),
+          long('Catalog.Integration.Tests', 'W3', 0.1), long('Inventory.Integration.Tests', 'W4', 0.6),
+        ];
+        const bill = addTest('Billing.Integration.Tests', { origin: o, explicit: true, dur: 180, enqueuedAt: -60 });
+        const rep = addTest('Reporting.Tests', { origin: o, explicit: true, enqueuedAt: -60 });
+        const srch = addTest('Search.Tests', { origin: o, explicit: true, enqueuedAt: -60 });
+        add({
+          kind: 'publish', project: 'run 17', control: true, lane: 'bulk', dur: 0.8, origin: o, enqueuedAt: -60,
+          after: [...running, bill, rep, srch].map((i) => i.id),
+        });
+        ended(addTest('Auth.Tests', { origin: o, explicit: true }), 50, 'done');
+        ended(addTest('Notifications.Tests', { origin: o, explicit: true }), 44, 'done');
+      },
+    };
+
+    function load(n, opts) {
+      const o = opts || {};
+      S.now = 0; S.gen = 1; S.run = 1; S.nextId = 1; S.order = 1; S.promo = 0;
+      S.items = []; S.holds = []; S.bf = null; S.paused = false; S.scenario = n; S.stale = new Set();
+      S.deferred = []; S.droppedFinished = 0;
+      if (o.express != null) S.express = !!o.express;
+      SCEN[n]();
+      if (o.paused != null) S.paused = !!o.paused;
+      settle();
+    }
+
+    function view() {
+      const liveItems = S.items.filter(isLive);
+      const running = liveItems.filter((i) => i.state === 'running').sort((a, b) => a.startedAt - b.startedAt || a.id - b.id);
+      const queued = liveItems.filter((i) => i.state !== 'running');
+      const waiting = queued.filter((i) => i.lane !== 'background').sort(cmpDisplay);
+      const bgq = queued.filter((i) => i.lane === 'background').sort(cmp);
+      const finished = S.items.filter((i) => TERMINAL.has(i.state)).sort((a, b) => b.finishedAt - a.finishedAt || b.id - a.id);
+      let n = 0;
+      for (const it of queued) it.rank = 0;
+      for (const it of queued.filter((i) => i.state === 'ready' && !i.control && i.lane !== 'background').sort(cmp)) it.rank = ++n;
+      const workers = [];
+      for (let k = 1; k <= S.shared; k++) workers.push({ id: `W${k}`, item: running.find((i) => i.slot === `W${k}`) || null });
+      workers.push({ id: 'X', express: true, enabled: S.express, item: running.find((i) => i.slot === 'X') || null });
+      const count = (st) => waiting.filter((i) => i.state === st).length;
+      const counts = {
+        running: running.length, ready: count('ready'), dep: count('dep'), resource: count('resource'),
+        held: count('held'), waiting: waiting.length, background: bgq.length,
+      };
+      const bf = S.bf && {
+        done: S.bf.done, total: S.bf.total,
+        running: running.filter((i) => i.group === 'backfill').length,
+        queued: bgq.filter((i) => i.group === 'backfill').length,
+        waitsOnPublish: S.items.some((i) => isLive(i) && i.kind === 'publish'),
+        held: bgq.some((i) => i.state === 'held'),
+      };
+      return {
+        now: S.now, gen: S.gen, run: S.run, paused: S.paused, express: S.express, shared: S.shared,
+        running, waiting, bgq, finished, workers, counts, bf, holds: S.holds.slice(), resetting: resetting(),
+        finishedCap: FINISHED_KEEP, finishedDropped: S.droppedFinished, eventCap: EVENT_KEEP,
+        deferred: S.deferred.map((d) => ({ kind: d.kind, text: d.text, n: d.n })),
+      };
+    }
+
+    return {
+      S, load, tick, view, byId, label, origin, trigger, slotName, closureOf,
+      save, agentRun, runThese, reset, promote, cancelItem, setPaused, setExpress, clearHolds,
+      affected: affectedTests,
+    };
+  }
+
+  root.Sim = { create, KIND, TESTS, FILES, LANE_RANK, LIVE, TERMINAL, FINISHED_KEEP, EVENT_KEEP, closureOf, affectedTests, targetsFor };
+}(typeof window !== 'undefined' ? window : globalThis));
+</script>
+<script>(() => {
+'use strict';
+/* Queue tab mock - UI layer. Parts ui-1..ui-5 share one scope; build.mjs wraps them in an IIFE. */
+const sim = Sim.create();
+const KIND = Sim.KIND;
+const LANE_NAME = { interactive: 'Interactive', bulk: 'Bulk', background: 'Background' };
+/* What each item type is, in the words the dashboard uses elsewhere (the status bar says "Mapping coverage"). */
+const KIND_DESC = {
+  build: 'Compiles the projects a run needs.',
+  test: 'Runs the tests of one test project.',
+  discover: 'Lists the tests in a project, without running them.',
+  mapcoverage: 'Background work. Runs a test project under coverage to record which lines each test executes, so a later change runs only the tests that executed it.',
+  plan: 'Decides what a run will do. A control step: it takes no worker.',
+  publish: 'Reports a run\u2019s results to the dashboard and to agents. A control step: it takes no worker.',
+  load: 'Reloads the solution\u2019s project graph after a Reset. A control step with no worker; nothing else starts until it finishes.',
+};
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = (s) => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+const dur = (s) => (s < 10 ? `${s.toFixed(1)}s` : s < 60 ? `${Math.round(s)}s` : mmss(s));
+const agoText = (s) => (s < 3 ? 'just now' : s < 60 ? `${Math.floor(s)}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const isTerminal = (it) => Sim.TERMINAL.has(it.state);
+
+const ui = {
+  selected: null, rove: null, wide: true, playing: true, speed: 1, tab: 'queue', legend: false,
+  notes: false, openBg: false, finishedOpen: true, finishedLimit: 10, controls: true,
+};
+
+/* ---- symbols: one 16px glyph per state, colour from the dashboard palette ---- */
+const svg = (inner, o) => {
+  const a = o || {};
+  const size = a.size || 16;
+  const aria = a.label ? `role="img" aria-label="${esc(a.label)}"` : 'aria-hidden="true"';
+  return `<svg class="${a.cls || ''}" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" ${aria}${a.style ? ` style="${a.style}"` : ''}>${inner}</svg>`;
+};
+const BOLT = '<path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z" fill="currentColor" stroke="none"/>';
+const bolt = (size, label) => svg(BOLT, { size: size || 12, label });
+const PAUSE = '<rect x="4" y="3" width="2.6" height="10" rx=".8" fill="currentColor" stroke="none"/><rect x="9.4" y="3" width="2.6" height="10" rx=".8" fill="currentColor" stroke="none"/>';
+
+/* tint: take the colour from the row's kind class (--c); otherwise from a Tailwind text class. */
+function glyph(state, o) {
+  const a = o || {};
+  const base = { size: a.size, label: a.label, cls: a.cls || '' };
+  const colour = (cls) => Object.assign({}, base, { cls: `${base.cls} ${cls}`.trim() });
+  switch (state) {
+    case 'running':
+      return svg('<circle cx="8" cy="8" r="6" opacity=".25"/><path d="M8 2a6 6 0 0 1 6 6"/>', Object.assign({}, base, {
+        cls: `${a.still ? '' : 'spin'} ${base.cls}`.trim(), style: a.tint ? 'color:rgb(var(--c))' : '',
+      }));
+    case 'ready': {
+      const n = a.rank;
+      const num = n ? `<text x="8" y="11" text-anchor="middle" font-size="${n > 9 ? 7.5 : 8.5}" font-weight="600" fill="currentColor" stroke="none">${n}</text>` : '';
+      return svg(`<circle cx="8" cy="8" r="6.2"/>${num}`, colour('text-gray-300'));
+    }
+    case 'dep': return svg('<circle cx="8" cy="8" r="6.2" stroke-dasharray="2.2 2.2"/>', colour('text-gray-500'));
+    case 'resource': return svg('<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/>', colour('text-amber-400'));
+    case 'held': return svg(PAUSE, colour('text-yellow-400'));
+    case 'done': return svg('<path d="M3.5 8.5l3 3 6-6.5"/>', colour('text-green-400'));
+    case 'failed': return svg('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>', colour('text-red-400'));
+    case 'cancelled': return svg('<circle cx="8" cy="8" r="6"/><path d="M4 12L12 4"/>', colour('text-gray-500'));
+    case 'superseded': return svg('<circle cx="8" cy="8" r="6"/><path d="M5.5 8h5M8.5 5.5L11 8l-2.5 2.5"/>', colour('text-gray-500'));
+    default: return '';
+  }
+}
+const STATE_LABEL = {
+  running: 'Running', ready: 'Ready', dep: 'Waiting for a dependency', resource: 'Blocked by a resource',
+  held: 'Held while paused', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', superseded: 'Superseded',
+};
+const sym = (it, size) => glyph(it.state, {
+  size, rank: it.rank, tint: true,
+  label: it.state === 'ready' && it.rank ? `Ready, number ${it.rank} in start order` : STATE_LABEL[it.state],
+});
+
+/* ---- why is this item where it is ---- */
+function waitText(it) {
+  const w = it.waitingFor;
+  if (!w) return '';
+  if (it.state === 'dep') return `Waiting for ${sim.label(w.item)}${w.more ? ` (+${w.more} more)` : ''}`;
+  if (w.ext) return `Blocked · ${w.key} held by ${w.ext.by} in ${w.ext.where} (pid ${w.ext.pid})`;
+  const other = sim.label(w.item);
+  if (w.key.startsWith('outputs:')) {
+    const proj = w.key.slice(8);
+    return `Waits for ${other} to finish ${w.item.kind === 'build' ? 'writing' : 'reading'} ${proj} outputs`;
+  }
+  return w.queued ? `Queued behind ${other} for ${w.key}` : `Blocked · ${w.key} in use by ${other}`;
+}
+function reason(it, v) {
+  const o = sim.origin(it);
+  switch (it.state) {
+    case 'running': return it.kind === 'build' ? `Builds ${plural(it.targets.length, 'project')} · ${o}` : o;
+    case 'ready': {
+      const pos = it.rank > 1 ? `${it.rank - 1} ahead` : it.rank === 1 ? 'Next to start' : 'Ready';
+      const cap = it.lane === 'interactive' && v.express ? `all ${v.shared} workers and the express slot are busy`
+        : it.lane === 'interactive' ? `all ${v.shared} workers busy · express slot off` : `all ${v.shared} workers busy`;
+      return `${pos} · ${cap} · ${o}`;
+    }
+    case 'dep': case 'resource': return `${waitText(it)} · ${o}`;
+    case 'held': return `Held while paused · ${o}`;
+    case 'done': return `${it.outcome} · ${o}`;
+    case 'failed': return it.outcome;
+    default: return it.reason;
+  }
+}
+
+/* ---- row markup (static text only; clocks, bars and counts are patched by patchLive) ---- */
+const live = (k, id) => `data-live="${k}" data-id="${id}"`;
+function laneChip(it) {
+  return `<span class="lane">${LANE_NAME[it.lane]}</span>`;
+}
+function rtHtml(it) {
+  if (it.state === 'running') {
+    const who = it.slot === 'X' ? `<span class="pill">${bolt(10)} express</span>` : it.slot ? `<span class="pill">${it.slot}</span>` : '<span class="pill">control</span>';
+    const prog = it.control ? '' : `<span class="bar-wrap"><span class="bar-fill" ${live('bar', it.id)}></span></span><span class="cnt" ${live('count', it.id)}></span>`;
+    return `${who}<span ${live('elapsed', it.id)}></span>${prog}`;
+  }
+  if (isTerminal(it)) {
+    return `<span class="dur">${it.startedAt != null ? dur(it.finishedAt - it.startedAt) : '–'}</span><span class="ago" ${live('ago', it.id)}></span>`;
+  }
+  return `<span ${live('wait', it.id)}></span>`;
+}
+/* One line per item: state, kind, project, then the reason (it takes whatever width is left and truncates;
+   the full text is in the tooltip and the detail pane), then the timing cluster on the right. */
+function rowInner(it, v) {
+  const scope = it.scope !== 'all tests' ? `<span class="chip chip-soft">${esc(it.scope)}</span>` : '';
+  const why = reason(it, v);
+  return `<span class="sym-wrap">${sym(it)}</span>`
+    + `<span class="chip kc" title="${esc(KIND_DESC[it.kind])}">${KIND[it.kind]}</span>`
+    + `${it.state === 'running' ? laneChip(it) : ''}${scope}`
+    + `<span class="name">${esc(it.project)}</span>${it.fw ? `<span class="fw">${esc(it.fw)}</span>` : ''}`
+    + `<span class="why${it.state === 'running' ? ' why-run' : ''}" title="${esc(why)}">${esc(why)}</span><div class="rt">${rtHtml(it)}</div>`;
+}
+function rowEntry(it, v) {
+  return {
+    key: String(it.id),
+    cls: `row k-${it.kind}`,
+    attrs: { role: 'option', 'aria-selected': String(ui.selected === it.id), tabindex: ui.rove === it.id ? '0' : '-1', 'data-id': String(it.id) },
+    html: rowInner(it, v),
+  };
+}
+
+/* ---- stable-DOM reconciliation: a row is only rewritten when its markup changed, so focus survives ticks ---- */
+const sigs = new WeakMap();
+function setHtml(el, html) {
+  if (sigs.get(el) !== html) { el.innerHTML = html; sigs.set(el, html); }
+}
+function syncList(container, entries) {
+  const existing = new Map();
+  for (const el of Array.from(container.children)) existing.set(el.dataset.key, el);
+  let prev = null;
+  for (const e of entries) {
+    let el = existing.get(e.key);
+    if (el) existing.delete(e.key);
+    else { el = document.createElement('div'); el.dataset.key = e.key; }
+    const s = `${e.cls}|${JSON.stringify(e.attrs)}|${e.html}`;
+    if (sigs.get(el) !== s) {
+      el.className = e.cls;
+      for (const k of Object.keys(e.attrs)) el.setAttribute(k, e.attrs[k]);
+      el.innerHTML = e.html;
+      sigs.set(el, s);
+    }
+    const want = prev ? prev.nextSibling : container.firstChild;
+    if (el !== want) container.insertBefore(el, want);
+    prev = el;
+  }
+  for (const el of existing.values()) el.remove();
+}
+
+function focusKey(el) {
+  if (!el || !el.dataset || el === document.body) return null;
+  if (el.classList.contains('row')) return `.row[data-id="${el.dataset.id}"]`;
+  if (!el.dataset.act) return null;
+  let sel = `[data-act="${el.dataset.act}"]`;
+  if (el.dataset.id) sel += `[data-id="${el.dataset.id}"]`;
+  if (el.dataset.tab) sel += `[data-tab="${el.dataset.tab}"]`;
+  return sel;
+}
+function keepFocus(fn) {
+  const sel = focusKey(document.activeElement);
+  fn();
+  if (!sel) return;
+  const el = $(sel);
+  if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+}
+
+/* Running rows follow priority, then worker order: express first, then W1..W4, control items last. */
+const slotOrder = (s) => (s === 'X' ? 0 : s ? Number(s.slice(1)) : 9);
+const cmpRunning = (a, b) => Sim.LANE_RANK[a.lane] - Sim.LANE_RANK[b.lane] || slotOrder(a.slot) - slotOrder(b.slot);
+
+function entriesFor(items, v) {
+  const out = [];
+  for (const it of items) {
+    out.push(rowEntry(it, v));
+    if (!ui.wide && ui.selected === it.id) out.push(detailEntry(it, v));
+  }
+  return out;
+}
+
+function renderBackfill(v) {
+  const bf = v.bf;
+  $('#sec-bg').hidden = !bf;
+  if (!bf) return;
+  const complete = bf.done >= bf.total;
+  const rest = Math.max(0, bf.total - bf.done - bf.running - bf.queued);
+  let status = 'Complete — impact data is current.';
+  if (!complete) {
+    status = `${bf.running} running · ${bf.queued} queued · ${rest} not yet queued`;
+    if (bf.held) status += ' · held while paused';
+    else if (bf.waitsOnPublish) status += ' · waits for the current run to publish';
+  }
+  const state = complete ? 'done' : bf.running ? 'running' : bf.held ? 'held' : 'dep';
+  const pct = Math.round((bf.done / bf.total) * 100);
+  const toggle = bf.queued
+    ? `<button class="link" data-act="toggle-bg" aria-expanded="${ui.openBg}" aria-controls="bg-units">${ui.openBg ? 'Hide' : 'Show'} queued units</button>` : '';
+  $('#n-bg').textContent = `${bf.done} of ${bf.total} mapped`;
+  setHtml($('#bg-row'), `<span class="sym-wrap">${glyph(state, { tint: true, label: 'Impact backfill' })}</span>`
+    + `<span class="chip kc" title="${esc(KIND_DESC.mapcoverage)}">${KIND.mapcoverage}</span>`
+    + '<span class="name">Impact backfill</span>'
+    + `<span class="why" title="${esc(status)}">${esc(status)}</span>`
+    + `<div class="rt"><span class="bar-wrap"><span class="bar-fill" style="width:${pct}%"></span></span><span class="cnt">${bf.done}/${bf.total}</span>${toggle}</div>`);
+  const units = v.bgq.filter((i) => i.group === 'backfill');
+  $('#bg-units').hidden = !(ui.openBg && units.length);
+  setHtml($('#bg-units'), units.map((i) => `<li>${esc(sim.label(i))} · ${i.state === 'held' ? 'held' : 'queued'}</li>`).join(''));
+}
+
+function renderLists(v) {
+  const run = v.running.slice().sort(cmpRunning);
+  const wInt = v.waiting.filter((i) => i.lane === 'interactive');
+  const wBulk = v.waiting.filter((i) => i.lane === 'bulk');
+  const shown = ui.finishedOpen ? v.finished.slice(0, ui.finishedLimit) : [];
+  const order = [...run, ...wInt, ...wBulk, ...shown];
+  if (!order.some((i) => i.id === ui.rove)) ui.rove = order.length ? order[0].id : null;
+  if (ui.selected != null && !sim.byId(ui.selected)) ui.selected = null;
+
+  $('#n-running').textContent = run.length;
+  $('#e-running').hidden = run.length > 0;
+  syncList($('#sec-running'), entriesFor(run, v));
+
+  $('#n-waiting').textContent = v.waiting.length;
+  $('#e-waiting').hidden = v.waiting.length > 0;
+  $('#lane-int').hidden = $('#sec-int').hidden = !wInt.length;
+  $('#lane-bulk').hidden = $('#sec-bulk').hidden = !wBulk.length;
+  $('#n-int').textContent = plural(wInt.length, 'item');
+  $('#n-bulk').textContent = plural(wBulk.length, 'item');
+  $('#d-int').textContent = v.express ? 'runs first · may use the express slot' : 'runs first · express slot is off';
+  syncList($('#sec-int'), entriesFor(wInt, v));
+  syncList($('#sec-bulk'), entriesFor(wBulk, v));
+
+  renderBackfill(v);
+
+  const more = v.finished.length - shown.length;
+  $('#n-fin').textContent = v.finished.length;
+  $('#cap-fin').textContent = `keeps the latest ${v.finishedCap}`;
+  $('#fin-note').hidden = !v.finishedDropped;
+  $('#fin-note').textContent = `${plural(v.finishedDropped, 'older item')} dropped · see Runs for recent run history`;
+  $('#fin-toggle').setAttribute('aria-expanded', String(ui.finishedOpen));
+  $('#fin-body').hidden = !ui.finishedOpen;
+  $('#e-fin').hidden = v.finished.length > 0;
+  $('#fin-more').hidden = more <= 0;
+  $('#fin-more button').textContent = `Show ${Math.min(10, Math.max(more, 0))} more`;
+  syncList($('#sec-fin'), entriesFor(shown, v));
+}
+
+/* ---- per-tick patching of clocks, bars and counts (never part of a row's signature) ---- */
+function countText(it) {
+  const f = it.dur ? Math.min(1, it.progress / it.dur) : 1;
+  switch (it.kind) {
+    case 'test': case 'mapcoverage': return `${Math.floor(it.count * f)}/${it.count}`;
+    case 'build': return `${Math.floor(it.targets.length * f)}/${it.targets.length}`;
+    case 'discover': return `${Math.floor(it.count * f)} found`;
+    default: return '';
+  }
+}
+function patchLive(v) {
+  for (const el of $$('[data-live]')) {
+    const k = el.dataset.live;
+    if (k === 'evago') { el.textContent = agoText(v.now - Number(el.dataset.t)); continue; }
+    const it = sim.byId(Number(el.dataset.id));
+    if (!it) continue;
+    if (k === 'bar') { el.style.width = `${Math.min(100, (it.progress / (it.dur || 1)) * 100)}%`; continue; }
+    let text = '';
+    if (k === 'elapsed') text = it.startedAt != null ? mmss(v.now - it.startedAt) : '';
+    else if (k === 'count') text = countText(it);
+    else if (k === 'wait') text = `waiting ${mmss(v.now - it.enqueuedAt)}`;
+    else if (k === 'queued') text = mmss(v.now - it.enqueuedAt);
+    else if (k === 'ago') text = agoText(v.now - it.finishedAt);
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
+
+/* ---- detail panel: why an item is where it is, what it needs, what happened to it ---- */
+const LANE_WHY = {
+  interactive: 'someone is waiting on this result',
+  bulk: 'part of a full run',
+  background: 'backfill yields to everything else',
+};
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const listShort = (arr, n) => esc(arr.slice(0, n || 6).join(', ')) + (arr.length > (n || 6) ? ` +${arr.length - (n || 6)} more` : '');
+
+function stateLine(it) {
+  if (it.state === 'running') return `Running on ${sim.slotName(it.slot)}`;
+  if (it.state === 'ready') return it.rank ? `Ready · #${it.rank} in start order` : 'Ready';
+  return STATE_LABEL[it.state];
+}
+
+function whyText(it, v) {
+  const w = it.waitingFor;
+  switch (it.state) {
+    case 'running':
+      if (it.control) return 'Control items (Plan, Publish, Load solution) take no worker slot, so they never wait behind tests.';
+      if (it.slot === 'X') return `Running on the express slot, so it did not wait for one of the ${v.shared} shared workers.`;
+      return `Running on worker ${it.slot}.`;
+    case 'ready': {
+      const lead = it.rank > 2 ? `${it.rank - 1} ready items are ahead of it.` : it.rank === 2 ? '1 ready item is ahead of it.' : 'It is first in line.';
+      if (it.lane !== 'interactive') return `${lead} All ${v.shared} workers are busy. Interactive items are picked first; bulk items start in the order shown.`;
+      return v.express
+        ? `${lead} All ${v.shared} shared workers and the express slot are busy, so it starts when either frees up. Interactive items are always picked before bulk ones.`
+        : `${lead} All ${v.shared} workers are busy and the express slot is off, so it starts when one frees up. It is still picked before every bulk item.`;
+    }
+    case 'dep':
+      return `It needs ${sim.label(w.item)} to finish first${w.more ? `, and ${plural(w.more, 'other item')}` : ''}. That item is ${lower(STATE_LABEL[w.item.state])}.`
+        + (it.deps.includes(w.item.id) ? ' If it fails or is cancelled, this item is cancelled too.' : '');
+    case 'resource':
+      if (w.ext) return `${w.key} is held by ${w.ext.by} in ${w.ext.where} (pid ${w.ext.pid}), outside this engine. The item waits without a worker slot and the engine keeps checking.`;
+      if (w.key.startsWith('outputs:')) return `${waitText(it)}. A build rewrites a project's outputs, so tests that read them wait for it, and a build waits for tests still reading them.`;
+      return `${waitText(it)}. Machine-wide resources are reserved in queue order; items that need nothing in common may overtake it.`;
+    case 'held': return 'The engine is paused, so automatic work is held. Resume releases everything; Run next releases just this item.';
+    case 'done': return it.startedAt != null ? `Finished in ${dur(it.finishedAt - it.startedAt)} · ${it.outcome}.` : `Finished instantly · ${it.outcome}.`;
+    case 'failed': return `Failed after ${dur(it.finishedAt - it.startedAt)}: ${it.outcome}`;
+    default: return `${cap(it.reason)}.`;
+  }
+}
+
+function blockerText(it) {
+  const w = it.waitingFor;
+  if (it.state === 'dep') return `${sim.label(w.item)} · ${lower(STATE_LABEL[w.item.state])}${w.more ? ` (+${w.more} more)` : ''}`;
+  if (w.ext) return `${w.key} · held by ${w.ext.by} in ${w.ext.where} (pid ${w.ext.pid})`;
+  return `${sim.label(w.item)} · ${w.key}${w.queued ? ' · queued ahead of it' : ''}`;
+}
+
+function needsHtml(it) {
+  if (it.control) return '<li>No worker slot — control items run on the engine loop</li>';
+  const out = [`<li>1 worker slot${it.lane === 'background' ? ' (preemptible)' : ''}</li>`];
+  out.push(it.kind === 'build'
+    ? `<li>Project outputs: exclusive (write) · ${listShort(it.targets)}</li>`
+    : `<li>Project outputs: shared (read) · ${listShort(it.closure)}</li>`);
+  if (it.kind === 'mapcoverage') out.push('<li>Coverage store: exclusive</li>');
+  for (const k of it.needs) out.push(`<li>Machine-wide: ${esc(k)} (exclusive)</li>`);
+  return out.join('');
+}
+
+function detailRows(it, v) {
+  const rows = [['What it does', esc(KIND_DESC[it.kind])]];
+  if (['test', 'discover', 'mapcoverage'].includes(it.kind)) rows.push(['Scope', esc(it.scope)]);
+  if (it.kind === 'build') rows.push(['Targets', listShort(it.targets, 8)]);
+  if (!it.control) rows.push(['Lane', `${LANE_NAME[it.lane]} — ${LANE_WHY[it.lane]}`]);
+  rows.push(['Origin', esc(sim.origin(it))]);
+  rows.push(['Needs', `<ul class="needs">${needsHtml(it)}</ul>`]);
+  if (it.waitingFor) {
+    const go = it.waitingFor.item ? ` <button class="link" data-act="goto" data-id="${it.waitingFor.item.id}">Go to blocker</button>` : '';
+    rows.push(['Blocker', esc(blockerText(it)) + go]);
+  }
+  if (['test', 'discover', 'mapcoverage'].includes(it.kind)) {
+    rows.push(['Input stamp', it.stampGen >= v.gen ? `current (generation ${v.gen})` : `closure unchanged since generation ${it.stampGen} (current ${v.gen})`]);
+  }
+  if (it.kind === 'load' && !isTerminal(it)) {
+    const waiting = v.deferred.map((d) => `<li>${esc(cap(d.text))}${d.n > 1 ? ` · ×${d.n}` : ''}</li>`).join('');
+    rows.push(['Requests waiting', waiting ? `<ul class="needs">${waiting}</ul>` : 'None yet. Saves, agent runs and Run these tests made now are accepted and handled after the Reset.']);
+  }
+  if (!it.control) rows.push(['Attempt', String(it.attempt)]);
+  if (it.supersededBy) {
+    const next = sim.byId(it.supersededBy);
+    rows.push(['Replaced by', next
+      ? `${esc(sim.label(next))} <button class="link" data-act="goto" data-id="${next.id}">Go to</button>`
+      : 'A newer item that has since left this list']);
+  }
+  if (it.state === 'running') rows.push(['Elapsed', `<span ${live('elapsed', it.id)}></span> of about ${dur(it.dur)}`]);
+  else if (isTerminal(it)) rows.push(['Finished', `<span ${live('ago', it.id)}></span>`]);
+  else rows.push(['In queue', `<span ${live('queued', it.id)}></span>`]);
+  return rows.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('');
+}
+
+function actionsHtml(it) {
+  if (isTerminal(it)) return '';
+  const first = it.lane === 'interactive' && it.rank === 1;
+  const run = it.state === 'running' ? ''
+    : `<button class="btn" data-act="promote" data-id="${it.id}"${first ? ' disabled title="Already next"' : ''}>Run next</button>`;
+  return `<div class="d-actions">${run}<button class="btn" data-act="cancel" data-id="${it.id}">Cancel</button><span class="lane" title="Not in the engine yet; the mock shows where these would live">proposed for v1</span></div>`;
+}
+
+function detailHtml(it, v) {
+  const lines = it.events.slice().sort((a, b) => a.t - b.t)
+    .map((e) => `<li><span class="t" data-live="evago" data-t="${e.t}"></span><span>${esc(e.text)}</span></li>`);
+  if (it.eventsDropped) {
+    lines.splice(1, 0, `<li class="tl-gap"><span class="t"></span><span>${plural(it.eventsDropped, 'earlier event')} not shown · the timeline keeps the first and the latest ${v.eventCap - 1}</span></li>`);
+  }
+  const timeline = lines.join('');
+  return `<div class="detail k-${it.kind}" role="region" aria-label="Detail for ${esc(sim.label(it))}">`
+    + `<div class="d-head"><span class="sym-wrap">${sym(it)}</span><div class="d-title">`
+    + `<div class="d-kind"><span class="chip" title="${esc(KIND_DESC[it.kind])}">${KIND[it.kind]}</span><span class="name">${esc(it.project)}</span>${it.fw ? `<span class="fw">${esc(it.fw)}</span>` : ''}</div>`
+    + `<div class="d-state">${esc(stateLine(it))}</div></div>`
+    + `<button class="icon-btn" data-act="close-detail" aria-label="Close detail">${svg('<path d="M4 4l8 8M12 4l-8 8"/>', { size: 12 })}</button></div>`
+    + `<p class="d-why">${esc(whyText(it, v))}</p>`
+    + `<dl class="dl">${detailRows(it, v)}</dl>`
+    + `<h4 class="d-h">Timeline</h4><ol class="tl">${timeline}</ol>`
+    + `${actionsHtml(it)}</div>`;
+}
+
+function detailEntry(it, v) {
+  return { key: `d${it.id}`, cls: 'detail-inline', attrs: { role: 'presentation' }, html: detailHtml(it, v) };
+}
+
+function renderDetailAside(v) {
+  const aside = $('#detail-aside');
+  aside.hidden = !ui.wide;
+  if (!ui.wide) return;
+  const it = ui.selected != null ? sim.byId(ui.selected) : null;
+  setHtml(aside, it ? detailHtml(it, v)
+    : '<p class="hint">Select an item to see why it is where it is, what it needs and what it is waiting for.</p>');
+}
+
+/* ---- chrome: tabs, summary strip, legend, status bar, mock bar ---- */
+const TABS = [['tests', 'Tests'], ['coverage', 'Coverage'], ['queue', 'Queue'], ['runs', 'Runs'], ['timeline', 'Timeline']];
+const TAB_ON = 'border-coral text-gray-100 font-semibold';
+const TAB_OFF = 'border-transparent text-gray-400 hover:text-gray-100 hover:border-gray-700';
+
+function initChrome() {
+  $('#tabs').innerHTML = TABS.map(([id, name]) => `<button role="tab" data-act="tab" data-tab="${id}">${name}${id === 'queue' ? '<span class="tab-badge" id="tab-badge"></span>' : ''}</button>`).join('');
+  const g = (st, extra) => glyph(st, Object.assign({ size: 14, still: true }, extra));
+  const li = (icon, text) => `<li>${icon}<span>${text}</span></li>`;
+  $('#legend-states').innerHTML = [
+    li(g('running', { cls: 'text-cyan-400' }), 'Running'),
+    li(g('ready', { rank: 1 }), 'Ready · the number is the start order'),
+    li(g('dep'), 'Waiting for another item'),
+    li(g('resource'), 'Blocked by a resource'),
+    li(g('held'), 'Held while paused'),
+    li(g('done'), 'Done'),
+    li(g('failed'), 'Failed'),
+    li(g('cancelled'), 'Cancelled'),
+    li(g('superseded'), 'Superseded by a newer item'),
+    li(`<span class="text-gray-300">${bolt(14)}</span>`, 'Express slot · interactive items only'),
+  ].join('');
+  const kinds = ['build', 'test', 'discover', 'mapcoverage', 'plan', 'publish', 'load'];
+  $('#legend-kinds').innerHTML = kinds.map((k) => `<li><span class="chip kc k-${k}">${KIND[k]}</span><span>${esc(KIND_DESC[k])}</span></li>`).join('');
+  const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+  $('#mb-scenario').innerHTML = SCENARIOS.map((s, i) => opt(i + 1, `${i + 1}. ${s}`)).join('');
+  $('#mb-file').innerHTML = Sim.FILES.map((f) => opt(f, f)).join('');
+  $('#mb-proj').innerHTML = Object.keys(Sim.TESTS).map((t) => opt(t, t)).join('');
+}
+const SCENARIOS = [
+  'Busy — file saved mid-run', 'Cold startup — discovery fan-out', 'Blocked on machine resources',
+  'Paused — held items', 'Idle — impact backfill', 'Build failed', 'Long integration tests',
+];
+
+function renderTabs(v) {
+  for (const b of $$('#tabs [role=tab]')) {
+    const on = b.dataset.tab === ui.tab;
+    b.className = `px-3 border-b-2 ${on ? TAB_ON : TAB_OFF}`;
+    b.setAttribute('aria-selected', String(on));
+  }
+  const n = v.counts.running + v.counts.waiting;
+  const badge = $('#tab-badge');
+  badge.hidden = !n;
+  badge.textContent = n;
+  badge.setAttribute('aria-label', `${plural(n, 'item')} in the queue`);
+}
+
+function renderStrip(v) {
+  const shared = v.workers.filter((w) => !w.express);
+  const x = v.workers.find((w) => w.express);
+  const busy = shared.filter((w) => w.item).length;
+  const who = (w) => (w.express && !w.enabled ? 'off' : w.item ? sim.label(w.item) : 'idle');
+  const pips = v.workers.map((w) => {
+    const name = w.express ? 'Express' : w.id;
+    const on = w.item && (!w.express || w.enabled) ? ` busy k-${w.item.kind}` : '';
+    const cls = w.express ? `pip xp${w.enabled ? '' : ' off'}` : 'pip';
+    return `<span class="${cls}${on}" title="${esc(`${name} · ${who(w)}`)}">${w.express ? bolt(12) : w.id.slice(1)}</span>`;
+  }).join('');
+  const label = `Workers: ${v.workers.map((w) => `${w.express ? 'express' : w.id} ${who(w)}`).join(', ')}`;
+  const xs = !x.enabled ? 'express off' : x.item ? 'express busy' : 'express idle';
+  const ctr = (g, n, word) => `<span class="ctr">${g}<b>${n}</b> ${word}</span>`;
+  const c = v.counts;
+  const parts = [
+    ctr(glyph('running', { size: 12, still: true, cls: 'text-cyan-400' }), c.running, 'running'),
+    ctr(glyph('ready', { size: 12 }), c.ready, 'ready'),
+    ctr(glyph('dep', { size: 12 }), c.dep, 'waiting'),
+  ];
+  if (c.resource) parts.push(ctr(glyph('resource', { size: 12 }), c.resource, 'blocked'));
+  if (c.held) parts.push(ctr(glyph('held', { size: 12 }), c.held, 'held'));
+  setHtml($('#strip-info'), `<span class="pips" role="img" aria-label="${esc(label)}">${pips}</span>`
+    + `<span class="tnum">${busy} of ${shared.length} workers busy · ${xs}</span>${parts.join('')}`);
+  $('#btn-legend').setAttribute('aria-pressed', String(ui.legend));
+  const pb = $('#btn-pause');
+  pb.classList.toggle('on-warn', v.paused);
+  $('#btn-pause-label').textContent = v.paused ? 'Resume' : 'Pause';
+}
+
+function renderView(v) {
+  const q = ui.tab === 'queue';
+  $('#queue-view').hidden = !q;
+  $('#placeholder').hidden = q;
+  if (!q) { $('#ph-name').textContent = (TABS.find((t) => t[0] === ui.tab) || ['', ''])[1]; return; }
+  renderStrip(v);
+  $('#banner-pause').hidden = !v.paused;
+  $('#banner-reset').hidden = !v.resetting;
+  $('#legend').hidden = !ui.legend;
+  renderLists(v);
+  renderDetailAside(v);
+}
+
+/* The status bar keeps the dashboard's markup; the queue chip is the proposed addition. */
+function renderStatusBar(v) {
+  const c = v.counts;
+  const building = v.running.some((i) => i.kind === 'build');
+  const testing = v.running.some((i) => i.kind === 'test' || i.kind === 'discover');
+  const lastBuild = v.finished.find((i) => i.kind === 'build' && (i.state === 'done' || i.state === 'failed'));
+  let ph = ['◉', 'Watching', 'text-gray-400'];
+  if (v.resetting) ph = ['⟳', 'Analyzing', 'text-blue-400'];
+  else if (building) ph = ['⚙', 'Building', 'text-yellow-400'];
+  else if (testing) ph = ['⟳', 'Testing', 'text-cyan-400'];
+  else if (lastBuild && lastBuild.state === 'failed') ph = ['✗', 'Error', 'text-red-400'];
+  const phase = $('#sb-phase');
+  phase.className = `shrink-0 ${ph[2]}`;
+  phase.textContent = `${ph[0]} ${ph[1]}`;
+
+  const part = (cls, g, n, word) => `<span class="inline-flex items-center gap-1 ${cls}">${g}<span class="tabular-nums">${n}</span><span class="sr-only"> ${word}</span></span>`;
+  setHtml($('#sb-queue'), '<span>Queue</span>'
+    + part('text-cyan-400', glyph('running', { size: 12, still: true, cls: 'text-cyan-400' }), c.running, 'running')
+    + part('text-gray-400', glyph('dep', { size: 12 }), c.ready + c.dep, 'waiting')
+    + (c.resource ? part('text-amber-400', glyph('resource', { size: 12 }), c.resource, 'blocked by resources') : ''));
+
+  const held = c.held;
+  $('#sb-pause').hidden = !v.paused;
+  $('#sb-pause-n').textContent = `Paused · ${held} held`;
+  const bf = v.bf;
+  $('#sb-bf').hidden = !(bf && bf.done < bf.total && bf.running);
+  if (bf) $('#sb-bf-n').textContent = `Mapping coverage ${bf.done}/${bf.total} tests`;
+
+  const frac = (i) => (i.dur ? Math.min(1, i.progress / i.dur) : 1);
+  let run = 0, pass = 0, wait = 0, fail = 0;
+  for (const i of v.running) if (i.kind === 'test') { const d = Math.floor(i.count * frac(i)); pass += d; run += i.count - d; }
+  for (const i of v.waiting) if (i.kind === 'test') wait += i.count;
+  for (const i of v.finished) if (i.kind === 'test') { if (i.state === 'done') pass += i.count; else if (i.state === 'failed') fail += i.count; }
+  setHtml($('#sb-counts'), `<span class="text-cyan-400">⟳ ${run}</span>${fail ? `<span class="text-red-400">✗ ${fail}</span>` : ''}`
+    + `<span class="text-green-400">✓ ${pass}</span><span class="text-gray-500">◌ ${wait}</span>`);
+}
+
+function renderMockbar(v) {
+  $('#mb-clock').textContent = `t+${mmss(v.now)} · generation ${v.gen} · run ${v.run}`;
+  $('#mb-body').hidden = !ui.controls;
+  $('[data-act="controls"]').setAttribute('aria-expanded', String(ui.controls));
+  $('[data-act="notes"]').setAttribute('aria-pressed', String(ui.notes));
+  $('[data-act="play"]').setAttribute('aria-pressed', String(!ui.playing));
+  for (const b of $$('[data-act="speed"]')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === ui.speed));
+  for (const b of $$('[data-act="express"]')) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === v.express));
+  $('#mb-scenario').value = String(ui.scenario);
+  const resetBtn = $('[data-act="reset"]');
+  resetBtn.disabled = v.resetting;
+  resetBtn.title = v.resetting ? 'A Reset is already in progress' : '';
+  $('[data-act="clearholds"]').disabled = !v.holds.length;
+  $('#notes').hidden = !ui.notes;
+}
+
+function render() {
+  const v = sim.view();
+  keepFocus(() => {
+    renderTabs(v);
+    renderView(v);
+    renderStatusBar(v);
+    renderMockbar(v);
+  });
+  if (ui.tab === 'queue') patchLive(v);
+}
+
+/* ---- controls: actions, keyboard, resize, clock, hash params ---- */
+ui.scenario = 1;
+
+let afterRender = null;
+function announce(msg) { $('#announce').textContent = msg; }
+/* The simulation returns false for a request it ignores, and 'deferred' for one it accepted while a Reset is reloading the graph. */
+function request(result, msg) {
+  announce(result === 'deferred' ? 'Accepted: it is handled after the Reset finishes' : result === false ? 'Ignored: a Reset is in progress' : msg);
+}
+function toggleSelect(id) { ui.selected = ui.selected === id ? null : id; ui.rove = id; }
+function focusRow(id) {
+  const el = $(`.row[data-id="${id}"]`);
+  if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); }
+}
+function restart(opts) {
+  sim.load(ui.scenario, opts);
+  ui.selected = null; ui.rove = null; ui.finishedLimit = 10;
+  announce(`Scenario ${ui.scenario} restarted`);
+}
+
+const ACT = {
+  tab: (el) => { ui.tab = el.dataset.tab; },
+  theme: () => { document.documentElement.classList.toggle('dark'); },
+  pause: () => { sim.setPaused(!sim.S.paused); announce(sim.S.paused ? 'Engine paused' : 'Engine resumed'); },
+  legend: () => { ui.legend = !ui.legend; },
+  play: () => { ui.playing = !ui.playing; },
+  speed: (el) => { ui.speed = Number(el.dataset.v); },
+  express: (el) => { restart({ express: el.dataset.v === 'on' }); },
+  restart: () => restart(),
+  notes: () => { ui.notes = !ui.notes; },
+  controls: () => { ui.controls = !ui.controls; },
+  save: () => { const f = $('#mb-file').value; request(sim.save(f), `Saved ${f}`); },
+  agent: () => { request(sim.agentRun(), 'Agent run_tests requested in the bulk lane'); },
+  runthese: () => { const p = $('#mb-proj').value; request(sim.runThese(p), `Run these tests requested for ${p}`); },
+  reset: () => { request(sim.reset(), 'Reset started'); },
+  clearholds: () => { sim.clearHolds(); announce('Resource block cleared'); },
+  promote: (el) => { sim.promote(Number(el.dataset.id)); announce('Moved to the front of the interactive lane'); },
+  cancel: (el) => { sim.cancelItem(Number(el.dataset.id)); announce('Item cancelled'); },
+  goto: (el) => { const id = Number(el.dataset.id); ui.selected = id; ui.rove = id; afterRender = () => focusRow(id); },
+  'toggle-bg': () => { ui.openBg = !ui.openBg; },
+  'fin-toggle': () => { ui.finishedOpen = !ui.finishedOpen; },
+  more: () => { ui.finishedLimit += 10; },
+  'close-detail': () => { const id = ui.selected; ui.selected = null; afterRender = () => focusRow(id); },
+};
+
+document.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    if (act.disabled) return;
+    const fn = ACT[act.dataset.act];
+    if (fn) fn(act);
+    render();
+    if (afterRender) { const f = afterRender; afterRender = null; f(); }
+    return;
+  }
+  const row = e.target.closest('.row');
+  if (row) { toggleSelect(Number(row.dataset.id)); render(); }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'mb-scenario') { ui.scenario = Number(e.target.value); restart(); render(); }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (ui.notes) { ui.notes = false; render(); return; }
+    if (ui.selected != null) { const id = ui.selected; ui.selected = null; render(); focusRow(id); }
+    return;
+  }
+  const row = e.target.closest && e.target.closest('.row');
+  if (!row) return;
+  const rows = $$('#list-wrap .row');
+  const i = rows.indexOf(row);
+  const go = (n) => { const t = rows[Math.max(0, Math.min(rows.length - 1, n))]; if (t) { e.preventDefault(); t.focus(); t.scrollIntoView({ block: 'nearest' }); } };
+  if (e.key === 'ArrowDown' || e.key === 'j') go(i + 1);
+  else if (e.key === 'ArrowUp' || e.key === 'k') go(i - 1);
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(rows.length - 1);
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSelect(Number(row.dataset.id)); render(); }
+});
+
+document.addEventListener('focusin', (e) => {
+  const row = e.target.closest && e.target.closest('.row');
+  if (row && Number(row.dataset.id) !== ui.rove) { ui.rove = Number(row.dataset.id); render(); }
+});
+
+/* Narrow panels show the detail inline under the row; wide ones get the side panel. */
+ui.wide = window.innerWidth >= 960;
+new ResizeObserver((entries) => {
+  const wide = entries[0].contentRect.width >= 960;
+  if (wide !== ui.wide) { ui.wide = wide; render(); }
+}).observe($('#main'));
+
+/* ---- hash params: #scenario=1..7&pause=1&sim=0&speed=2&theme=light&express=off&select=build&legend=1&notes=1&bg=1&tab=queue&ticks=40&controls=0&fin=0 ---- */
+function pickItem(spec) {
+  const kinds = Object.keys(KIND);
+  const [a, b] = spec.includes(':') ? spec.split(':') : [null, spec];
+  const kind = a || (kinds.includes(b) ? b : null);
+  const needle = (a || !kinds.includes(b) ? b : '').toLowerCase();
+  const v = sim.view();
+  return [...v.running, ...v.waiting, ...v.bgq, ...v.finished]
+    .find((i) => (!kind || i.kind === kind) && (!needle || i.project.toLowerCase().includes(needle)));
+}
+function applyHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  ui.scenario = Math.min(7, Math.max(1, Number(p.get('scenario')) || 1));
+  const opts = { express: p.get('express') !== 'off' };
+  if (p.has('pause')) opts.paused = p.get('pause') === '1';
+  sim.load(ui.scenario, opts);
+  ui.playing = p.get('sim') !== '0';
+  ui.speed = Number(p.get('speed')) || 1;
+  ui.tab = p.get('tab') || 'queue';
+  ui.legend = p.get('legend') === '1';
+  ui.notes = p.get('notes') === '1';
+  ui.openBg = p.get('bg') === '1';
+  ui.controls = p.get('controls') !== '0';
+  ui.finishedOpen = p.get('fin') !== '0';
+  ui.finishedLimit = 10; ui.selected = null; ui.rove = null;
+  document.documentElement.classList.toggle('dark', p.get('theme') !== 'light');
+  for (let i = 0, n = Number(p.get('ticks')) || 0; i < n; i++) sim.tick(0.25);
+  const it = p.get('select') ? pickItem(p.get('select')) : null;
+  if (it) { ui.selected = it.id; ui.rove = it.id; }
+  render();
+}
+window.addEventListener('hashchange', applyHash);
+
+initChrome();
+applyHash();
+setInterval(() => { if (ui.playing) { sim.tick(0.25 * ui.speed); render(); } }, 250);
+window.__mock = { sim, ui, render, applyHash };
+
+})();</script>
+</body>
+</html>
