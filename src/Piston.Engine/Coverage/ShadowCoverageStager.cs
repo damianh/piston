@@ -3,6 +3,8 @@
 
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Piston.Engine.Execution;
@@ -172,7 +174,7 @@ internal sealed class ShadowCoverageStager
         {
             var shadowDir = Path.Combine(parentDir, $"{SourceFingerprinter.ShadowOutputPrefix}-{leafName}-{slot}");
             var runtimeAsmName = AssemblyName.GetAssemblyName(resolvedRuntime);
-            SyncShadowDirectory(trimmedOutputDir, shadowDir, rewrittenSources, resolvedRuntime, runtimeAsmName.Version ?? new Version(1, 0, 0, 0));
+            SyncShadowDirectory(fullTarget, trimmedOutputDir, shadowDir, rewrittenSources, resolvedRuntime, runtimeAsmName.Version ?? new Version(1, 0, 0, 0));
 
             var relativeTarget = Path.GetRelativePath(trimmedOutputDir, fullTarget);
             var shadowTarget = Path.Combine(shadowDir, relativeTarget);
@@ -194,6 +196,7 @@ internal sealed class ShadowCoverageStager
     }
 
     private static void SyncShadowDirectory(
+        string realTarget,
         string realOutputDir,
         string shadowDir,
         Dictionary<string, string> rewrittenTopLevelSources,
@@ -270,7 +273,32 @@ internal sealed class ShadowCoverageStager
         _ = expectedRelativeFiles.Add(RuntimeAssemblyFileName);
         CopyIfChanged(runtimeAssemblyPath, Path.Combine(shadowDir, RuntimeAssemblyFileName));
 
+        if (File.Exists(Path.Combine(realOutputDir, "xunit.v3.core.dll")))
+        {
+            PreserveXunitAssemblyId(realTarget, shadowDir, expectedRelativeFiles);
+        }
+
         PruneStaleEntries(shadowDir, shadowDir, expectedRelativeFiles);
+    }
+
+    private static void PreserveXunitAssemblyId(string realTarget, string shadowDir, HashSet<string> expectedRelativeFiles)
+    {
+        var assemblyPath = Path.ChangeExtension(realTarget, ".dll");
+        var fileName = Path.GetFileName(Path.ChangeExtension(assemblyPath, ".uniqueid"));
+        var idPath = Path.Combine(shadowDir, fileName);
+        if (expectedRelativeFiles.Contains(fileName) && File.ReadLines(idPath).Any(line => !string.IsNullOrWhiteSpace(line)))
+        {
+            return;
+        }
+
+        // xUnit v3 supports a .uniqueid override. The default assembly ID hashes
+        // the assembly path and empty config path, each followed by a NUL byte.
+        var id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(assemblyPath + "\0\0")));
+        _ = expectedRelativeFiles.Add(fileName);
+        if (!File.Exists(idPath) || File.ReadAllText(idPath) != id)
+        {
+            File.WriteAllText(idPath, id);
+        }
     }
 
     private static void CopyIfChanged(string sourcePath, string destinationPath)

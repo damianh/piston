@@ -97,7 +97,9 @@ internal static partial class MtpTestProcessRunner
     {
         var log = runLog ?? new ExecutionLog(projectPath);
         log.Runner = "MTP server";
+        var targetAppPath = executionAppPath ?? appPath;
         IReadOnlyList<JsonElement>? selection = null;
+        var selectedCount = 0;
         if (!string.IsNullOrWhiteSpace(filter))
         {
             if (!TestFilterExpression.TryParse(filter, out var expression))
@@ -110,7 +112,8 @@ internal static partial class MtpTestProcessRunner
             {
                 var nodes = new List<JsonElement>();
                 var keys = new HashSet<string>(StringComparer.Ordinal);
-                var result = await MtpServerSession.RunAsync(appPath, solutionDirectory, MtpServerSession.DiscoverMethod, tests: null,
+                // Runner IDs may include the assembly path, so shadow nodes must come from the shadow output.
+                var result = await MtpServerSession.RunAsync(targetAppPath, solutionDirectory, MtpServerSession.DiscoverMethod, tests: null,
                     updates => nodes.AddRange(updates.Where(n => IsAction(n) && NodeKey(n) is { } key && keys.Add(key))),
                     token, log, warmHosts).ConfigureAwait(false);
                 return new MtpDiscoveryCache.Discovery(result, nodes);
@@ -121,7 +124,7 @@ internal static partial class MtpTestProcessRunner
             {
                 lookup = discoveryCache is null
                     ? new MtpDiscoveryCache.Lookup(await DiscoverAsync(ct).ConfigureAwait(false), Cached: false)
-                    : await discoveryCache.GetAsync(appPath, solutionDirectory, DiscoverAsync, ct).ConfigureAwait(false);
+                    : await discoveryCache.GetAsync(targetAppPath, solutionDirectory, DiscoverAsync, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -149,6 +152,7 @@ internal static partial class MtpTestProcessRunner
                 return new ProjectTestResult(projectPath, [], null, [], Crashed: false);
             }
 
+            selectedCount = matched.Count;
             selection = matched.Count == discovered.Count ? null : matched;
         }
 
@@ -175,7 +179,7 @@ internal static partial class MtpTestProcessRunner
                 TestProcessRunner.ProgressInterval);
 
         var run = await MtpServerSession.RunAsync(
-            executionAppPath ?? appPath,
+            targetAppPath,
             solutionDirectory,
             MtpServerSession.RunMethod,
             selection,
@@ -234,11 +238,17 @@ internal static partial class MtpTestProcessRunner
             };
 
         string? runnerError = null;
-        if (run.Error is not null)
+        var error = run.Error;
+        if (error is null && run.Outcome == MtpServerSession.Outcome.Completed && selectedCount > 0 && final.Count == 0)
+        {
+            error = $"The test host completed without reporting results for {selectedCount} selected test(s).";
+        }
+
+        if (error is not null)
         {
             runnerError = run.Stderr.Count == 0
-                ? run.Error
-                : run.Error + Environment.NewLine + string.Join(Environment.NewLine, run.Stderr);
+                ? error
+                : error + Environment.NewLine + string.Join(Environment.NewLine, run.Stderr);
             log.Write("MtpRunner", $"RunnerError: {runnerError}");
         }
 

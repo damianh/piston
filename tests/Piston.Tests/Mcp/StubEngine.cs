@@ -10,6 +10,9 @@ namespace Piston.Tests.Mcp;
 
 internal sealed class StubEngine : IEngine, IQueueController
 {
+    private static readonly StringComparer FilePathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     public PistonState State { get; } = new();
     public bool ForceRunCalled { get; private set; }
     public string? LastFilter { get; private set; }
@@ -192,7 +195,7 @@ internal sealed class StubEngine : IEngine, IQueueController
     public Func<Engine.Coverage.CoverageReportSnapshot?>? OnGetCoverageReport { get; set; }
 
     /// <summary>Per-file coverage returned by <see cref="GetFileCoverage"/>, keyed by the requested path.</summary>
-    public Dictionary<string, Engine.Coverage.FileCoverageSnapshot> FileCoverage { get; } = [];
+    public Dictionary<string, Engine.Coverage.FileCoverageSnapshot> FileCoverage { get; } = new(FilePathComparer);
 
     public Engine.Coverage.CoverageReportSnapshot? GetCoverageReport() => OnGetCoverageReport is { } get ? get() : CoverageReport;
 
@@ -218,7 +221,7 @@ internal sealed class StubEngine : IEngine, IQueueController
     }
 
     /// <summary>Covering tests returned by <see cref="GetCoveringTests"/>, keyed by the requested path.</summary>
-    public Dictionary<string, IReadOnlyList<Engine.Coverage.CoveringTest>> CoveringTests { get; } = [];
+    public Dictionary<string, IReadOnlyList<Engine.Coverage.CoveringTest>> CoveringTests { get; } = new(FilePathComparer);
 
     public IReadOnlyList<Engine.Coverage.CoveringTest>? GetCoveringTests(string filePath) =>
         CoveringTests.GetValueOrDefault(filePath);

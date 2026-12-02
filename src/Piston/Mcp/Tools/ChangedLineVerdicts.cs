@@ -173,7 +173,8 @@ internal static class ChangedLineVerdicts
     /// <summary>A hash of each changed source file's content on disk, or null when it does not exist.</summary>
     private static Dictionary<string, string?> ContentHashes(ChangedLinesResult changes)
     {
-        var hashes = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var hashes = new Dictionary<string, string?>(pathComparer);
         foreach (var path in changes.Files.Keys.Where(IsCodeFile))
         {
             try
