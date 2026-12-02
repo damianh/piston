@@ -15,12 +15,12 @@ public sealed class RetentionLimitsTests
         var shortText = new string('s', limit);
         var longText = new string('x', limit + 100);
 
-        Assert.Same(shortText, RetentionLimits.TruncateHead(shortText, limit));
+        (RetentionLimits.TruncateHead(shortText, limit)).ShouldBeSameAs(shortText);
         var truncated = RetentionLimits.TruncateHead(longText, limit)!;
-        Assert.InRange(truncated.Length, 1, limit);
-        Assert.StartsWith(new string('x', 100), truncated, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", truncated, StringComparison.Ordinal);
-        Assert.EndsWith("…", truncated, StringComparison.Ordinal);
+        (truncated.Length).ShouldBeInRange(1, limit);
+        (truncated).StartsWith(new string('x', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (truncated).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        (truncated).EndsWith("…", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -31,9 +31,9 @@ public sealed class RetentionLimitsTests
 
         var truncated = RetentionLimits.TruncateHeadTail(original, limit)!;
 
-        Assert.InRange(truncated.Length, 1, limit);
-        Assert.StartsWith(new string('a', 100), truncated, StringComparison.Ordinal);
-        Assert.EndsWith(new string('z', 100), truncated, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", truncated, StringComparison.Ordinal);
+        (truncated.Length).ShouldBeInRange(1, limit);
+        (truncated).StartsWith(new string('a', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (truncated).EndsWith(new string('z', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (truncated).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
     }
 }

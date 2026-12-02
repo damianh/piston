@@ -114,34 +114,33 @@ public sealed class SelectiveBuildCorrectnessTests : IAsyncLifetime
 
         // Initial full run: Lib.C.V == 1, test expects 1.
         await RunAndWaitAsync(state, () => orchestrator.StartAsync(solutionPath));
-        Assert.Equal(BuildStatus.Succeeded, state.LastBuild?.Status);
-        Assert.True(LibTestStatus(state) == TestStatus.Passed, Describe(state));
-        Assert.Null(build.Calls[^1]); // full run builds the whole solution
+        (state.LastBuild?.Status).ShouldBe(BuildStatus.Succeeded);
+        (LibTestStatus(state) == TestStatus.Passed).ShouldBeTrue(Describe(state));
+        (build.Calls[^1]).ShouldBeNull(); // full run builds the whole solution
 
         // Edit the referenced library only. The test must now fail.
         await File.WriteAllTextAsync(_libCode, LibSource(2), _ct);
         await RunAndWaitAsync(state, () => TriggerChange(watcher, _libCode));
 
         var libEditTargets = build.Calls[^1];
-        Assert.NotNull(libEditTargets);
-        Assert.Contains(libEditTargets, p => SamePath(p, _libTestsCsproj));
-        Assert.DoesNotContain(libEditTargets, p => SamePath(p, _otherTestsCsproj));
-        Assert.Equal(BuildStatus.Succeeded, state.LastBuild?.Status);
-        Assert.True(LibTestStatus(state) == TestStatus.Failed, Describe(state));
+        (libEditTargets).ShouldNotBeNull();
+        (libEditTargets).Any(p => SamePath(p, _libTestsCsproj)).ShouldBeTrue();
+        (libEditTargets).Any(p => SamePath(p, _otherTestsCsproj)).ShouldBeFalse();
+        (state.LastBuild?.Status).ShouldBe(BuildStatus.Succeeded);
+        (LibTestStatus(state) == TestStatus.Failed).ShouldBeTrue(Describe(state));
 
         // Test-only edit: selective build of just the test project, which now passes.
         await File.WriteAllTextAsync(_libTestCode, LibTestSource(2), _ct);
         await RunAndWaitAsync(state, () => TriggerChange(watcher, _libTestCode));
 
         var testEditTargets = build.Calls[^1];
-        Assert.NotNull(testEditTargets);
-        Assert.Contains(testEditTargets, p => SamePath(p, _libTestsCsproj));
-        Assert.DoesNotContain(testEditTargets, p => SamePath(p, _otherTestsCsproj));
-        Assert.True(LibTestStatus(state) == TestStatus.Passed, Describe(state));
+        (testEditTargets).ShouldNotBeNull();
+        (testEditTargets).Any(p => SamePath(p, _libTestsCsproj)).ShouldBeTrue();
+        (testEditTargets).Any(p => SamePath(p, _otherTestsCsproj)).ShouldBeFalse();
+        (LibTestStatus(state) == TestStatus.Passed).ShouldBeTrue(Describe(state));
 
         // Results from the untouched test project are preserved.
-        Assert.Contains(state.TestSuites.SelectMany(s => s.Tests),
-            t => t.FullyQualifiedName.Contains("OtherTests.Passes") && t.Status == TestStatus.Passed);
+        (state.TestSuites.SelectMany(s => s.Tests)).Any(t => t.FullyQualifiedName.Contains("OtherTests.Passes") && t.Status == TestStatus.Passed).ShouldBeTrue();
     }
 
     [Fact]
@@ -179,7 +178,7 @@ public sealed class SelectiveBuildCorrectnessTests : IAsyncLifetime
                 state);
 
             await RunAndWaitAsync(state, () => orchestrator.StartAsync(extended));
-            Assert.Equal(2, state.TestSuites.Count);
+            (state.TestSuites.Count).ShouldBe(2);
 
             await RunAndWaitAsync(state, async () =>
             {
@@ -187,9 +186,7 @@ public sealed class SelectiveBuildCorrectnessTests : IAsyncLifetime
                 await TriggerChange(watcher, _libTestCode);
             });
 
-            Assert.Equal(
-                ["Lib.Tests/Lib.Tests.csproj", "Other.Tests/Other.Tests.csproj"],
-                state.TestSuites.Select(s => s.ProjectId).Order(StringComparer.Ordinal).ToArray());
+            (state.TestSuites.Select(s => s.ProjectId).Order(StringComparer.Ordinal).ToArray()).ShouldBe(["Lib.Tests/Lib.Tests.csproj", "Other.Tests/Other.Tests.csproj"]);
         }
         finally
         {
@@ -293,7 +290,7 @@ public sealed class SelectiveBuildCorrectnessTests : IAsyncLifetime
         {
             if (state.Phase == PistonPhase.Error && !ReferenceEquals(state.LastBuild, previousBuild))
             {
-                Assert.Fail("Build failed: " + string.Join(Environment.NewLine, state.LastBuild!.Errors));
+                throw new InvalidOperationException("Build failed: " + string.Join(Environment.NewLine, state.LastBuild!.Errors));
             }
 
             if (state.Phase == PistonPhase.Watching && state.LastRunTime != previousRun)
@@ -304,7 +301,7 @@ public sealed class SelectiveBuildCorrectnessTests : IAsyncLifetime
             await Task.Delay(100);
         }
 
-        Assert.Fail($"Run did not complete within {RunTimeout}. Phase={state.Phase}");
+        throw new InvalidOperationException($"Run did not complete within {RunTimeout}. Phase={state.Phase}");
     }
 
     private static string Describe(PistonState state) =>

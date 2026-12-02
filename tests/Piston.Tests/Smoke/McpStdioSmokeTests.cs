@@ -42,29 +42,29 @@ public sealed class McpStdioSmokeTests : IDisposable
         var (processB, clientB) = await StartMcpAsync(b);
 
         var results = await Task.WhenAll(CallAsync(clientA, "verify"), CallAsync(clientB, "verify"));
-        Assert.False(results[0].IsError, results[0].Text);
-        Assert.False(results[1].IsError, results[1].Text);
-        Assert.Contains("Verdict: Passed", results[0].Text);
-        Assert.Contains("Verdict: Passed", results[1].Text);
-        Assert.Contains($"Solution: {Path.Combine(a, "unit", "Orders.slnx")}", results[0].Text);
-        Assert.Contains($"Solution: {Path.Combine(b, "unit", "Orders.slnx")}", results[1].Text);
+        (results[0].IsError).ShouldBeFalse(results[0].Text);
+        (results[1].IsError).ShouldBeFalse(results[1].Text);
+        (results[0].Text).ShouldContain("Verdict: Passed");
+        (results[1].Text).ShouldContain("Verdict: Passed");
+        (results[0].Text).ShouldContain($"Solution: {Path.Combine(a, "unit", "Orders.slnx")}");
+        (results[1].Text).ShouldContain($"Solution: {Path.Combine(b, "unit", "Orders.slnx")}");
 
         var (processC, clientC) = await StartMcpAsync(a);
         var conflict = await CallAsync(clientC, "verify");
-        Assert.True(conflict.IsError, conflict.Text);
-        Assert.Contains($"Piston owned by another process (PID {processA.Id}, mcp", conflict.Text);
-        Assert.Contains("dotnet test", conflict.Text);
+        (conflict.IsError).ShouldBeTrue(conflict.Text);
+        (conflict.Text).ShouldContain($"Piston owned by another process (PID {processA.Id}, mcp");
+        (conflict.Text).ShouldContain("dotnet test");
 
         var status = await RunPistonAsync(_root, "status", "--all");
-        Assert.Contains($"PID {processA.Id} (mcp)", status.Output);
-        Assert.Contains($"PID {processB.Id} (mcp)", status.Output);
-        Assert.DoesNotContain($"PID {processC.Id}", status.Output);
+        (status.Output).ShouldContain($"PID {processA.Id} (mcp)");
+        (status.Output).ShouldContain($"PID {processB.Id} (mcp)");
+        (status.Output).ShouldNotContain($"PID {processC.Id}");
 
         await CloseAsync(processC, clientC);
         await CloseAsync(processA, clientA);
         await CloseAsync(processB, clientB);
 
-        Assert.Contains("No Piston process owns a worktree.", (await RunPistonAsync(_root, "status", "--all")).Output);
+        ((await RunPistonAsync(_root, "status", "--all")).Output).ShouldContain("No Piston process owns a worktree.");
     }
 
     [DogfoodSmokeFact]
@@ -73,19 +73,19 @@ public sealed class McpStdioSmokeTests : IDisposable
         var worktree = CreateWorktree("wt-deleted");
         var (process, client) = await StartMcpAsync(worktree);
         var pass = await CallAsync(client, "verify");
-        Assert.Contains("Verdict: Passed", pass.Text);
+        (pass.Text).ShouldContain("Verdict: Passed");
 
         Directory.Delete(worktree, recursive: true);
 
         using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await process.WaitForExitAsync(exitCts.Token);
-        Assert.Equal(0, process.ExitCode);
+        (process.ExitCode).ShouldBe(0);
         lock (_transcript)
         {
-            Assert.Contains("no longer exists", _transcript.ToString());
+            (_transcript.ToString()).ShouldContain("no longer exists");
         }
 
-        Assert.Contains("No Piston process owns a worktree.", (await RunPistonAsync(_root, "status", "--all")).Output);
+        ((await RunPistonAsync(_root, "status", "--all")).Output).ShouldContain("No Piston process owns a worktree.");
     }
 
     [DogfoodSmokeFact]
@@ -104,7 +104,7 @@ public sealed class McpStdioSmokeTests : IDisposable
         await daemon.WaitForExitAsync(exitCts.Token);
         AssertPortFree(mcpPort);
         AssertPortFree(webPort);
-        Assert.Contains("No Piston process owns a worktree.", (await RunPistonAsync(_root, "status", "--all")).Output);
+        ((await RunPistonAsync(_root, "status", "--all")).Output).ShouldContain("No Piston process owns a worktree.");
     }
 
     [DogfoodSmokeFact]
@@ -137,12 +137,12 @@ public sealed class McpStdioSmokeTests : IDisposable
         process.BeginErrorReadLine();
         var output = process.StandardOutput.ReadToEndAsync();
 
-        Assert.Equal(0, await signalled.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+        (await signalled.Task.WaitAsync(TimeSpan.FromSeconds(30))).ShouldBe(0);
         using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await process.WaitForExitAsync(exitCts.Token);
         _ = await output;
-        Assert.Equal(0, process.ExitCode);
-        Assert.Contains("No Piston process owns a worktree.", (await RunPistonAsync(_root, "status", "--all")).Output);
+        (process.ExitCode).ShouldBe(0);
+        ((await RunPistonAsync(_root, "status", "--all")).Output).ShouldContain("No Piston process owns a worktree.");
     }
 
     [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill", SetLastError = true)]
@@ -172,7 +172,7 @@ public sealed class McpStdioSmokeTests : IDisposable
             await Task.Delay(50);
         }
 
-        Assert.Contains(seen.Values, IsBuildOrTest);
+        (IsBuildOrTest).ShouldContain(seen.Values);
         Log($"children mid-run: {string.Join(" | ", seen.Select(kv => $"{kv.Key}: {kv.Value}"))}");
 
         await CloseAsync(process, client);
@@ -182,7 +182,7 @@ public sealed class McpStdioSmokeTests : IDisposable
             .Where(kv => IsAlive(kv.Key, kv.Value) && !IsSdkBuildServer(kv.Value))
             .Select(kv => $"{kv.Key}: {kv.Value}")
             .ToList();
-        Assert.True(survivors.Count == 0, "Orphaned children: " + string.Join(" | ", survivors));
+        (survivors.Count == 0).ShouldBeTrue("Orphaned children: " + string.Join(" | ", survivors));
     }
 
     private async Task<(Process Process, McpClient Client)> StartMcpAsync(string worktree)
@@ -216,7 +216,7 @@ public sealed class McpStdioSmokeTests : IDisposable
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await process.WaitForExitAsync(cts.Token);
-        Assert.Equal(0, process.ExitCode);
+        (process.ExitCode).ShouldBe(0);
     }
 
     private static IEnumerable<(int Pid, string Command)> Descendants(int root)
@@ -330,7 +330,7 @@ public sealed class McpStdioSmokeTests : IDisposable
         var deadline = DateTime.UtcNow.AddMinutes(2);
         while (true)
         {
-            Assert.False(owner.HasExited, "Daemon exited before listening.");
+            (owner.HasExited).ShouldBeFalse("Daemon exited before listening.");
             try
             {
                 using var client = new TcpClient();

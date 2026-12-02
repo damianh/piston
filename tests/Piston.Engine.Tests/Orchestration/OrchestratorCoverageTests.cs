@@ -28,11 +28,14 @@ public sealed class OrchestratorCoverageTests
         var units = PistonOrchestrator.RunImpactUnits(
             [Project("A"), Project("B", error: "boom"), Project("C", crashed: true)], "/repo/s.slnx", [], [], filter: null);
 
-        Assert.Equal(["A", "B", "C"], units.Select(u => u.ProjectPath));
-        Assert.Equal([false, true, true], units.Select(u => u.Merge));
-        Assert.All(units, u => Assert.Equal("run", u.UnitKey));
-        Assert.Equal(["A.T1", "A.T2"], units[0].TestFqns);
-        Assert.Equal(["A.xml"], units[0].ReportPaths);
+        (units.Select(u => u.ProjectPath)).ShouldBe(["A", "B", "C"]);
+        (units.Select(u => u.Merge)).ShouldBe([false, true, true]);
+        foreach (var u in units)
+{
+    (u.UnitKey).ShouldBe("run");
+};
+        (units[0].TestFqns).ShouldBe(["A.T1", "A.T2"]);
+        (units[0].ReportPaths).ShouldBe(["A.xml"]);
     }
 
     [Fact]
@@ -48,12 +51,15 @@ public sealed class OrchestratorCoverageTests
             "/repo/s.slnx", [], [], filter: "FullyQualifiedName=X");
         var solution = PistonOrchestrator.RunImpactUnits([], "/repo/s.slnx", ["r.xml"], ["T"], filter: null);
 
-        Assert.All(filtered, u => Assert.True(u.Merge));
-        Assert.Equal([true, false], filtered.Select(u => u.MethodsComplete));
-        var unit = Assert.Single(solution);
-        Assert.Equal("/repo/s.slnx", unit.ProjectPath);
-        Assert.Equal(["r.xml"], unit.ReportPaths);
-        Assert.Equal(["T"], unit.TestFqns);
+        foreach (var u in filtered)
+{
+    (u.Merge).ShouldBeTrue();
+};
+        (filtered.Select(u => u.MethodsComplete)).ShouldBe([true, false]);
+        var unit = (solution).ShouldHaveSingleItem();
+        (unit.ProjectPath).ShouldBe("/repo/s.slnx");
+        (unit.ReportPaths).ShouldBe(["r.xml"]);
+        (unit.TestFqns).ShouldBe(["T"]);
     }
 
     [Fact]
@@ -67,7 +73,7 @@ public sealed class OrchestratorCoverageTests
                     null, ["b.xml"], false),
             ], "/repo/s.slnx", [], [], filter: null);
 
-        Assert.Equal("B", Assert.Single(units).ProjectPath);
+        ((units).ShouldHaveSingleItem().ProjectPath).ShouldBe("B");
     }
 
     [Fact]
@@ -79,10 +85,10 @@ public sealed class OrchestratorCoverageTests
                 null, ["a.json"], false)],
             "/repo/s.slnx", [], [], filter: "FullyQualifiedName~One", knownSuites: null);
 
-        var coldUnit = Assert.Single(coldFiltered);
-        Assert.True(coldUnit.IsFiltered);
-        Assert.Empty(coldUnit.KnownProjectResults);
-        Assert.True(coldUnit.ProjectRunComplete);
+        var coldUnit = (coldFiltered).ShouldHaveSingleItem();
+        (coldUnit.IsFiltered).ShouldBeTrue();
+        (coldUnit.KnownProjectResults).ShouldBeEmpty();
+        (coldUnit.ProjectRunComplete).ShouldBeTrue();
 
         var incomplete = PistonOrchestrator.RunImpactUnits(
             [
@@ -95,7 +101,10 @@ public sealed class OrchestratorCoverageTests
             ],
             "/repo/s.slnx", [], [], filter: null, knownSuites: null);
 
-        Assert.All(incomplete, u => Assert.False(u.ProjectRunComplete));
+        foreach (var u in incomplete)
+{
+    (u.ProjectRunComplete).ShouldBeFalse();
+};
     }
 
     private static TestResult Test(string fqn) => new(fqn, fqn, TestStatus.Passed, TimeSpan.Zero, null, null, null, null);
@@ -139,14 +148,13 @@ public sealed class OrchestratorCoverageTests
             await orchestrator.StartAsync(solution);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-            var run = Assert.Single(state.RecentRuns);
-            Assert.Equal(TestRunStatus.Incomplete, run.Status);
-            Assert.Equal(ProjectRunStatus.Superseded,
-                Assert.Single(run.Projects, project => project.ProjectPath == projectA).Status);
-            Assert.Equal([reportB], processor.Reports);
-            Assert.Equal(["B.Tests.Test1"], processor.Tests);
-            Assert.False(processor.Full);
-            Assert.Equal(projectB, Assert.Single(processor.Units).ProjectPath);
+            var run = (state.RecentRuns).ShouldHaveSingleItem();
+            (run.Status).ShouldBe(TestRunStatus.Incomplete);
+            ((run.Projects).Where(project => project.ProjectPath == projectA).ShouldHaveSingleItem().Status).ShouldBe(ProjectRunStatus.Superseded);
+            (processor.Reports).ShouldBe([reportB]);
+            (processor.Tests).ShouldBe(["B.Tests.Test1"]);
+            (processor.Full).ShouldBeFalse();
+            ((processor.Units).ShouldHaveSingleItem().ProjectPath).ShouldBe(projectB);
         }
         finally
         {
@@ -201,24 +209,23 @@ public sealed class OrchestratorCoverageTests
             await orchestrator.StartAsync(solution);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-            Assert.True(processor.Committed.Task.IsCompleted);
-            var run = Assert.Single(state.RecentRuns);
-            Assert.Equal(TestRunStatus.Incomplete, run.Status);
-            Assert.Equal(ProjectRunStatus.Superseded,
-                Assert.Single(run.Projects, project => project.ProjectPath == projectA).Status);
-            var outcomeB = Assert.Single(run.Projects, project => project.ProjectPath == projectB);
+            (processor.Committed.Task.IsCompleted).ShouldBeTrue();
+            var run = (state.RecentRuns).ShouldHaveSingleItem();
+            (run.Status).ShouldBe(TestRunStatus.Incomplete);
+            ((run.Projects).Where(project => project.ProjectPath == projectA).ShouldHaveSingleItem().Status).ShouldBe(ProjectRunStatus.Superseded);
+            var outcomeB = (run.Projects).Where(project => project.ProjectPath == projectB).ShouldHaveSingleItem();
             if (changeContributorBeforeCommit)
             {
-                Assert.Equal(ProjectRunStatus.Superseded, outcomeB.Status);
-                Assert.Null(store.GetReportFile(sourceB));
-                Assert.NotEqual(CoverageCollectionStatus.Measured, state.ProjectCoverage[projectB].Status);
+                (outcomeB.Status).ShouldBe(ProjectRunStatus.Superseded);
+                (store.GetReportFile(sourceB)).ShouldBeNull();
+                (state.ProjectCoverage[projectB].Status).ShouldNotBe(CoverageCollectionStatus.Measured);
             }
             else
             {
-                Assert.Equal(ProjectRunStatus.Completed, outcomeB.Status);
-                Assert.Equal(ResultFreshness.Current, outcomeB.Freshness);
-                Assert.NotNull(store.GetReportFile(sourceB));
-                Assert.Equal(CoverageCollectionStatus.Measured, state.ProjectCoverage[projectB].Status);
+                (outcomeB.Status).ShouldBe(ProjectRunStatus.Completed);
+                (outcomeB.Freshness).ShouldBe(ResultFreshness.Current);
+                (store.GetReportFile(sourceB)).ShouldNotBeNull();
+                (state.ProjectCoverage[projectB].Status).ShouldBe(CoverageCollectionStatus.Measured);
             }
         }
         finally
@@ -261,16 +268,16 @@ public sealed class OrchestratorCoverageTests
             await orchestrator.StartAsync(solution);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-            Assert.True(processor.Committed.Task.IsCompleted);
-            Assert.True(Directory.Exists(root));
-            Assert.True(File.Exists(report));
-            Assert.False(store.HasCoverageData(file));
-            Assert.Null(store.GetReportFile(file));
-            Assert.Empty(store.GetUnits(project, ImpactGranularity.Run));
-            var run = Assert.Single(state.RecentRuns);
-            Assert.Equal(TestRunStatus.Incomplete, run.Status);
-            Assert.Equal(ProjectRunStatus.Superseded, Assert.Single(run.Projects).Status);
-            Assert.NotEqual(CoverageCollectionStatus.Measured, state.ProjectCoverage[project].Status);
+            (processor.Committed.Task.IsCompleted).ShouldBeTrue();
+            (Directory.Exists(root)).ShouldBeTrue();
+            (File.Exists(report)).ShouldBeTrue();
+            (store.HasCoverageData(file)).ShouldBeFalse();
+            (store.GetReportFile(file)).ShouldBeNull();
+            (store.GetUnits(project, ImpactGranularity.Run)).ShouldBeEmpty();
+            var run = (state.RecentRuns).ShouldHaveSingleItem();
+            (run.Status).ShouldBe(TestRunStatus.Incomplete);
+            ((run.Projects).ShouldHaveSingleItem().Status).ShouldBe(ProjectRunStatus.Superseded);
+            (state.ProjectCoverage[project].Status).ShouldNotBe(CoverageCollectionStatus.Measured);
         }
         finally
         {
@@ -316,13 +323,13 @@ public sealed class OrchestratorCoverageTests
             await orchestrator.StartAsync(solution);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct);
 
-            Assert.True(processor.Committed.Task.IsCompleted);
-            var outcome = Assert.Single(Assert.Single(state.RecentRuns).Projects);
-            Assert.NotNull(outcome.SourceBefore);
-            Assert.Null(outcome.SourceAfter);
-            Assert.Equal(ProjectRunStatus.Superseded, outcome.Status);
-            Assert.False(store.HasCoverageData(file));
-            Assert.Null(store.GetReportFile(file));
+            (processor.Committed.Task.IsCompleted).ShouldBeTrue();
+            var outcome = ((state.RecentRuns).ShouldHaveSingleItem().Projects).ShouldHaveSingleItem();
+            (outcome.SourceBefore).ShouldNotBeNull();
+            (outcome.SourceAfter).ShouldBeNull();
+            (outcome.Status).ShouldBe(ProjectRunStatus.Superseded);
+            (store.HasCoverageData(file)).ShouldBeFalse();
+            (store.GetReportFile(file)).ShouldBeNull();
         }
         finally
         {
@@ -348,7 +355,7 @@ public sealed class OrchestratorCoverageTests
 
             var processing = orchestrator.ProcessCoverageAsync(store.CreateRunId(), [], ["Tests.Pass"]);
             await processor.Committed.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
-            Assert.True(store.HasCoverageData(file));
+            (store.HasCoverageData(file)).ShouldBeTrue();
 
             var clearingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var clearing = Task.Run(() =>
@@ -359,7 +366,7 @@ public sealed class OrchestratorCoverageTests
             try
             {
                 await clearingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
-                Assert.NotSame(clearing, await Task.WhenAny(clearing, Task.Delay(100, _ct)));
+                (await Task.WhenAny(clearing, Task.Delay(100, _ct))).ShouldNotBeSameAs(clearing);
             }
             finally
             {
@@ -367,13 +374,13 @@ public sealed class OrchestratorCoverageTests
                 await Task.WhenAll(processing, clearing).WaitAsync(TimeSpan.FromSeconds(5), _ct);
             }
 
-            Assert.False(state.HasCoverageData);
-            Assert.False(store.HasCoverageData(file));
+            (state.HasCoverageData).ShouldBeFalse();
+            (store.HasCoverageData(file)).ShouldBeFalse();
 
             // A genuinely later completion may publish fresh coverage.
             _ = await orchestrator.ProcessCoverageAsync(store.CreateRunId(), [], ["Tests.Pass"]);
-            Assert.True(state.HasCoverageData);
-            Assert.True(store.HasCoverageData(file));
+            (state.HasCoverageData).ShouldBeTrue();
+            (store.HasCoverageData(file)).ShouldBeTrue();
         }
         finally
         {
@@ -403,14 +410,12 @@ public sealed class OrchestratorCoverageTests
             await runner.WaitForCompletionAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
             var run = await orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.Equal(TestRunStatus.Completed, run!.Status);
-            Assert.Equal(TestStatus.Passed, Assert.Single(run.Tests).Status);
-            Assert.False(state.HasCoverageData);
-            Assert.Contains("Cannot initialize coverage storage", state.CoverageError, StringComparison.Ordinal);
-            Assert.Contains("disk unavailable", state.CoverageError, StringComparison.Ordinal);
-            Assert.Contains("disk unavailable",
-                Assert.Throws<InvalidOperationException>(() => orchestrator.GetCoverageReport()).Message,
-                StringComparison.Ordinal);
+            (run!.Status).ShouldBe(TestRunStatus.Completed);
+            ((run.Tests).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Passed);
+            (state.HasCoverageData).ShouldBeFalse();
+            (state.CoverageError).Contains("Cannot initialize coverage storage", StringComparison.Ordinal).ShouldBeTrue();
+            (state.CoverageError).Contains("disk unavailable", StringComparison.Ordinal).ShouldBeTrue();
+            ((() => orchestrator.GetCoverageReport()).ShouldThrowExactly<InvalidOperationException>().Message).Contains("disk unavailable", StringComparison.Ordinal).ShouldBeTrue();
         }
         finally
         {
@@ -439,16 +444,16 @@ public sealed class OrchestratorCoverageTests
                 new PistonState(), store, new CoverageProcessor(new CoberturaParser()), true);
 
             var fresh = orchestrator.GetFileCoverage(file)!;
-            Assert.False(fresh.File.IsStale);
-            Assert.Equal([new LineCoverage(1, 2), new LineCoverage(2, 0)], fresh.Lines);
+            (fresh.File.IsStale).ShouldBeFalse();
+            (fresh.Lines).ShouldBe([new LineCoverage(1, 2), new LineCoverage(2, 0)]);
             var report = orchestrator.GetCoverageReport()!;
-            Assert.Equal((2, 1), (report.LinesTotal, report.LinesCovered));
-            Assert.Null(orchestrator.GetFileCoverage(Path.Combine(root, "Other.cs")));
+            ((report.LinesTotal, report.LinesCovered)).ShouldBe((2, 1));
+            (orchestrator.GetFileCoverage(Path.Combine(root, "Other.cs"))).ShouldBeNull();
 
             await File.WriteAllTextAsync(file, "class C { int x; }", _ct);
 
-            Assert.True(orchestrator.GetFileCoverage(file)!.File.IsStale);
-            Assert.True(Assert.Single(orchestrator.GetCoverageReport()!.Files).IsStale);
+            (orchestrator.GetFileCoverage(file)!.File.IsStale).ShouldBeTrue();
+            ((orchestrator.GetCoverageReport()!.Files).ShouldHaveSingleItem().IsStale).ShouldBeTrue();
         }
         finally
         {
@@ -482,18 +487,18 @@ public sealed class OrchestratorCoverageTests
                 new StubTestRunnerService([], TimeSpan.Zero), new StubImpactAnalyzer([]),
                 new PistonState(), store, new CoverageProcessor(new CoberturaParser()), true);
 
-            Assert.False(orchestrator.GetFileCoverage(file)!.File.IsStale);
-            Assert.False(Assert.Single(orchestrator.GetCoverageReport()!.Files).IsStale);
-            Assert.Equal([new LineCoverage(1, 2)], orchestrator.GetFileCoverage(file)!.Lines);
+            (orchestrator.GetFileCoverage(file)!.File.IsStale).ShouldBeFalse();
+            ((orchestrator.GetCoverageReport()!.Files).ShouldHaveSingleItem().IsStale).ShouldBeFalse();
+            (orchestrator.GetFileCoverage(file)!.Lines).ShouldBe([new LineCoverage(1, 2)]);
 
             File.Delete(file);
 
-            Assert.True(store.GetReportFile(file)!.IsStale);
-            Assert.True(Assert.Single(store.GetReportFiles()).IsStale);
+            (store.GetReportFile(file)!.IsStale).ShouldBeTrue();
+            ((store.GetReportFiles()).ShouldHaveSingleItem().IsStale).ShouldBeTrue();
             var deleted = orchestrator.GetFileCoverage(file)!;
-            Assert.True(deleted.File.IsStale);
-            Assert.Empty(deleted.Lines);
-            Assert.True(Assert.Single(orchestrator.GetCoverageReport()!.Files).IsStale);
+            (deleted.File.IsStale).ShouldBeTrue();
+            (deleted.Lines).ShouldBeEmpty();
+            ((orchestrator.GetCoverageReport()!.Files).ShouldHaveSingleItem().IsStale).ShouldBeTrue();
         }
         finally
         {

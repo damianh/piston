@@ -68,8 +68,8 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = ChangedLines.ParseAddedLines(diff);
 
-        Assert.Equal(["src/A.cs"], result.Keys);
-        Assert.Equal([3, 11, 12, 13], result["src/A.cs"]);
+        (result.Keys).ShouldBe(["src/A.cs"]);
+        (result["src/A.cs"]).ShouldBe([3, 11, 12, 13]);
     }
 
     [Theory]
@@ -77,7 +77,7 @@ public sealed class CoverageToolsTests : IDisposable
     [InlineData(new[] { 5 }, "5")]
     [InlineData(new[] { 9, 3, 4, 5, 7 }, "3-5, 7, 9")]
     public void FormatRanges_CollapsesRuns(int[] lines, string expected) =>
-        Assert.Equal(expected, ChangedLines.FormatRanges(lines));
+        (ChangedLines.FormatRanges(lines)).ShouldBe(expected);
 
     [Theory]
     [InlineData("main", true)]
@@ -89,16 +89,16 @@ public sealed class CoverageToolsTests : IDisposable
     [InlineData("a b", false)]
     [InlineData("a;rm", false)]
     public void IsValidRevision_RejectsOptionsAndShellSyntax(string revision, bool valid) =>
-        Assert.Equal(valid, ChangedLines.IsValidRevision(revision));
+        (ChangedLines.IsValidRevision(revision)).ShouldBe(valid);
 
     [Fact]
     public void GetCoverage_WhenDisabled_Fails()
     {
         var tools = new CoverageTools(new StubEngine(), NullMcpCallRecorder.Instance);
 
-        var ex = Assert.Throws<McpException>(() => tools.GetCoverage());
+        var ex = (() => tools.GetCoverage()).ShouldThrowExactly<McpException>();
 
-        Assert.Contains("disabled", ex.Message, StringComparison.Ordinal);
+        (ex.Message).Contains("disabled", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Theory]
@@ -113,12 +113,12 @@ public sealed class CoverageToolsTests : IDisposable
             Path.Combine(_root, "tests", "Missing.Tests.csproj"),
             CoverageCollectionStatus.Unavailable, "Collector missing.", "run-1"));
 
-        var error = Assert.Throws<McpException>(() =>
-            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage());
+        var error = (() =>
+            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage()).ShouldThrowExactly<McpException>();
 
-        Assert.Contains("No coverage data was measured", error.Message, StringComparison.Ordinal);
-        Assert.Contains("compatible coverage collector", error.Message, StringComparison.Ordinal);
-        Assert.Contains("tests/Missing.Tests.csproj: Collector missing.", error.Message, StringComparison.Ordinal);
+        (error.Message).Contains("No coverage data was measured", StringComparison.Ordinal).ShouldBeTrue();
+        (error.Message).Contains("compatible coverage collector", StringComparison.Ordinal).ShouldBeTrue();
+        (error.Message).Contains("tests/Missing.Tests.csproj: Collector missing.", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -132,11 +132,11 @@ public sealed class CoverageToolsTests : IDisposable
         ]);
         engine.FileCoverage["src/Empty.cs"] = new FileCoverageSnapshot(Summary(path, 0, 0), []);
 
-        var error = Assert.Throws<McpException>(() =>
-            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage("src/Empty.cs"));
+        var error = (() =>
+            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage("src/Empty.cs")).ShouldThrowExactly<McpException>();
 
-        Assert.Contains("no coverage", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("src/Empty.cs", error.Message, StringComparison.Ordinal);
+        (error.Message).Contains("no coverage", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+        (error.Message).Contains("src/Empty.cs", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Theory]
@@ -159,22 +159,20 @@ public sealed class CoverageToolsTests : IDisposable
         var json = JsonNode.Parse(new CoverageTools(engine, NullMcpCallRecorder.Instance)
             .GetCoverage(fileView ? "src/A.cs" : null))!;
 
-        Assert.Equal("partial", json["measurementStatus"]!.GetValue<string>());
+        (json["measurementStatus"]!.GetValue<string>()).ShouldBe("partial");
         var issues = json["unmeasuredProjects"]!.AsArray();
-        Assert.Equal(["tests/Failed.csproj", "tests/Partial.csproj", "tests/Unavailable.csproj", "tests/Unknown.csproj"],
-            issues.Select(issue => issue!["project"]!.GetValue<string>()));
-        Assert.Equal(["failed", "partial", "unavailable", "unknown"],
-            issues.Select(issue => issue!["status"]!.GetValue<string>()));
-        Assert.Equal("Bad report.", issues[0]!["message"]!.GetValue<string>());
-        Assert.Equal("run-f", issues[0]!["runId"]!.GetValue<string>());
+        (issues.Select(issue => issue!["project"]!.GetValue<string>())).ShouldBe(["tests/Failed.csproj", "tests/Partial.csproj", "tests/Unavailable.csproj", "tests/Unknown.csproj"]);
+        (issues.Select(issue => issue!["status"]!.GetValue<string>())).ShouldBe(["failed", "partial", "unavailable", "unknown"]);
+        (issues[0]!["message"]!.GetValue<string>()).ShouldBe("Bad report.");
+        (issues[0]!["runId"]!.GetValue<string>()).ShouldBe("run-f");
         if (fileView)
         {
-            Assert.Equal("src/A.cs", json["path"]!.GetValue<string>());
-            Assert.Equal("4", json["uncoveredLines"]!.GetValue<string>());
+            (json["path"]!.GetValue<string>()).ShouldBe("src/A.cs");
+            (json["uncoveredLines"]!.GetValue<string>()).ShouldBe("4");
         }
         else
         {
-            Assert.Equal(75, json["totals"]!["linePercent"]!.GetValue<double>());
+            (json["totals"]!["linePercent"]!.GetValue<double>()).ShouldBe(75);
         }
     }
 
@@ -194,9 +192,9 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage())!.AsObject();
 
-        Assert.False(json.ContainsKey("measurementStatus"));
-        Assert.False(json.ContainsKey("unmeasuredProjects"));
-        Assert.Equal(75, json["totals"]!["linePercent"]!.GetValue<double>());
+        (json.ContainsKey("measurementStatus")).ShouldBeFalse();
+        (json.ContainsKey("unmeasuredProjects")).ShouldBeFalse();
+        (json["totals"]!["linePercent"]!.GetValue<double>()).ShouldBe(75);
     }
 
     [Fact]
@@ -208,9 +206,9 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage())!;
 
-        Assert.Equal("partial", json["measurementStatus"]!.GetValue<string>());
-        Assert.Contains("has not been established", json["measurementWarning"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Empty(json["unmeasuredProjects"]!.AsArray());
+        (json["measurementStatus"]!.GetValue<string>()).ShouldBe("partial");
+        (json["measurementWarning"]!.GetValue<string>()).Contains("has not been established", StringComparison.Ordinal).ShouldBeTrue();
+        (json["unmeasuredProjects"]!.AsArray()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -219,11 +217,11 @@ public sealed class CoverageToolsTests : IDisposable
         var engine = Engine();
         engine.SetCoverageError("database is locked");
 
-        var error = Assert.Throws<McpException>(() =>
-            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage());
+        var error = (() =>
+            new CoverageTools(engine, NullMcpCallRecorder.Instance).GetCoverage()).ShouldThrowExactly<McpException>();
 
-        Assert.Contains("Coverage is unavailable", error.Message, StringComparison.Ordinal);
-        Assert.Contains("database is locked", error.Message, StringComparison.Ordinal);
+        (error.Message).Contains("Coverage is unavailable", StringComparison.Ordinal).ShouldBeTrue();
+        (error.Message).Contains("database is locked", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -239,13 +237,13 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(tools.GetCoverage(maxFiles: 1))!;
 
-        Assert.Equal("piston.coverage/v1", json["schema"]!.GetValue<string>());
-        Assert.Equal(62.5, json["totals"]!["linePercent"]!.GetValue<double>());
-        Assert.Equal(1, json["staleFiles"]!.GetValue<int>());
-        Assert.Equal(["Lib", "Other"], json["modules"]!.AsArray().Select(m => m!["module"]!.GetValue<string>()));
-        var worst = Assert.Single(json["filesWithMostUncoveredLines"]!.AsArray())!;
-        Assert.Equal("src/B.cs", worst["path"]!.GetValue<string>());
-        Assert.True(worst["isStale"]!.GetValue<bool>());
+        (json["schema"]!.GetValue<string>()).ShouldBe("piston.coverage/v1");
+        (json["totals"]!["linePercent"]!.GetValue<double>()).ShouldBe(62.5);
+        (json["staleFiles"]!.GetValue<int>()).ShouldBe(1);
+        (json["modules"]!.AsArray().Select(m => m!["module"]!.GetValue<string>())).ShouldBe(["Lib", "Other"]);
+        var worst = (json["filesWithMostUncoveredLines"]!.AsArray()).ShouldHaveSingleItem()!;
+        (worst["path"]!.GetValue<string>()).ShouldBe("src/B.cs");
+        (worst["isStale"]!.GetValue<bool>()).ShouldBeTrue();
     }
 
     [Fact]
@@ -262,11 +260,11 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(tools.GetCoverage("src/A.cs"))!;
 
-        Assert.Equal("src/A.cs", json["path"]!.GetValue<string>());
-        Assert.Equal("2-3, 6", json["uncoveredLines"]!.GetValue<string>());
-        var partial = Assert.Single(json["partialLines"]!.AsArray())!;
-        Assert.Equal(4, partial["line"]!.GetValue<int>());
-        Assert.Equal("1/2", partial["branches"]!.GetValue<string>());
+        (json["path"]!.GetValue<string>()).ShouldBe("src/A.cs");
+        (json["uncoveredLines"]!.GetValue<string>()).ShouldBe("2-3, 6");
+        var partial = (json["partialLines"]!.AsArray()).ShouldHaveSingleItem()!;
+        (partial["line"]!.GetValue<int>()).ShouldBe(4);
+        (partial["branches"]!.GetValue<string>()).ShouldBe("1/2");
     }
 
     [Fact]
@@ -286,7 +284,7 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(tools.GetCoverage("src/A.cs"))!;
 
-        Assert.Equal("2-3", json["staleLines"]!.GetValue<string>());
+        (json["staleLines"]!.GetValue<string>()).ShouldBe("2-3");
     }
 
     [Fact]
@@ -298,8 +296,8 @@ public sealed class CoverageToolsTests : IDisposable
         ]);
         var tools = new CoverageTools(engine, NullMcpCallRecorder.Instance);
 
-        var error = Assert.Throws<McpException>(() => tools.GetCoverage("src/Nope.cs"));
-        Assert.Contains("No coverage for 'src/Nope.cs'", error.Message, StringComparison.Ordinal);
+        var error = (() => tools.GetCoverage("src/Nope.cs")).ShouldThrowExactly<McpException>();
+        (error.Message).Contains("No coverage for 'src/Nope.cs'", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -346,50 +344,48 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(await tools.GetChangedLineCoverageAsync(ct: _ct))!;
 
-        Assert.Equal("piston.changed-line-coverage/v2", json["schema"]!.GetValue<string>());
+        (json["schema"]!.GetValue<string>()).ShouldBe("piston.changed-line-coverage/v2");
         var totals = json["totals"]!;
-        Assert.Equal(7, totals["changedLines"]!.GetValue<int>());
-        Assert.Equal(1, totals["coveredByPassing"]!.GetValue<int>());
-        Assert.Equal(1, totals["coveredOnlyByFailing"]!.GetValue<int>());
-        Assert.Equal(1, totals["uncovered"]!.GetValue<int>());
-        Assert.Equal(1, totals["nonExecutable"]!.GetValue<int>());
-        Assert.Equal(3, totals["unknown"]!.GetValue<int>());
-        Assert.Equal(1, json["unknownReasons"]!["mixedEvidence"]!.GetValue<int>());
-        Assert.Equal(1, json["unknownReasons"]!["noTestEvidence"]!.GetValue<int>());
-        Assert.Equal(1, json["unknownReasons"]!["notMeasured"]!.GetValue<int>());
-        Assert.Equal(0, json["unknownReasons"]!["stale"]!.GetValue<int>());
+        (totals["changedLines"]!.GetValue<int>()).ShouldBe(7);
+        (totals["coveredByPassing"]!.GetValue<int>()).ShouldBe(1);
+        (totals["coveredOnlyByFailing"]!.GetValue<int>()).ShouldBe(1);
+        (totals["uncovered"]!.GetValue<int>()).ShouldBe(1);
+        (totals["nonExecutable"]!.GetValue<int>()).ShouldBe(1);
+        (totals["unknown"]!.GetValue<int>()).ShouldBe(3);
+        (json["unknownReasons"]!["mixedEvidence"]!.GetValue<int>()).ShouldBe(1);
+        (json["unknownReasons"]!["noTestEvidence"]!.GetValue<int>()).ShouldBe(1);
+        (json["unknownReasons"]!["notMeasured"]!.GetValue<int>()).ShouldBe(1);
+        (json["unknownReasons"]!["stale"]!.GetValue<int>()).ShouldBe(0);
 
         var files = json["files"]!.AsArray();
-        Assert.Equal(["Measured.cs", "New.cs"], files.Select(f => f!["path"]!.GetValue<string>()));
+        (files.Select(f => f!["path"]!.GetValue<string>())).ShouldBe(["Measured.cs", "New.cs"]);
         var file = files[0]!;
-        var branch = Assert.Single(file["branchLines"]!.AsArray())!;
-        Assert.Equal((5, 1, 2), (
+        var branch = (file["branchLines"]!.AsArray()).ShouldHaveSingleItem()!;
+        ((
             branch["line"]!.GetValue<int>(),
             branch["covered"]!.GetValue<int>(),
-            branch["total"]!.GetValue<int>()));
+            branch["total"]!.GetValue<int>())).ShouldBe((5, 1, 2));
         var attributions = branch["tests"]!.AsArray();
-        Assert.Equal(2, attributions.Count);
+        (attributions.Count).ShouldBe(2);
         var attributed = attributions.Single(test => test!["taken"]!.GetValue<int>() == 1)!;
         var other = attributions.Single(test => test!["taken"]!.GetValue<int>() == 2)!;
-        Assert.Equal("Other.Tests/Other.Tests.csproj", other["project"]!.GetValue<string>());
-        Assert.NotEqual(attributed["project"]!.GetValue<string>(), other["project"]!.GetValue<string>());
-        Assert.Equal(("Lib.Tests.Fail", 1, 2, "test"), (
+        (other["project"]!.GetValue<string>()).ShouldBe("Other.Tests/Other.Tests.csproj");
+        (other["project"]!.GetValue<string>()).ShouldNotBe(attributed["project"]!.GetValue<string>());
+        ((
             attributed["name"]!.GetValue<string>(),
             attributed["taken"]!.GetValue<int>(),
             attributed["total"]!.GetValue<int>(),
-            attributed["granularity"]!.GetValue<string>()));
-        Assert.Equal("2", file["coveredByPassing"]!.GetValue<string>());
-        Assert.Equal("5", file["coveredOnlyByFailing"]!.GetValue<string>());
-        Assert.Equal("3", file["uncovered"]!.GetValue<string>());
-        Assert.Equal("6", file["nonExecutable"]!.GetValue<string>());
-        Assert.Equal(
-            [("4", "mixedEvidence"), ("7", "noTestEvidence")],
-            file["unknown"]!.AsArray().Select(u => (u!["lines"]!.GetValue<string>(), u["reason"]!.GetValue<string>())));
-        Assert.Equal(5, Assert.Single(file["partialBranches"]!.AsArray())!["line"]!.GetValue<int>());
-        Assert.Equal(["Lib.Tests.Fail"], file["failingTests"]!.AsArray().Select(t => t!.GetValue<string>()));
+            attributed["granularity"]!.GetValue<string>())).ShouldBe(("Lib.Tests.Fail", 1, 2, "test"));
+        (file["coveredByPassing"]!.GetValue<string>()).ShouldBe("2");
+        (file["coveredOnlyByFailing"]!.GetValue<string>()).ShouldBe("5");
+        (file["uncovered"]!.GetValue<string>()).ShouldBe("3");
+        (file["nonExecutable"]!.GetValue<string>()).ShouldBe("6");
+        (file["unknown"]!.AsArray().Select(u => (u!["lines"]!.GetValue<string>(), u["reason"]!.GetValue<string>()))).ShouldBe([("4", "mixedEvidence"), ("7", "noTestEvidence")]);
+        ((file["partialBranches"]!.AsArray()).ShouldHaveSingleItem()!["line"]!.GetValue<int>()).ShouldBe(5);
+        (file["failingTests"]!.AsArray().Select(t => t!.GetValue<string>())).ShouldBe(["Lib.Tests.Fail"]);
         var unmeasured = files[1]!;
-        Assert.False(unmeasured["measured"]!.GetValue<bool>());
-        Assert.Equal("notMeasured", Assert.Single(unmeasured["unknown"]!.AsArray())!["reason"]!.GetValue<string>());
+        (unmeasured["measured"]!.GetValue<bool>()).ShouldBeFalse();
+        ((unmeasured["unknown"]!.AsArray()).ShouldHaveSingleItem()!["reason"]!.GetValue<string>()).ShouldBe("notMeasured");
     }
 
     [Fact]
@@ -425,14 +421,10 @@ public sealed class CoverageToolsTests : IDisposable
         var json = CoverageTools.ChangedLineCoverage(new("working", [file], []), _root);
 
         var lines = json["files"]![0]!["branchLines"]!.AsArray();
-        Assert.Equal([2, 3, 4], lines.Select(line => line!["line"]!.GetValue<int>()));
-        Assert.Equal(
-            [("A.csproj", "Tests.A", 1), ("A.csproj", "Tests.Z", 0), ("B.csproj", "Tests.A", 2)],
-            Attributions(lines[0]!));
-        Assert.Empty(lines[1]!["tests"]!.AsArray());
-        Assert.Equal(
-            [("A.csproj", "Tests.A", 2), ("B.csproj", "Tests.A", 1)],
-            Attributions(lines[2]!));
+        (lines.Select(line => line!["line"]!.GetValue<int>())).ShouldBe([2, 3, 4]);
+        (Attributions(lines[0]!)).ShouldBe([("A.csproj", "Tests.A", 1), ("A.csproj", "Tests.Z", 0), ("B.csproj", "Tests.A", 2)]);
+        (lines[1]!["tests"]!.AsArray()).ShouldBeEmpty();
+        (Attributions(lines[2]!)).ShouldBe([("A.csproj", "Tests.A", 2), ("B.csproj", "Tests.A", 1)]);
 
         static IEnumerable<(string Project, string Name, int Taken)> Attributions(JsonNode line) =>
             line["tests"]!.AsArray().Select(test => (
@@ -462,7 +454,7 @@ public sealed class CoverageToolsTests : IDisposable
         ];
         var tools = new CoverageTools(engine, NullMcpCallRecorder.Instance);
         var before = JsonNode.Parse(await tools.GetChangedLineCoverageAsync(ct: _ct))!;
-        Assert.Equal("2", before["files"]![0]!["coveredByPassing"]!.GetValue<string>());
+        (before["files"]![0]!["coveredByPassing"]!.GetValue<string>()).ShouldBe("2");
 
         // Editing the line again makes the measured content stale (the engine compares content hashes) and the
         // impact evidence outdated.
@@ -472,13 +464,13 @@ public sealed class CoverageToolsTests : IDisposable
 
         var after = JsonNode.Parse(await tools.GetChangedLineCoverageAsync(ct: _ct))!;
 
-        Assert.Equal(0, after["totals"]!["coveredByPassing"]!.GetValue<int>());
-        Assert.Equal(1, after["unknownReasons"]!["stale"]!.GetValue<int>());
+        (after["totals"]!["coveredByPassing"]!.GetValue<int>()).ShouldBe(0);
+        (after["unknownReasons"]!["stale"]!.GetValue<int>()).ShouldBe(1);
         var file = after["files"]![0]!;
-        Assert.True(file["isStale"]!.GetValue<bool>());
-        Assert.Equal("", file["coveredByPassing"]!.GetValue<string>());
-        var unknown = Assert.Single(file["unknown"]!.AsArray())!;
-        Assert.Equal(("2", "stale"), (unknown["lines"]!.GetValue<string>(), unknown["reason"]!.GetValue<string>()));
+        (file["isStale"]!.GetValue<bool>()).ShouldBeTrue();
+        (file["coveredByPassing"]!.GetValue<string>()).ShouldBe("");
+        var unknown = (file["unknown"]!.AsArray()).ShouldHaveSingleItem()!;
+        ((unknown["lines"]!.GetValue<string>(), unknown["reason"]!.GetValue<string>())).ShouldBe(("2", "stale"));
     }
 
     [Fact]
@@ -513,11 +505,11 @@ public sealed class CoverageToolsTests : IDisposable
         var json = JsonNode.Parse(await tools.GetChangedLineCoverageAsync("HEAD~1..HEAD", "range", _ct))!;
 
         var files = json["files"]!.AsArray();
-        Assert.Equal(["A.cs", "B.cs"], files.Select(f => f!["path"]!.GetValue<string>()));
-        Assert.True(files[0]!["isStale"]!.GetValue<bool>());
-        Assert.Equal("stale", Assert.Single(files[0]!["unknown"]!.AsArray())!["reason"]!.GetValue<string>());
-        Assert.Equal("2", files[1]!["coveredByPassing"]!.GetValue<string>());
-        Assert.Contains(json["warnings"]!.AsArray(), w => w!.GetValue<string>().Contains("differ between", StringComparison.Ordinal));
+        (files.Select(f => f!["path"]!.GetValue<string>())).ShouldBe(["A.cs", "B.cs"]);
+        (files[0]!["isStale"]!.GetValue<bool>()).ShouldBeTrue();
+        ((files[0]!["unknown"]!.AsArray()).ShouldHaveSingleItem()!["reason"]!.GetValue<string>()).ShouldBe("stale");
+        (files[1]!["coveredByPassing"]!.GetValue<string>()).ShouldBe("2");
+        (json["warnings"]!.AsArray()).Any(w => w!.GetValue<string>().Contains("differ between", StringComparison.Ordinal)).ShouldBeTrue();
     }
 
     private static CoveringTest Covering(string fqn, int start, int end, bool current = true) =>
@@ -578,10 +570,10 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct);
 
-        var lines = Assert.Single(result.Files).Lines;
-        Assert.Equal(ChangedLineVerdict.CoveredOnlyByFailing, lines[0].Verdict);
-        Assert.Equal(ChangedLineVerdict.Uncovered, lines[1].Verdict);
-        Assert.Empty(result.Warnings);
+        var lines = (result.Files).ShouldHaveSingleItem().Lines;
+        (lines[0].Verdict).ShouldBe(ChangedLineVerdict.CoveredOnlyByFailing);
+        (lines[1].Verdict).ShouldBe(ChangedLineVerdict.Uncovered);
+        (result.Warnings).ShouldBeEmpty();
     }
 
     [Fact]
@@ -599,11 +591,14 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct, settleTimeout: TimeSpan.FromMilliseconds(100));
 
-        var lines = Assert.Single(result.Files).Lines;
-        Assert.All(lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.ResultsUpdating), (l.Verdict, l.Reason)));
-        Assert.Equal(2, result.UnknownReasons[UnknownReason.ResultsUpdating]);
-        Assert.Contains(result.Warnings, w => w.Contains("resultsUpdating", StringComparison.Ordinal));
-        Assert.Contains(result.Warnings, w => w.Contains("run-1", StringComparison.Ordinal));
+        var lines = (result.Files).ShouldHaveSingleItem().Lines;
+        foreach (var l in lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.ResultsUpdating));
+};
+        (result.UnknownReasons[UnknownReason.ResultsUpdating]).ShouldBe(2);
+        (result.Warnings).Any(w => w.Contains("resultsUpdating", StringComparison.Ordinal)).ShouldBeTrue();
+        (result.Warnings).Any(w => w.Contains("run-1", StringComparison.Ordinal)).ShouldBeTrue();
     }
 
     /// <summary>
@@ -632,9 +627,9 @@ public sealed class CoverageToolsTests : IDisposable
         try
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tools.GetChangedLineCoverageAsync(ct: cts.Token));
+            _ = await (() => tools.GetChangedLineCoverageAsync(ct: cts.Token)).ShouldThrowAsync<OperationCanceledException>();
 
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"Took {stopwatch.Elapsed}.");
+            (stopwatch.Elapsed < TimeSpan.FromSeconds(10)).ShouldBeTrue($"Took {stopwatch.Elapsed}.");
         }
         finally
         {
@@ -653,9 +648,12 @@ public sealed class CoverageToolsTests : IDisposable
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct, settleTimeout: TimeSpan.FromMilliseconds(200));
 
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"Took {stopwatch.Elapsed}.");
-            var lines = Assert.Single(result.Files).Lines;
-            Assert.All(lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.ResultsUpdating), (l.Verdict, l.Reason)));
+            (stopwatch.Elapsed < TimeSpan.FromSeconds(10)).ShouldBeTrue($"Took {stopwatch.Elapsed}.");
+            var lines = (result.Files).ShouldHaveSingleItem().Lines;
+            foreach (var l in lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.ResultsUpdating));
+};
         }
         finally
         {
@@ -672,8 +670,8 @@ public sealed class CoverageToolsTests : IDisposable
         engine.OnGetFileCoverage = _ => CancelAndBlock(cts, release);
         try
         {
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                ChangedLineVerdicts.GetAsync(engine, _root, null, null, cts.Token, settleTimeout: TimeSpan.FromSeconds(30)));
+            _ = await (() =>
+                ChangedLineVerdicts.GetAsync(engine, _root, null, null, cts.Token, settleTimeout: TimeSpan.FromSeconds(30))).ShouldThrowAsync<OperationCanceledException>();
         }
         finally
         {
@@ -698,9 +696,9 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct);
 
-        var line = Assert.Single(Assert.Single(result.Files).Lines);
-        Assert.Equal((2, ChangedLineVerdict.CoveredByPassing), (line.Line, line.Verdict));
-        Assert.Empty(result.Warnings);
+        var line = ((result.Files).ShouldHaveSingleItem().Lines).ShouldHaveSingleItem();
+        ((line.Line, line.Verdict)).ShouldBe((2, ChangedLineVerdict.CoveredByPassing));
+        (result.Warnings).ShouldBeEmpty();
     }
 
     [Fact]
@@ -712,10 +710,13 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct, settleTimeout: TimeSpan.FromMilliseconds(200));
 
-        var file = Assert.Single(result.Files);
-        Assert.True(file.IsStale);
-        Assert.All(file.Lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.Stale), (l.Verdict, l.Reason)));
-        Assert.Contains(result.Warnings, w => w.Contains("kept changing", StringComparison.Ordinal));
+        var file = (result.Files).ShouldHaveSingleItem();
+        (file.IsStale).ShouldBeTrue();
+        foreach (var l in file.Lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.Stale));
+};
+        (result.Warnings).Any(w => w.Contains("kept changing", StringComparison.Ordinal)).ShouldBeTrue();
     }
 
     [Fact]
@@ -727,8 +728,8 @@ public sealed class CoverageToolsTests : IDisposable
 
         var result = await ChangedLineVerdicts.GetAsync(engine, _root, null, null, _ct);
 
-        Assert.Equal(ChangedLineVerdict.CoveredByPassing, Assert.Single(result.Files).Lines[0].Verdict);
-        Assert.Contains(result.Warnings, w => w.Contains("run-2", StringComparison.Ordinal));
+        ((result.Files).ShouldHaveSingleItem().Lines[0].Verdict).ShouldBe(ChangedLineVerdict.CoveredByPassing);
+        (result.Warnings).Any(w => w.Contains("run-2", StringComparison.Ordinal)).ShouldBeTrue();
     }
 
     [Fact]
@@ -756,11 +757,11 @@ public sealed class CoverageToolsTests : IDisposable
         var json = JsonNode.Parse(await tools.GetChangedLineCoverageAsync(ct: _ct))!;
 
         // Line 2 is in an unchanged member, so its remapped coverage still applies; line 3 changed after it was measured.
-        var file = Assert.Single(json["files"]!.AsArray())!;
-        Assert.True(file["isStale"]!.GetValue<bool>());
-        Assert.Equal("2", file["coveredByPassing"]!.GetValue<string>());
-        var unknown = Assert.Single(file["unknown"]!.AsArray())!;
-        Assert.Equal(("3", "stale"), (unknown["lines"]!.GetValue<string>(), unknown["reason"]!.GetValue<string>()));
+        var file = (json["files"]!.AsArray()).ShouldHaveSingleItem()!;
+        (file["isStale"]!.GetValue<bool>()).ShouldBeTrue();
+        (file["coveredByPassing"]!.GetValue<string>()).ShouldBe("2");
+        var unknown = (file["unknown"]!.AsArray()).ShouldHaveSingleItem()!;
+        ((unknown["lines"]!.GetValue<string>(), unknown["reason"]!.GetValue<string>())).ShouldBe(("3", "stale"));
     }
 
     [Fact]
@@ -770,7 +771,7 @@ public sealed class CoverageToolsTests : IDisposable
         engine.CoverageReport = new CoverageReportSnapshot([]);
         var tools = new CoverageTools(engine, NullMcpCallRecorder.Instance);
 
-        _ = await Assert.ThrowsAsync<McpException>(() => tools.GetChangedLineCoverageAsync("--output=/tmp/x", ct: _ct));
+        _ = await (() => tools.GetChangedLineCoverageAsync("--output=/tmp/x", ct: _ct)).ShouldThrowExactlyAsync<McpException>();
     }
 
     [Fact]
@@ -785,9 +786,9 @@ public sealed class CoverageToolsTests : IDisposable
         var json = JsonNode.Parse(tools.ExportCoverage("cobertura"))!;
 
         var written = Path.Combine(_root, ".piston", "coverage", "cobertura.xml");
-        Assert.Equal(written, json["path"]!.GetValue<string>());
-        Assert.Equal(1, json["files"]!.GetValue<int>());
-        Assert.Contains("<coverage", File.ReadAllText(written), StringComparison.Ordinal);
+        (json["path"]!.GetValue<string>()).ShouldBe(written);
+        (json["files"]!.GetValue<int>()).ShouldBe(1);
+        (File.ReadAllText(written)).Contains("<coverage", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -803,11 +804,11 @@ public sealed class CoverageToolsTests : IDisposable
             engine.State.EndResultsUpdate();
         };
 
-        var error = Assert.Throws<McpException>(() =>
-            new CoverageTools(engine, NullMcpCallRecorder.Instance).ExportCoverage());
+        var error = (() =>
+            new CoverageTools(engine, NullMcpCallRecorder.Instance).ExportCoverage()).ShouldThrowExactly<McpException>();
 
-        Assert.Contains("changed while they were read", error.Message, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(_root, ".piston", "coverage", "lcov.info")));
+        (error.Message).Contains("changed while they were read", StringComparison.Ordinal).ShouldBeTrue();
+        (File.Exists(Path.Combine(_root, ".piston", "coverage", "lcov.info"))).ShouldBeFalse();
     }
 
     [Theory]
@@ -815,13 +816,11 @@ public sealed class CoverageToolsTests : IDisposable
     [InlineData("/tmp/outside.info")]
     [InlineData(".")]
     public void ResolveOutputPath_RefusesPathsOutsideSolution(string outputPath) =>
-        Assert.Throws<McpException>(() => CoverageTools.ResolveOutputPath(outputPath, _root, "lcov.info"));
+        (() => CoverageTools.ResolveOutputPath(outputPath, _root, "lcov.info")).ShouldThrowExactly<McpException>();
 
     [Fact]
     public void ResolveOutputPath_ResolvesRelativeToSolution() =>
-        Assert.Equal(
-            Path.Combine(_root, "out", "lcov.info"),
-            CoverageTools.ResolveOutputPath("out/lcov.info", _root, "lcov.info"));
+        (CoverageTools.ResolveOutputPath("out/lcov.info", _root, "lcov.info")).ShouldBe(Path.Combine(_root, "out", "lcov.info"));
 
     private void Git(params string[] args)
     {
@@ -839,7 +838,7 @@ public sealed class CoverageToolsTests : IDisposable
         using var process = Process.Start(psi)!;
         process.StandardInput.Close();
         process.WaitForExit();
-        Assert.True(process.ExitCode == 0, process.StandardError.ReadToEnd());
+        (process.ExitCode == 0).ShouldBeTrue(process.StandardError.ReadToEnd());
     }
 
     [Fact]
@@ -861,21 +860,21 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = JsonNode.Parse(await tools.PlanAffectedTestsAsync(["src/Lib/Code.cs"], ct: _ct))!;
 
-        Assert.Equal([lib], engine.PlannedFiles);
-        Assert.Equal("piston.affected-plan/v1", (string?)json["schema"]);
-        Assert.Equal("files", (string?)json["base"]);
-        Assert.Equal("tests", (string?)json["scope"]);
-        Assert.Equal(["src/Lib/Lib.csproj"], json["buildProjects"]!.AsArray().Select(n => (string?)n));
-        Assert.Equal(["tests/Lib.Tests/Lib.Tests.csproj"], json["testProjects"]!.AsArray().Select(n => (string?)n));
+        (engine.PlannedFiles).ShouldBe([lib]);
+        ((string?)json["schema"]).ShouldBe("piston.affected-plan/v1");
+        ((string?)json["base"]).ShouldBe("files");
+        ((string?)json["scope"]).ShouldBe("tests");
+        (json["buildProjects"]!.AsArray().Select(n => (string?)n)).ShouldBe(["src/Lib/Lib.csproj"]);
+        (json["testProjects"]!.AsArray().Select(n => (string?)n)).ShouldBe(["tests/Lib.Tests/Lib.Tests.csproj"]);
         var tests = json["tests"]!.AsArray();
-        Assert.Equal(["Lib.Tests.A.One", "Lib.Tests.B.Two"], tests.Select(t => (string?)t!["name"]));
-        var reason = Assert.Single(tests[0]!["reasons"]!.AsArray())!;
-        Assert.Equal("src/Lib/Code.cs", (string?)reason["file"]);
-        Assert.Equal(("12", "10-14", "class"), ((string?)reason["changedLines"], (string?)reason["executedLines"], (string?)reason["granularity"]));
-        var branch = Assert.Single(reason["branches"]!.AsArray())!;
-        Assert.Equal((12, 1, 2), (
-            branch["line"]!.GetValue<int>(), branch["taken"]!.GetValue<int>(), branch["total"]!.GetValue<int>()));
-        Assert.Null(tests[1]!["reasons"]);
+        (tests.Select(t => (string?)t!["name"])).ShouldBe(["Lib.Tests.A.One", "Lib.Tests.B.Two"]);
+        var reason = (tests[0]!["reasons"]!.AsArray()).ShouldHaveSingleItem()!;
+        ((string?)reason["file"]).ShouldBe("src/Lib/Code.cs");
+        (((string?)reason["changedLines"], (string?)reason["executedLines"], (string?)reason["granularity"])).ShouldBe(("12", "10-14", "class"));
+        var branch = (reason["branches"]!.AsArray()).ShouldHaveSingleItem()!;
+        ((
+            branch["line"]!.GetValue<int>(), branch["taken"]!.GetValue<int>(), branch["total"]!.GetValue<int>())).ShouldBe((12, 1, 2));
+        (tests[1]!["reasons"]).ShouldBeNull();
     }
 
     [Fact]
@@ -889,9 +888,9 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = CoverageTools.AffectedPlan("HEAD", [Path.Combine(_root, "A.cs")], plan, _root);
 
-        Assert.Equal("projects", (string?)json["scope"]);
-        Assert.Empty(json["tests"]!.AsArray());
-        Assert.Contains("101 tests", (string?)json["explanation"], StringComparison.Ordinal);
+        ((string?)json["scope"]).ShouldBe("projects");
+        (json["tests"]!.AsArray()).ShouldBeEmpty();
+        ((string?)json["explanation"]).Contains("101 tests", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -901,8 +900,8 @@ public sealed class CoverageToolsTests : IDisposable
 
         var json = CoverageTools.AffectedPlan("files", [Path.Combine(_root, "App.slnx")], plan, _root);
 
-        Assert.Equal("full", (string?)json["scope"]);
-        Assert.Equal("A solution file changed.", (string?)json["explanation"]);
-        Assert.Equal(["App.slnx"], json["changedFiles"]!.AsArray().Select(n => (string?)n));
+        ((string?)json["scope"]).ShouldBe("full");
+        ((string?)json["explanation"]).ShouldBe("A solution file changed.");
+        (json["changedFiles"]!.AsArray().Select(n => (string?)n)).ShouldBe(["App.slnx"]);
     }
 }

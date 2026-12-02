@@ -32,9 +32,9 @@ public sealed class MachineOverviewCommandTests : IDisposable
         var response = await dispatcher.HandleCommandAsync(ProtocolMethods.MachineGetOverview, null, _ct);
         var dto = response!.Deserialize<MachineOverviewDto>(JsonRpcSerializer.Options)!;
 
-        Assert.False(dto.OwnersAvailable);
-        Assert.Empty(dto.Worktrees);
-        Assert.Equal("Could not read worktree ownership", dto.Error);
+        (dto.OwnersAvailable).ShouldBeFalse();
+        (dto.Worktrees).ShouldBeEmpty();
+        (dto.Error).ShouldBe("Could not read worktree ownership");
     }
 
     [Fact]
@@ -51,12 +51,12 @@ public sealed class MachineOverviewCommandTests : IDisposable
         var response = await dispatcher.HandleCommandAsync(ProtocolMethods.MachineGetOverview, null, _ct);
         var dto = response!.Deserialize<MachineOverviewDto>(JsonRpcSerializer.Options)!;
 
-        Assert.Equal("Live", Assert.Single(dto.Worktrees).Liveness);
+        ((dto.Worktrees).ShouldHaveSingleItem().Liveness).ShouldBe("Live");
         var json = response!.ToJsonString();
-        Assert.DoesNotContain("\"budget\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"running\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"queue\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"state\"", json, StringComparison.Ordinal);
+        (json).Contains("\"budget\"", StringComparison.Ordinal).ShouldBeFalse();
+        (json).Contains("\"running\"", StringComparison.Ordinal).ShouldBeFalse();
+        (json).Contains("\"queue\"", StringComparison.Ordinal).ShouldBeFalse();
+        (json).Contains("\"state\"", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]
@@ -76,11 +76,11 @@ public sealed class MachineOverviewCommandTests : IDisposable
         var response = await dispatcher.HandleCommandAsync(ProtocolMethods.MachineGetOverview, null, _ct);
         var dto = response!.Deserialize<MachineOverviewDto>(JsonRpcSerializer.Options)!;
 
-        var worktreeDto = Assert.Single(dto.Worktrees);
-        Assert.Equal(owner.Worktree.RootPath, worktreeDto.WorktreePath);
-        Assert.True(worktreeDto.IsCurrent);
-        Assert.Equal("Live", worktreeDto.Liveness);
-        Assert.Equal("http://localhost:5199", worktreeDto.DashboardUrl);
+        var worktreeDto = (dto.Worktrees).ShouldHaveSingleItem();
+        (worktreeDto.WorktreePath).ShouldBe(owner.Worktree.RootPath);
+        (worktreeDto.IsCurrent).ShouldBeTrue();
+        (worktreeDto.Liveness).ShouldBe("Live");
+        (worktreeDto.DashboardUrl).ShouldBe("http://localhost:5199");
     }
 
     [Theory]
@@ -113,21 +113,20 @@ public sealed class MachineOverviewCommandTests : IDisposable
         var response = await dispatcher.HandleCommandAsync(ProtocolMethods.MachineGetOverview, null, _ct);
         var dto = response!.Deserialize<MachineOverviewDto>(JsonRpcSerializer.Options)!;
 
-        Assert.True(dto.OwnersAvailable);
-        Assert.Null(dto.Error);
-        Assert.Equal(stale ? 1 : 2, dto.Worktrees.Count);
+        (dto.OwnersAvailable).ShouldBeTrue();
+        (dto.Error).ShouldBeNull();
+        (dto.Worktrees.Count).ShouldBe(stale ? 1 : 2);
         var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        Assert.Equal("http://localhost:5199",
-            Assert.Single(dto.Worktrees, w => pathComparer.Equals(w.WorktreePath, healthyRoot)).DashboardUrl);
+        ((dto.Worktrees).Where(w => pathComparer.Equals(w.WorktreePath, healthyRoot)).ShouldHaveSingleItem().DashboardUrl).ShouldBe("http://localhost:5199");
         if (stale)
         {
-            Assert.False(File.Exists(infoPath));
+            (File.Exists(infoPath)).ShouldBeFalse();
         }
         else
         {
-            var invalidDto = Assert.Single(dto.Worktrees, w => pathComparer.Equals(w.WorktreePath, invalidRoot));
-            Assert.Null(invalidDto.DashboardUrl);
-            Assert.Equal("Live", invalidDto.Liveness);
+            var invalidDto = (dto.Worktrees).Where(w => pathComparer.Equals(w.WorktreePath, invalidRoot)).ShouldHaveSingleItem();
+            (invalidDto.DashboardUrl).ShouldBeNull();
+            (invalidDto.Liveness).ShouldBe("Live");
         }
     }
 }

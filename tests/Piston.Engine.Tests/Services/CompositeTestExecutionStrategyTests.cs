@@ -14,8 +14,8 @@ public sealed class CompositeTestExecutionStrategyTests
     {
         var composite = BuildComposite(mtpOutputPath: null);
 
-        Assert.True(composite.CanExecute("any.csproj"));
-        Assert.True(composite.CanExecute("other.csproj"));
+        (composite.CanExecute("any.csproj")).ShouldBeTrue();
+        (composite.CanExecute("other.csproj")).ShouldBeTrue();
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public sealed class CompositeTestExecutionStrategyTests
         var result = await composite.ExecuteAsync(request, onProgress: null, cts.Token);
 
         // Should have been routed to MTP strategy (returns empty on cancellation)
-        Assert.NotNull(result);
-        Assert.Empty(result.Suites);
+        (result).ShouldNotBeNull();
+        (result.Suites).ShouldBeEmpty();
     }
 
     [Fact]
@@ -49,8 +49,8 @@ public sealed class CompositeTestExecutionStrategyTests
         var request = new ProjectTestRequest("vstest-project.csproj", null, false);
         var result = await composite.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        Assert.NotNull(result);
-        Assert.Empty(result.Suites);
+        (result).ShouldNotBeNull();
+        (result.Suites).ShouldBeEmpty();
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class CompositeTestExecutionStrategyTests
         var request = new ProjectTestRequest("target.csproj", null, false);
         _ = await composite.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        Assert.Equal("target.csproj", seenProjectPath);
+        (seenProjectPath).ShouldBe("target.csproj");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

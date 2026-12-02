@@ -66,9 +66,9 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
     {
         using var lease = await Coordinator().AcquireAsync(Needs("/wt/a/A.csproj"), _ => { }, _ct);
 
-        Assert.Null(lease.Status);
-        Assert.Equal(0, Files(_directory.ResourceLeasesDirectory));
-        Assert.Equal(0, Files(_directory.ResourceQueueDirectory));
+        (lease.Status).ShouldBeNull();
+        (Files(_directory.ResourceLeasesDirectory)).ShouldBe(0);
+        (Files(_directory.ResourceQueueDirectory)).ShouldBe(0);
     }
 
     [Fact]
@@ -78,18 +78,18 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
 
         var lease = await Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", false, "port:5432"), log.Add, _ct);
 
-        Assert.Empty(log.All);
+        (log.All).ShouldBeEmpty();
         var status = lease.Status!;
-        Assert.Equal(TestResourceWaitState.Acquired, status.State);
-        Assert.Equal(["port:5432"], status.Keys);
-        Assert.Empty(status.BlockedBy);
-        _ = Assert.NotNull(status.AcquiredAt);
-        Assert.Equal(2, Files(_directory.ResourceLeasesDirectory)); // lease and sidecar
-        Assert.Equal(0, Files(_directory.ResourceQueueDirectory));
+        (status.State).ShouldBe(TestResourceWaitState.Acquired);
+        (status.Keys).ShouldBe(["port:5432"]);
+        (status.BlockedBy).ShouldBeEmpty();
+        _ = (status.AcquiredAt).ShouldNotBeNull();
+        (Files(_directory.ResourceLeasesDirectory)).ShouldBe(2); // lease and sidecar
+        (Files(_directory.ResourceQueueDirectory)).ShouldBe(0);
 
         lease.Dispose();
         lease.Dispose();
-        Assert.Equal(0, Files(_directory.ResourceLeasesDirectory));
+        (Files(_directory.ResourceLeasesDirectory)).ShouldBe(0);
     }
 
     [Fact]
@@ -102,19 +102,19 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
             var waiting = Coordinator("/wt/b").AcquireAsync(Needs("/wt/b/Db.Tests.csproj", true, "port:5432", "container:db"), log.Add, _ct);
             await WaitForAsync(() => log.Last is not null, "the second run did not report waiting");
             await Task.Delay(100, _ct);
-            Assert.False(waiting.IsCompleted);
+            (waiting.IsCompleted).ShouldBeFalse();
 
             var wait = log.Last!;
-            Assert.Equal(TestResourceWaitState.Waiting, wait.State);
-            var blocker = Assert.Single(wait.BlockedBy);
-            Assert.Equal(("port:5432", TestResourceBlockerKind.Held), (blocker.Resource, blocker.Kind));
-            Assert.Equal(("/wt/a", "/wt/a/Db.Tests.csproj", Environment.ProcessId), (blocker.Worktree, blocker.Project, blocker.ProcessId));
-            _ = Assert.Single(log.All); // unchanged status is not republished
+            (wait.State).ShouldBe(TestResourceWaitState.Waiting);
+            var blocker = (wait.BlockedBy).ShouldHaveSingleItem();
+            ((blocker.Resource, blocker.Kind)).ShouldBe(("port:5432", TestResourceBlockerKind.Held));
+            ((blocker.Worktree, blocker.Project, blocker.ProcessId)).ShouldBe(("/wt/a", "/wt/a/Db.Tests.csproj", Environment.ProcessId));
+            _ = (log.All).ShouldHaveSingleItem(); // unchanged status is not republished
 
             holder.Dispose();
             using var acquired = await waiting.WaitAsync(Timeout, _ct);
-            Assert.Equal(TestResourceWaitState.Acquired, acquired.Status!.State);
-            Assert.True(acquired.Status.Waited > TimeSpan.Zero);
+            (acquired.Status!.State).ShouldBe(TestResourceWaitState.Acquired);
+            (acquired.Status.Waited > TimeSpan.Zero).ShouldBeTrue();
         }
         finally
         {
@@ -129,7 +129,7 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         using var b = await Coordinator().AcquireAsync(Needs("/wt/a/B.csproj", false, "port:2"), _ => { }, _ct)
             .WaitAsync(Timeout, _ct);
 
-        Assert.Equal(TestResourceWaitState.Acquired, b.Status!.State);
+        (b.Status!.State).ShouldBe(TestResourceWaitState.Acquired);
     }
 
     [Fact]
@@ -147,18 +147,18 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
             var second = Coordinator().AcquireAsync(Needs("/wt/a/C.csproj", false, "resource:two"), secondLog.Add, cancel.Token);
             await WaitForAsync(() => secondLog.Last is not null, "the second queued run did not wait");
 
-            var blocker = Assert.Single(secondLog.Last!.BlockedBy);
-            Assert.Equal(("resource:two", TestResourceBlockerKind.Queued, "/wt/a/B.csproj"), (blocker.Resource, blocker.Kind, blocker.Project));
-            Assert.Equal(1, secondLog.Last.QueuedAhead);
+            var blocker = (secondLog.Last!.BlockedBy).ShouldHaveSingleItem();
+            ((blocker.Resource, blocker.Kind, blocker.Project)).ShouldBe(("resource:two", TestResourceBlockerKind.Queued, "/wt/a/B.csproj"));
+            (secondLog.Last.QueuedAhead).ShouldBe(1);
 
             holder.Dispose();
             var firstLease = await first.WaitAsync(Timeout, _ct);
             await Task.Delay(100, _ct);
-            Assert.False(second.IsCompleted);
+            (second.IsCompleted).ShouldBeFalse();
 
             firstLease.Dispose();
             using var secondLease = await second.WaitAsync(Timeout, _ct);
-            Assert.Equal(TestResourceWaitState.Acquired, secondLease.Status!.State);
+            (secondLease.Status!.State).ShouldBe(TestResourceWaitState.Acquired);
         }
         finally
         {
@@ -176,8 +176,8 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         using var other = await Coordinator().AcquireAsync(Needs("/wt/a/B.csproj", true, "project:r/B.csproj"), log.Add, _ct)
             .WaitAsync(Timeout, _ct);
 
-        Assert.Equal(TestResourceWaitState.Acquired, other.Status!.State);
-        Assert.Empty(log.All);
+        (other.Status!.State).ShouldBe(TestResourceWaitState.Acquired);
+        (log.All).ShouldBeEmpty();
     }
 
     [Fact]
@@ -189,11 +189,11 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         using var other = await Coordinator().AcquireAsync(Needs("/wt/a/B.csproj", true), log.Add, _ct)
             .WaitAsync(Timeout, _ct);
 
-        Assert.True(other.Needs.UsesContainers);
-        Assert.Null(other.Status);
-        Assert.Empty(log.All);
-        Assert.Equal(2, Files(_directory.ResourceLeasesDirectory));
-        Assert.Equal(0, Files(_directory.ResourceQueueDirectory));
+        (other.Needs.UsesContainers).ShouldBeTrue();
+        (other.Status).ShouldBeNull();
+        (log.All).ShouldBeEmpty();
+        (Files(_directory.ResourceLeasesDirectory)).ShouldBe(2);
+        (Files(_directory.ResourceQueueDirectory)).ShouldBe(0);
     }
 
     [Fact]
@@ -204,31 +204,30 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         var log = new WaitLog();
         var waiting = Coordinator().AcquireAsync(Needs("/wt/a/B.csproj", false, "port:1"), log.Add, cancel.Token);
         await WaitForAsync(() => log.Last is not null, "the run did not wait");
-        Assert.Equal(2, Files(_directory.ResourceQueueDirectory));
+        (Files(_directory.ResourceQueueDirectory)).ShouldBe(2);
 
         await cancel.CancelAsync();
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Timeout, _ct));
-        Assert.Equal(0, Files(_directory.ResourceQueueDirectory));
+        _ = await (() => waiting.WaitAsync(Timeout, _ct)).ShouldThrowAsync<OperationCanceledException>();
+        (Files(_directory.ResourceQueueDirectory)).ShouldBe(0);
     }
 
     [Fact]
     public async Task CrashedHolder_IsRecovered_AndItsEntriesRemoved()
     {
         using var holder = LeaseHolderProcess.Start("resource", _root, "port:4444", "1");
-        Assert.Equal("READY", holder.WaitForLine("READY", "ERROR"));
+        (holder.WaitForLine("READY", "ERROR")).ShouldBe("READY");
         var log = new WaitLog();
         var waiting = Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", false, "port:4444"), log.Add, _ct);
         await WaitForAsync(() => log.Last is not null, "the run did not wait for the other process");
-        var blocker = Assert.Single(log.Last!.BlockedBy);
-        Assert.Equal((holder.ProcessId, "holder-worktree", "Holder.csproj"), (blocker.ProcessId, blocker.Worktree, blocker.Project));
+        var blocker = (log.Last!.BlockedBy).ShouldHaveSingleItem();
+        ((blocker.ProcessId, blocker.Worktree, blocker.Project)).ShouldBe((holder.ProcessId, "holder-worktree", "Holder.csproj"));
 
         holder.Kill();
 
         using var lease = await waiting.WaitAsync(Timeout, _ct);
-        Assert.Equal(TestResourceWaitState.Acquired, lease.Status!.State);
-        Assert.DoesNotContain(Directory.GetFiles(_directory.ResourceLeasesDirectory),
-            f => Path.GetFileName(f).Contains($"_{holder.ProcessId}_", StringComparison.Ordinal));
+        (lease.Status!.State).ShouldBe(TestResourceWaitState.Acquired);
+        (Directory.GetFiles(_directory.ResourceLeasesDirectory)).Any(f => Path.GetFileName(f).Contains($"_{holder.ProcessId}_", StringComparison.Ordinal)).ShouldBeFalse();
     }
 
     [Fact]
@@ -238,14 +237,14 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         using var holder = LeaseHolderProcess.Start("resource", _root, "container:db", "0");
         try
         {
-            Assert.StartsWith("WAITING 1", holder.WaitForLine("WAITING", "READY", "ERROR"), StringComparison.Ordinal);
+            (holder.WaitForLine("WAITING", "READY", "ERROR")).StartsWith("WAITING 1", StringComparison.Ordinal).ShouldBeTrue();
         }
         finally
         {
             lease.Dispose();
         }
 
-        Assert.Equal("READY", holder.WaitForLine("READY", "ERROR"));
+        (holder.WaitForLine("READY", "ERROR")).ShouldBe("READY");
     }
 
     [Fact]
@@ -256,7 +255,7 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
 
         using var lease = await Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", false, "port:1"), _ => { }, _ct);
 
-        Assert.False(File.Exists(orphan));
+        (File.Exists(orphan)).ShouldBeFalse();
     }
 
     [Theory]
@@ -267,7 +266,7 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
     public async Task UnreadableHeldLease_FailsClosed_WithoutGrantingResources(string corruption)
     {
         using var holder = await Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", true, "port:4444"), _ => { }, _ct);
-        var sidecar = Assert.Single(Directory.GetFiles(_directory.ResourceLeasesDirectory, "*.json"));
+        var sidecar = (Directory.GetFiles(_directory.ResourceLeasesDirectory, "*.json")).ShouldHaveSingleItem();
         if (corruption == "missing")
         {
             File.Delete(sidecar);
@@ -282,12 +281,12 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
             });
         }
 
-        var error = await Assert.ThrowsAsync<ExecutionCoordinationException>(() =>
-            Coordinator().AcquireAsync(Needs("/wt/b/B.csproj", true, "port:4444"), _ => { }, _ct));
+        var error = await (() =>
+            Coordinator().AcquireAsync(Needs("/wt/b/B.csproj", true, "port:4444"), _ => { }, _ct)).ShouldThrowExactlyAsync<ExecutionCoordinationException>();
 
-        Assert.Contains("Cannot interpret held test resource entry", error.Message, StringComparison.Ordinal);
-        _ = Assert.Single(Directory.GetFiles(_directory.ResourceLeasesDirectory, "*.lease"));
-        Assert.Empty(Directory.GetFiles(_directory.ResourceQueueDirectory));
+        (error.Message).Contains("Cannot interpret held test resource entry", StringComparison.Ordinal).ShouldBeTrue();
+        _ = (Directory.GetFiles(_directory.ResourceLeasesDirectory, "*.lease")).ShouldHaveSingleItem();
+        (Directory.GetFiles(_directory.ResourceQueueDirectory)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -295,11 +294,11 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
     {
         var path = Path.Combine(_directory.ResourceLeasesDirectory, "invalid.lease");
         using var held = ExclusiveFileLock.TryAcquire(path, FileMode.CreateNew);
-        Assert.NotNull(held);
+        (held).ShouldNotBeNull();
 
-        _ = await Assert.ThrowsAsync<ExecutionCoordinationException>(() =>
-            Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", false, "port:4444"), _ => { }, _ct));
-        Assert.True(File.Exists(path));
+        _ = await (() =>
+            Coordinator().AcquireAsync(Needs("/wt/a/A.csproj", false, "port:4444"), _ => { }, _ct)).ShouldThrowExactlyAsync<ExecutionCoordinationException>();
+        (File.Exists(path)).ShouldBeTrue();
     }
 
     [Fact]
@@ -308,9 +307,9 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         using var lease = await Coordinator(isPortInUse: port => port == 5432)
             .AcquireAsync(Needs("/wt/a/A.csproj", false, "port:5432", "port:6000", "container:db"), _ => { }, _ct);
 
-        var warning = Assert.Single(lease.Warnings);
-        Assert.Contains("5432", warning, StringComparison.Ordinal);
-        Assert.Equal(lease.Warnings, lease.Resources.Warnings);
+        var warning = (lease.Warnings).ShouldHaveSingleItem();
+        (warning).Contains("5432", StringComparison.Ordinal).ShouldBeTrue();
+        (lease.Resources.Warnings).ShouldBe(lease.Warnings);
     }
 
     [Fact]
@@ -321,7 +320,7 @@ public sealed class MachineResourceCoordinatorTests : IDisposable
         try
         {
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            Assert.True(MachineResourceCoordinator.IsPortInUse(port));
+            (MachineResourceCoordinator.IsPortInUse(port)).ShouldBeTrue();
         }
         finally
         {

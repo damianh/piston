@@ -19,8 +19,8 @@ public sealed class MtpTestExecutionStrategyTests
             warmHosts: pool,
             requiresResources: project => project == "integration.csproj");
 
-        Assert.Null(strategy.WarmHostsFor("integration.csproj"));
-        Assert.Same(pool, strategy.WarmHostsFor("unit.csproj"));
+        (strategy.WarmHostsFor("integration.csproj")).ShouldBeNull();
+        (strategy.WarmHostsFor("unit.csproj")).ShouldBeSameAs(pool);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class MtpTestExecutionStrategyTests
             _ => "/path/to/tests.dll",
             Path.GetTempPath());
 
-        Assert.True(strategy.CanExecute("my.csproj"));
+        (strategy.CanExecute("my.csproj")).ShouldBeTrue();
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class MtpTestExecutionStrategyTests
             _ => null,
             Path.GetTempPath());
 
-        Assert.False(strategy.CanExecute("my.csproj"));
+        (strategy.CanExecute("my.csproj")).ShouldBeFalse();
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class MtpTestExecutionStrategyTests
 
         _ = strategy.CanExecute("specific.csproj");
 
-        Assert.Equal("specific.csproj", seenPath);
+        (seenPath).ShouldBe("specific.csproj");
     }
 
     [Fact]
@@ -69,9 +69,9 @@ public sealed class MtpTestExecutionStrategyTests
         var request = new ProjectTestRequest("my.csproj", null, false);
         var result = await strategy.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        Assert.NotNull(result);
-        Assert.Empty(result.Suites);
-        Assert.False(result.Crashed);
+        (result).ShouldNotBeNull();
+        (result.Suites).ShouldBeEmpty();
+        (result.Crashed).ShouldBeFalse();
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public sealed class MtpTestExecutionStrategyTests
         var request = new ProjectTestRequest("my.csproj", null, false);
         var result = await strategy.ExecuteAsync(request, onProgress: null, cts.Token);
 
-        Assert.NotNull(result);
-        Assert.Empty(result.Suites);
+        (result).ShouldNotBeNull();
+        (result.Suites).ShouldBeEmpty();
     }
 
     [Fact]
@@ -103,9 +103,9 @@ public sealed class MtpTestExecutionStrategyTests
             p => p == "multi.csproj");
 
         // Only one framework's output is known, so server mode would skip the others.
-        Assert.True(strategy.CanExecute("multi.csproj"));
-        Assert.Null(strategy.ServerAppPath("multi.csproj"));
-        Assert.Equal("/path/to/tests.dll", strategy.ServerAppPath("single.csproj"));
+        (strategy.CanExecute("multi.csproj")).ShouldBeTrue();
+        (strategy.ServerAppPath("multi.csproj")).ShouldBeNull();
+        (strategy.ServerAppPath("single.csproj")).ShouldBe("/path/to/tests.dll");
     }
 
     [Fact]
@@ -115,12 +115,12 @@ public sealed class MtpTestExecutionStrategyTests
         try
         {
             var app = Path.Combine(dir, "Tests.dll");
-            Assert.False(MtpTestExecutionStrategy.HasCoverageExtension(app));
+            (MtpTestExecutionStrategy.HasCoverageExtension(app)).ShouldBeFalse();
 
             File.WriteAllText(Path.Combine(dir, MtpTestExecutionStrategy.CoverageExtensionAssembly), "");
 
-            Assert.True(MtpTestExecutionStrategy.HasCoverageExtension(app));
-            Assert.False(MtpTestExecutionStrategy.HasCoverageExtension(null));
+            (MtpTestExecutionStrategy.HasCoverageExtension(app)).ShouldBeTrue();
+            (MtpTestExecutionStrategy.HasCoverageExtension(null)).ShouldBeFalse();
         }
         finally
         {
@@ -147,14 +147,11 @@ public sealed class MtpTestExecutionStrategyTests
 
             var decision = strategy.CoverageFor(new ProjectTestRequest("Multi.csproj", null, true));
 
-            Assert.Equal(scenario == "all" ? MtpCoverage.Collect : MtpCoverage.MultiTargetExtensionMissing,
-                decision.Coverage);
-            Assert.Equal(scenario == "all" ? 3 : 0, decision.ExpectedReports);
-            Assert.Equal(["net8.0", "net9.0", "net10.0"],
-                decision.TargetOutputs.Select(target => target.Framework));
-            Assert.Null(strategy.ServerAppPath("Multi.csproj"));
-            Assert.Equal(MtpCoverage.Off,
-                strategy.CoverageFor(new ProjectTestRequest("Multi.csproj", null, false)).Coverage);
+            (decision.Coverage).ShouldBe(scenario == "all" ? MtpCoverage.Collect : MtpCoverage.MultiTargetExtensionMissing);
+            (decision.ExpectedReports).ShouldBe(scenario == "all" ? 3 : 0);
+            (decision.TargetOutputs.Select(target => target.Framework)).ShouldBe(["net8.0", "net9.0", "net10.0"]);
+            (strategy.ServerAppPath("Multi.csproj")).ShouldBeNull();
+            (strategy.CoverageFor(new ProjectTestRequest("Multi.csproj", null, false)).Coverage).ShouldBe(MtpCoverage.Off);
         }
         finally
         {
@@ -188,9 +185,9 @@ public sealed class MtpTestExecutionStrategyTests
 
             var decision = strategy.CoverageFor(new ProjectTestRequest("Multi.csproj", null, true));
 
-            Assert.Equal(MtpCoverage.OutputUnverified, decision.Coverage);
-            Assert.Equal(0, decision.ExpectedReports);
-            Assert.Empty(decision.TargetOutputs);
+            (decision.Coverage).ShouldBe(MtpCoverage.OutputUnverified);
+            (decision.ExpectedReports).ShouldBe(0);
+            (decision.TargetOutputs).ShouldBeEmpty();
         }
         finally
         {
@@ -220,8 +217,8 @@ public sealed class MtpTestExecutionStrategyTests
 
             var decision = strategy.CoverageFor(new ProjectTestRequest("Multi.csproj", null, true));
 
-            Assert.Equal(MtpCoverage.OutputUnverified, decision.Coverage);
-            Assert.Equal(0, decision.ExpectedReports);
+            (decision.Coverage).ShouldBe(MtpCoverage.OutputUnverified);
+            (decision.ExpectedReports).ShouldBe(0);
         }
         finally
         {

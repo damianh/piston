@@ -46,12 +46,12 @@ public sealed class VerifyToolTests
         var run = Run(tests: [Test("A.One", TestStatus.Passed), Test("A.Two", TestStatus.Skipped)]);
         var text = await VerifyAsync(new(VerificationVerdict.Passed, null, VerificationSource.Reused, 1, run, Source));
 
-        Assert.StartsWith("Verdict: Passed", text);
-        Assert.Contains("Counts as full verification: yes", text);
-        Assert.Contains("Reused: yes (Reused), attempts: 1", text);
-        Assert.Contains($"Source: piston-source-v2:{Source.Value} (3 files)", text);
-        Assert.Contains("Tests: 2 (Passed: 1, Failed: 0, Skipped: 1)", text);
-        Assert.EndsWith("Details: get_test_run(\"run-7\")", text);
+        (text).ShouldStartsWith("Verdict: Passed");
+        (text).ShouldContain("Counts as full verification: yes");
+        (text).ShouldContain("Reused: yes (Reused), attempts: 1");
+        (text).ShouldContain($"Source: piston-source-v2:{Source.Value} (3 files)");
+        (text).ShouldContain("Tests: 2 (Passed: 1, Failed: 0, Skipped: 1)");
+        (text).ShouldEndsWith("Details: get_test_run(\"run-7\")");
     }
 
     [Fact]
@@ -78,13 +78,13 @@ public sealed class VerifyToolTests
 
         var text = await VerifyAsync(verification);
 
-        Assert.Contains("Counts as full verification: no", text);
-        Assert.Contains("Reused: yes (Composed)", text);
-        Assert.Contains("Tests: 2 (Passed: 1, Failed: 1, Skipped: 0)", text);
-        Assert.Contains("a: get_test_run(\"run-7\")", text);
-        Assert.Contains("b: get_test_run(\"run-8\")", text);
-        Assert.Contains("a :: A.Fail: broken", text);
-        Assert.Contains("b :: B.Flaky: passed on attempt 2", text);
+        (text).ShouldContain("Counts as full verification: no");
+        (text).ShouldContain("Reused: yes (Composed)");
+        (text).ShouldContain("Tests: 2 (Passed: 1, Failed: 1, Skipped: 0)");
+        (text).ShouldContain("a: get_test_run(\"run-7\")");
+        (text).ShouldContain("b: get_test_run(\"run-8\")");
+        (text).ShouldContain("a :: A.Fail: broken");
+        (text).ShouldContain("b :: B.Flaky: passed on attempt 2");
     }
 
     [Fact]
@@ -102,11 +102,11 @@ public sealed class VerifyToolTests
 
         var text = await VerifyAsync(new(VerificationVerdict.TestsFailed, "3 test(s) failed.", VerificationSource.Forced, 1, run, Source));
 
-        Assert.Contains("Failure history: 1 new, 1 pre-existing, 0 flaky, 1 unknown", text);
+        (text).ShouldContain("Failure history: 1 new, 1 pre-existing, 0 flaky, 1 unknown");
         var broke = text.IndexOf("  - A.Broke [new]: new", StringComparison.Ordinal);
         var unseen = text.IndexOf("  - A.Unseen [unknown history]", StringComparison.Ordinal);
         var old = text.IndexOf("  - A.Old [pre-existing]: old", StringComparison.Ordinal);
-        Assert.True(broke >= 0 && unseen > broke && old > unseen, text);
+        (broke >= 0 && unseen > broke && old > unseen).ShouldBeTrue(text);
     }
 
     [Fact]
@@ -130,12 +130,12 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.TestsFailed, "21 test(s) failed.",
             VerificationSource.Forced, 1, run, Source));
 
-        Assert.Contains("Failure history: 1 new, 20 pre-existing", text);
+        (text).ShouldContain("Failure history: 1 new, 20 pre-existing");
         var newlyFailed = text.IndexOf("  - New [tests/New/New.csproj] :: Shared.Test [new]", StringComparison.Ordinal);
         var old = text.IndexOf("  - Old0 [tests/Old0/Old0.csproj] :: Shared.Test [pre-existing]", StringComparison.Ordinal);
-        Assert.True(newlyFailed >= 0 && old > newlyFailed, text);
-        Assert.DoesNotContain("Old19 [tests/Old19/Old19.csproj]", text);
-        Assert.Contains("... 1 more", text);
+        (newlyFailed >= 0 && old > newlyFailed).ShouldBeTrue(text);
+        (text).ShouldNotContain("Old19 [tests/Old19/Old19.csproj]");
+        (text).ShouldContain("... 1 more");
     }
 
     [Fact]
@@ -154,11 +154,11 @@ public sealed class VerifyToolTests
 
         var text = await VerifyAsync(new(VerificationVerdict.Passed, null, VerificationSource.Forced, 1, run, Source));
 
-        Assert.StartsWith("Verdict: Passed", text);
-        Assert.Contains("Passed on retry (1):", text);
-        Assert.Contains("  - A.Wobbly: passed on attempt 2 after 1 failure(s) [flaky: 1 passed/1 failed in retries of one run]: first try", text);
-        Assert.DoesNotContain("A.Steady:", text);
-        Assert.DoesNotContain("Failure history", text);
+        (text).ShouldStartsWith("Verdict: Passed");
+        (text).ShouldContain("Passed on retry (1):");
+        (text).ShouldContain("  - A.Wobbly: passed on attempt 2 after 1 failure(s) [flaky: 1 passed/1 failed in retries of one run]: first try");
+        (text).ShouldNotContain("A.Steady:");
+        (text).ShouldNotContain("Failure history");
     }
 
     [Fact]
@@ -181,9 +181,9 @@ public sealed class VerifyToolTests
 
         var text = await VerifyAsync(new(VerificationVerdict.TestsFailed, "2 test(s) failed.", VerificationSource.Forced, 1, run, Source));
 
-        Assert.Contains("  - A.Broken [pre-existing] (failed all 2 attempts): still", text);
-        Assert.Contains("  - A.Other [flaky: 3 passed/2 failed on bbbbbbbbbbbb, other worktrees: feature-x]: nope", text);
-        Assert.Contains("Retries skipped: Too many failures to retry.", text);
+        (text).ShouldContain("  - A.Broken [pre-existing] (failed all 2 attempts): still");
+        (text).ShouldContain("  - A.Other [flaky: 3 passed/2 failed on bbbbbbbbbbbb, other worktrees: feature-x]: nope");
+        (text).ShouldContain("Retries skipped: Too many failures to retry.");
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.TestsFailed, "1 test(s) failed.", VerificationSource.Forced, 1,
             Run(tests: [Test("A.Fail", TestStatus.Failed, "boom")]), Source));
 
-        Assert.DoesNotContain("Failure history", text);
-        Assert.Contains("  - A.Fail: boom", text);
+        (text).ShouldNotContain("Failure history");
+        (text).ShouldContain("  - A.Fail: boom");
     }
 
     [Fact]
@@ -205,13 +205,13 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.TestsFailed, "25 test(s) failed.",
             VerificationSource.Forced, 1, Run(tests: failures), Source));
 
-        Assert.Contains("Counts as full verification: no", text);
-        Assert.Contains("Failed tests (25):", text);
-        Assert.Contains("  - A.Fail1: boom", text);
-        Assert.DoesNotContain("A.Fail24", text);
-        Assert.Contains("... 5 more", text);
-        Assert.DoesNotContain(new string('x', 500), text);
-        Assert.DoesNotContain("\nline2", text);
+        (text).ShouldContain("Counts as full verification: no");
+        (text).ShouldContain("Failed tests (25):");
+        (text).ShouldContain("  - A.Fail1: boom");
+        (text).ShouldNotContain("A.Fail24");
+        (text).ShouldContain("... 5 more");
+        (text).ShouldNotContain(new string('x', 500));
+        (text).ShouldNotContain("\nline2");
     }
 
     [Fact]
@@ -224,10 +224,10 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.BuildFailed, "Build failed.",
             VerificationSource.Forced, 1, Run(TestRunStatus.BuildFailed, build), Source));
 
-        Assert.Contains("Verdict: BuildFailed", text);
-        Assert.Contains("Build errors (1):", text);
-        Assert.Contains("error CS0103", text);
-        Assert.Contains("... 4 more build error(s) omitted", text);
+        (text).ShouldContain("Verdict: BuildFailed");
+        (text).ShouldContain("Build errors (1):");
+        (text).ShouldContain("error CS0103");
+        (text).ShouldContain("... 4 more build error(s) omitted");
     }
 
     [Fact]
@@ -239,10 +239,10 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.BuildFailed, "Build failed.",
             VerificationSource.Forced, 1, Run(TestRunStatus.BuildFailed, build), Source));
 
-        Assert.Contains("Build errors (1):", text);
-        Assert.Contains("exited with code 1", text);
-        Assert.Contains("The real cause is here.", text);
-        Assert.DoesNotContain(new string('x', VerificationReport.MaxBuildErrorLength), text);
+        (text).ShouldContain("Build errors (1):");
+        (text).ShouldContain("exited with code 1");
+        (text).ShouldContain("The real cause is here.");
+        (text).ShouldNotContain(new string('x', VerificationReport.MaxBuildErrorLength));
     }
 
     [Fact]
@@ -255,10 +255,10 @@ public sealed class VerifyToolTests
 
         var text = await new TestTools(engine, NullMcpCallRecorder.Instance).VerifyAsync(5, ct: CancellationToken.None);
 
-        Assert.Contains("Verdict: NotFullScope", text);
-        Assert.Contains("Reason: Test filter 'X' is active.", text);
-        Assert.DoesNotContain("get_test_run", text);
-        Assert.Equal(TimeSpan.FromSeconds(5), engine.LastVerifyTimeout);
+        (text).ShouldContain("Verdict: NotFullScope");
+        (text).ShouldContain("Reason: Test filter 'X' is active.");
+        (text).ShouldNotContain("get_test_run");
+        (engine.LastVerifyTimeout).ShouldBe(TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -274,8 +274,8 @@ public sealed class VerifyToolTests
 
         var result = await new TestTools(engine, recorder).VerifyAsync(ct: _ct);
 
-        Assert.Contains("private assertion input", result);
-        Assert.Equal("Verdict: TestsFailed; source: Forced; attempts: 1", recorder.ResultSummary);
+        (result).ShouldContain("private assertion input");
+        (recorder.ResultSummary).ShouldBe("Verdict: TestsFailed; source: Forced; attempts: 1");
     }
 
     private sealed class CapturingRecorder : IMcpCallRecorder
@@ -302,11 +302,11 @@ public sealed class VerifyToolTests
         var text = await VerifyAsync(new(VerificationVerdict.Incomplete, "Incomplete results",
             VerificationSource.Forced, 1, run, Source));
 
-        Assert.Contains("Projects without complete results (3)", text);
-        Assert.Contains("Failed.csproj: Failed", text);
-        Assert.Contains("Empty.csproj: no test results (Add Microsoft.NET.Test.Sdk.)", text);
-        Assert.Contains("Crashed.csproj: Crashed", text);
-        Assert.DoesNotContain("Good.csproj", text);
-        Assert.Contains("A.Pending: NotRun", text);
+        (text).ShouldContain("Projects without complete results (3)");
+        (text).ShouldContain("Failed.csproj: Failed");
+        (text).ShouldContain("Empty.csproj: no test results (Add Microsoft.NET.Test.Sdk.)");
+        (text).ShouldContain("Crashed.csproj: Crashed");
+        (text).ShouldNotContain("Good.csproj");
+        (text).ShouldContain("A.Pending: NotRun");
     }
 }

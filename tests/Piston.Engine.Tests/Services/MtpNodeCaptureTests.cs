@@ -66,8 +66,8 @@ public sealed partial class MtpNodeCaptureTests
                     },
                     _ct,
                     warmHosts: name.StartsWith("warm-", StringComparison.Ordinal) ? warmHosts : null);
-                Assert.Equal(MtpServerSession.Outcome.Completed, result.Outcome);
-                Assert.Null(result.Error);
+                (result.Outcome).ShouldBe(MtpServerSession.Outcome.Completed);
+                (result.Error).ShouldBeNull();
                 captures.Add(name, nodes.Values.ToList());
             }
 

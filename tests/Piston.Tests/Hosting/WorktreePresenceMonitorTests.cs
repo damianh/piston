@@ -21,15 +21,15 @@ public sealed class WorktreePresenceMonitorTests
     public void Fires_AfterTwoConsecutiveMisses_Once()
     {
         using var monitor = Create();
-        Assert.False(monitor.Check());
+        (monitor.Check()).ShouldBeFalse();
 
         _solutionExists = false;
         _rootExists = false;
-        Assert.False(monitor.Check());
-        Assert.True(monitor.Check());
-        Assert.False(monitor.Check());
+        (monitor.Check()).ShouldBeFalse();
+        (monitor.Check()).ShouldBeTrue();
+        (monitor.Check()).ShouldBeFalse();
 
-        Assert.Equal(["/w"], _fired);
+        (_fired).ShouldBe(["/w"]);
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public sealed class WorktreePresenceMonitorTests
         _solutionExists = false;
         for (var i = 0; i < 5; i++)
         {
-            Assert.False(monitor.Check());
+            (monitor.Check()).ShouldBeFalse();
         }
 
-        Assert.Empty(_fired);
+        (_fired).ShouldBeEmpty();
     }
 
     [Fact]
@@ -51,14 +51,14 @@ public sealed class WorktreePresenceMonitorTests
         using var monitor = Create();
         _solutionExists = false;
         _rootExists = false;
-        Assert.False(monitor.Check());
+        (monitor.Check()).ShouldBeFalse();
 
         _rootExists = true;
-        Assert.False(monitor.Check());
+        (monitor.Check()).ShouldBeFalse();
 
         _rootExists = false;
-        Assert.False(monitor.Check());
-        Assert.True(monitor.Check());
+        (monitor.Check()).ShouldBeFalse();
+        (monitor.Check()).ShouldBeTrue();
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class WorktreePresenceMonitorTests
         monitor.Start();
 
         await Task.Delay(200, _ct);
-        Assert.False(fired.Task.IsCompleted);
+        (fired.Task.IsCompleted).ShouldBeFalse();
 
         Directory.Delete(root, recursive: true);
-        Assert.Equal(root, await fired.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct));
+        (await fired.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct)).ShouldBe(root);
     }
 }

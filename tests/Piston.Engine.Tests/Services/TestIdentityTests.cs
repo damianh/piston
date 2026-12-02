@@ -29,11 +29,11 @@ public sealed class TestIdentityTests
     [InlineData("Ns.Outer+Inner.M(x: 1.5)", "nice name", "Ns.Outer+Inner.nice name")]
     [InlineData("Ns.C.M(x: 1.5, s: \"a.b\")", "M(x: 1.5, s: \"a.b\")", "Ns.C.M(x: 1.5, s: \"a.b\")")]
     public void Of_QualifiesTheDisplayNameWithTheTestClass(string fqn, string displayName, string expected) =>
-        Assert.Equal(expected, TestIdentity.Of(fqn, displayName));
+        (TestIdentity.Of(fqn, displayName)).ShouldBe(expected);
 
     [Fact]
     public void Of_KeepsIdenticalMethodNamesInDifferentClassesApart() =>
-        Assert.NotEqual(TestIdentity.Of("Ns.C1.M", "M"), TestIdentity.Of("Ns.C2.M", "M"));
+        (TestIdentity.Of("Ns.C2.M", "M")).ShouldNotBe(TestIdentity.Of("Ns.C1.M", "M"));
 
     [Fact]
     public void Of_MatchesTheIdentityTrxResultParserGivesTheFinalResult()
@@ -42,8 +42,6 @@ public sealed class TestIdentityTests
         var path = Path.Combine(AppContext.BaseDirectory, "Services", "Fixtures", "sample-mixed.trx");
         var passed = new TrxResultParser().Parse(path)[0].Tests.Single(t => t.Status == TestStatus.Passed);
 
-        Assert.Equal(
-            passed.FullyQualifiedName,
-            TestIdentity.Of("MyProject.Tests.MathTests.AddNumbers_ReturnsCorrectSum", "AddNumbers_ReturnsCorrectSum"));
+        (TestIdentity.Of("MyProject.Tests.MathTests.AddNumbers_ReturnsCorrectSum", "AddNumbers_ReturnsCorrectSum")).ShouldBe(passed.FullyQualifiedName);
     }
 }

@@ -10,7 +10,7 @@ public sealed class TestFilterExpressionTests
 {
     private static bool Matches(string filter, string fqn, string? category = null)
     {
-        Assert.True(TestFilterExpression.TryParse(filter, out var expression));
+        (TestFilterExpression.TryParse(filter, out var expression)).ShouldBeTrue();
         return expression!.Matches(property => property.ToUpperInvariant() switch
         {
             "FULLYQUALIFIEDNAME" => [fqn],
@@ -34,22 +34,22 @@ public sealed class TestFilterExpressionTests
     [InlineData("(Name=Other|Name=Test)&FullyQualifiedName~A.", true)]
     [InlineData(" Name = Test ", true)]
     public void EvaluatesConditionsAndOperators(string filter, bool expected) =>
-        Assert.Equal(expected, Matches(filter, "A.B.Test"));
+        (Matches(filter, "A.B.Test")).ShouldBe(expected);
 
     [Fact]
     public void MissingPropertyMatchesOnlyNegatedConditions()
     {
-        Assert.False(Matches("Category=Slow", "A.B.Test"));
-        Assert.True(Matches("Category!=Slow", "A.B.Test"));
-        Assert.True(Matches("Category=Slow", "A.B.Test", category: "slow"));
+        (Matches("Category=Slow", "A.B.Test")).ShouldBeFalse();
+        (Matches("Category!=Slow", "A.B.Test")).ShouldBeTrue();
+        (Matches("Category=Slow", "A.B.Test", category: "slow")).ShouldBeTrue();
     }
 
     [Fact]
     public void EscapedAndParenthesizedValuesAreLiteral()
     {
-        Assert.True(Matches("FullyQualifiedName=A.T(x: a\\|b)", "A.T(x: a|b)"));
-        Assert.True(Matches("FullyQualifiedName=A.T(n: 1)", "A.T(n: 1)"));
-        Assert.True(Matches("(FullyQualifiedName=A.T(n: 1))|Name=Z", "A.T(n: 1)"));
+        (Matches("FullyQualifiedName=A.T(x: a\\|b)", "A.T(x: a|b)")).ShouldBeTrue();
+        (Matches("FullyQualifiedName=A.T(n: 1)", "A.T(n: 1)")).ShouldBeTrue();
+        (Matches("(FullyQualifiedName=A.T(n: 1))|Name=Z", "A.T(n: 1)")).ShouldBeTrue();
     }
 
     [Theory]
@@ -60,5 +60,5 @@ public sealed class TestFilterExpressionTests
     [InlineData("Name=Test|")]
     [InlineData("&Name=Test")]
     public void RejectsUnsupportedSyntax(string filter) =>
-        Assert.False(TestFilterExpression.TryParse(filter, out _));
+        (TestFilterExpression.TryParse(filter, out _)).ShouldBeFalse();
 }

@@ -74,10 +74,10 @@ public sealed class StatusBarModelTests
         var workers = new QueueWorkersDto(4, 0, 1, 0);
         var queue = new QueueDto(1, 1, workers, false, [QueueItem(1, "Done"), QueueItem(2, "Failed")], 0);
 
-        Assert.False(StatusBarModel.SummarizeQueue(queue, isConnected: true).IsVisible);
-        Assert.False(StatusBarModel.SummarizeQueue(
+        (StatusBarModel.SummarizeQueue(queue, isConnected: true).IsVisible).ShouldBeFalse();
+        (StatusBarModel.SummarizeQueue(
             queue with { Items = [QueueItem(1, "Running")] },
-            isConnected: false).IsVisible);
+            isConnected: false).IsVisible).ShouldBeFalse();
     }
 
     [Fact]
@@ -95,11 +95,11 @@ public sealed class StatusBarModelTests
 
         var badge = StatusBarModel.SummarizeQueue(queue, isConnected: true);
 
-        Assert.True(badge.IsVisible);
-        Assert.Equal(3, badge.ActiveCount);
-        Assert.Equal(1, badge.RunningCount);
-        Assert.Equal(2, badge.WaitingCount);
-        Assert.True(badge.HasBlocked);
+        (badge.IsVisible).ShouldBeTrue();
+        (badge.ActiveCount).ShouldBe(3);
+        (badge.RunningCount).ShouldBe(1);
+        (badge.WaitingCount).ShouldBe(2);
+        (badge.HasBlocked).ShouldBeTrue();
     }
 
     [Fact]
@@ -120,12 +120,12 @@ public sealed class StatusBarModelTests
 
         var signal = StatusBarModel.SelectCenterSignal(snapshot, Now);
 
-        Assert.Equal(StatusBarModel.CenterKind.HangingTest, signal.Kind);
-        Assert.True(signal.IsAlert);
-        Assert.NotNull(signal.Hanging);
-        Assert.Equal("NoDeadlock", signal.Hanging.ShortName);
-        Assert.Equal("App.Tests.SlowTests.NoDeadlock", signal.Hanging.Target.Key);
-        Assert.Equal("tests/App.Tests/App.Tests.csproj", signal.Hanging.Target.Project);
+        (signal.Kind).ShouldBe(StatusBarModel.CenterKind.HangingTest);
+        (signal.IsAlert).ShouldBeTrue();
+        (signal.Hanging).ShouldNotBeNull();
+        (signal.Hanging.ShortName).ShouldBe("NoDeadlock");
+        (signal.Hanging.Target.Key).ShouldBe("App.Tests.SlowTests.NoDeadlock");
+        (signal.Hanging.Target.Project).ShouldBe("tests/App.Tests/App.Tests.csproj");
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class StatusBarModelTests
 
         var signal = StatusBarModel.SelectCenterSignal(snapshot, Now);
 
-        Assert.Equal(StatusBarModel.CenterKind.None, signal.Kind);
+        (signal.Kind).ShouldBe(StatusBarModel.CenterKind.None);
     }
 
     [Fact]
@@ -155,8 +155,8 @@ public sealed class StatusBarModelTests
 
         var signal = StatusBarModel.SelectCenterSignal(snapshot, Now);
 
-        Assert.Equal(StatusBarModel.CenterKind.ResourceWait, signal.Kind);
-        Assert.Equal("1 waiting for resources", signal.ResourceWait!.Label);
+        (signal.Kind).ShouldBe(StatusBarModel.CenterKind.ResourceWait);
+        (signal.ResourceWait!.Label).ShouldBe("1 waiting for resources");
     }
 
     [Fact]
@@ -171,15 +171,15 @@ public sealed class StatusBarModelTests
             Snapshot(phase: PistonPhaseDto.Watching, backfill: backfill, lastRun: Run()),
             Now);
 
-        Assert.Equal(StatusBarModel.CenterKind.None, whileTesting.Kind);
-        Assert.Equal(StatusBarModel.CenterKind.CoverageBackfill, whileWatching.Kind);
-        Assert.Equal("Mapping coverage 42/200", whileWatching.Backfill!.Label);
+        (whileTesting.Kind).ShouldBe(StatusBarModel.CenterKind.None);
+        (whileWatching.Kind).ShouldBe(StatusBarModel.CenterKind.CoverageBackfill);
+        (whileWatching.Backfill!.Label).ShouldBe("Mapping coverage 42/200");
 
         var parallel = StatusBarModel.SelectCenterSignal(
             Snapshot(phase: PistonPhaseDto.Watching, backfill: backfill with { ActiveCount = 4 }),
             Now);
-        Assert.Equal(StatusBarModel.CenterKind.CoverageBackfill, parallel.Kind);
-        Assert.Equal("Mapping coverage 42/200 (4 active)", parallel.Backfill!.Label);
+        (parallel.Kind).ShouldBe(StatusBarModel.CenterKind.CoverageBackfill);
+        (parallel.Backfill!.Label).ShouldBe("Mapping coverage 42/200 (4 active)");
     }
 
     [Fact]
@@ -189,9 +189,9 @@ public sealed class StatusBarModelTests
         var active = StatusBarModel.SelectCenterSignal(Snapshot(phase: PistonPhaseDto.Testing, activeRun: lastRun, lastRun: lastRun), Now);
         var idle = StatusBarModel.SelectCenterSignal(Snapshot(phase: PistonPhaseDto.Watching, lastRun: lastRun), Now);
 
-        Assert.Equal(StatusBarModel.CenterKind.None, active.Kind);
-        Assert.Equal(StatusBarModel.CenterKind.LastRun, idle.Kind);
-        Assert.Same(lastRun, idle.LastRun);
+        (active.Kind).ShouldBe(StatusBarModel.CenterKind.None);
+        (idle.Kind).ShouldBe(StatusBarModel.CenterKind.LastRun);
+        (idle.LastRun).ShouldBeSameAs(lastRun);
     }
 
     [Fact]
@@ -202,8 +202,8 @@ public sealed class StatusBarModelTests
             lastBuild: new BuildResultDto(BuildStatusDto.Failed, ["CS1002"], [], 1200)));
         var genericError = StatusBarModel.DescribePhase(Snapshot(phase: PistonPhaseDto.Error));
 
-        Assert.Equal("Build failed", buildFailed.Label);
-        Assert.Equal("Error", genericError.Label);
+        (buildFailed.Label).ShouldBe("Build failed");
+        (genericError.Label).ShouldBe("Error");
     }
 
     [Fact]
@@ -213,12 +213,12 @@ public sealed class StatusBarModelTests
         var testing = StatusBarModel.DescribeProgress(Snapshot(phase: PistonPhaseDto.Testing, completedTests: 12, totalExpectedTests: 10));
         var idle = StatusBarModel.DescribeProgress(Snapshot(phase: PistonPhaseDto.Watching));
 
-        Assert.NotNull(indeterminate);
-        Assert.True(indeterminate.IsIndeterminate);
-        Assert.NotNull(testing);
-        Assert.Equal("10/10", testing.RatioText);
-        Assert.Equal(100, testing.Percent);
-        Assert.Null(idle);
+        (indeterminate).ShouldNotBeNull();
+        (indeterminate.IsIndeterminate).ShouldBeTrue();
+        (testing).ShouldNotBeNull();
+        (testing.RatioText).ShouldBe("10/10");
+        (testing.Percent).ShouldBe(100);
+        (idle).ShouldBeNull();
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public sealed class StatusBarModelTests
         var run = Run("FileChange", new BuildResultDto(BuildStatusDto.Succeeded, [], [], 1500));
         var tooltip = StatusBarModel.FormatRunTooltip(run, "/repo");
 
-        Assert.Contains("Foo.cs saved → build 1.5s → 1 project · 4.0s", tooltip);
-        Assert.Contains("src/Foo.cs", tooltip);
+        (tooltip).ShouldContain("Foo.cs saved → build 1.5s → 1 project · 4.0s");
+        (tooltip).ShouldContain("src/Foo.cs");
     }
 }

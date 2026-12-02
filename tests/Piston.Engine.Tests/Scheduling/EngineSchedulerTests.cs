@@ -35,10 +35,10 @@ public sealed class EngineSchedulerTests
             })) with
         { InputStamp = stamp });
 
-        Assert.Equal(WorkState.Done, (await ticket.Completion.WaitAsync(_ct)).State);
+        ((await ticket.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.Equal(stamp, observed);
-        Assert.Equal(stamp, Assert.Single(scheduler.Snapshot.Items, item => item.Id == ticket.Id).InputStamp);
+        (observed).ShouldBe(stamp);
+        ((scheduler.Snapshot.Items).Where(item => item.Id == ticket.Id).ShouldHaveSingleItem().InputStamp).ShouldBe(stamp);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public sealed class EngineSchedulerTests
                     return Task.CompletedTask;
                 })));
 
-            Assert.Equal(WorkState.Done, (await ticket.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Running, observedState);
+            ((await ticket.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            (observedState).ShouldBe(WorkState.Running);
         }
     }
 
@@ -69,8 +69,8 @@ public sealed class EngineSchedulerTests
         {
             var done = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
-            Assert.Equal(WorkState.Done, (await done.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, Assert.Single(scheduler.Snapshot.Items, item => item.Id == done.Id).State);
+            ((await done.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == done.Id).ShouldHaveSingleItem().State).ShouldBe(WorkState.Done);
 
             var started = NewSignal();
             var cancelled = scheduler.Submit(Request(WorkKind.LoadGraph, WorkLane.Bulk,
@@ -81,8 +81,8 @@ public sealed class EngineSchedulerTests
                 })));
             await started.Task.WaitAsync(_ct);
             scheduler.Cancel(cancelled.Id, "Stop.");
-            Assert.Equal(WorkState.Cancelled, (await cancelled.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Cancelled, Assert.Single(scheduler.Snapshot.Items, item => item.Id == cancelled.Id).State);
+            ((await cancelled.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == cancelled.Id).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
         }
     }
 
@@ -109,14 +109,13 @@ public sealed class EngineSchedulerTests
         }
         else
         {
-            Assert.True(await scheduler.TryCancelAsync(work.Id).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(work.Id).WaitAsync(_ct)).ShouldBeTrue();
         }
 
-        Assert.Equal(reset ? WorkState.Superseded : WorkState.Cancelled,
-            (await work.Completion.WaitAsync(_ct)).State);
+        ((await work.Completion.WaitAsync(_ct)).State).ShouldBe(reset ? WorkState.Superseded : WorkState.Cancelled);
         var next = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
-        Assert.Equal(WorkState.Done, (await next.Completion.WaitAsync(_ct)).State);
+        ((await next.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Theory]
@@ -160,10 +159,8 @@ public sealed class EngineSchedulerTests
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(affectedRunning ? WorkState.Superseded : WorkState.Done,
-            (await running.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(affectedRunning ? WorkState.Done : WorkState.Superseded,
-            (await queued.Completion.WaitAsync(_ct)).State);
+        ((await running.Completion.WaitAsync(_ct)).State).ShouldBe(affectedRunning ? WorkState.Superseded : WorkState.Done);
+        ((await queued.Completion.WaitAsync(_ct)).State).ShouldBe(affectedRunning ? WorkState.Done : WorkState.Superseded);
 
         // A late submission with identical content still predates the observed change.
         var stale = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
@@ -172,8 +169,8 @@ public sealed class EngineSchedulerTests
         var current = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { InputStamp = stampA with { Generation = 8 } });
-        Assert.Equal(WorkState.Superseded, (await stale.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await current.Completion.WaitAsync(_ct)).State);
+        ((await stale.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await current.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -194,8 +191,8 @@ public sealed class EngineSchedulerTests
             new DelegateWorkExecutor((_, _) => Task.CompletedTask));
         var old = scheduler.Submit(request with { InputStamp = stamp });
         var recent = scheduler.Submit(request with { InputStamp = stamp with { Generation = 1 } });
-        Assert.Equal(WorkState.Superseded, (await old.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await recent.Completion.WaitAsync(_ct)).State);
+        ((await old.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await recent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Theory]
@@ -217,8 +214,8 @@ public sealed class EngineSchedulerTests
         { InputStamp = stamp };
         var stale = scheduler.Submit(request);
         var current = scheduler.Submit(request with { InputStamp = stamp with { Generation = 1 } });
-        Assert.Equal(WorkState.Superseded, (await stale.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await current.Completion.WaitAsync(_ct)).State);
+        ((await stale.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await current.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Theory]
@@ -246,19 +243,19 @@ public sealed class EngineSchedulerTests
             await started.Task.WaitAsync(_ct);
             scheduler.InvalidateInputs(Workspace, 1, [Path.Combine(root, "A", "Test.cs")], supersedeLive: false);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(running.Completion.IsCompleted);
+            (running.Completion.IsCompleted).ShouldBeFalse();
 
             var late = scheduler.Submit(Request(kind, WorkLane.Bulk,
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
             { InputStamp = stamp });
-            Assert.Equal(WorkState.Superseded, (await late.Completion.WaitAsync(_ct)).State);
+            ((await late.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Superseded, (await running.Completion.WaitAsync(_ct)).State);
+        ((await running.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
     }
 
     [Theory]
@@ -286,14 +283,14 @@ public sealed class EngineSchedulerTests
             await started.Task.WaitAsync(_ct);
             scheduler.InvalidateInputs(Workspace, 1, [Path.Combine(root, "B", "Test.cs")], supersedeLive: false);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(running.Completion.IsCompleted);
+            (running.Completion.IsCompleted).ShouldBeFalse();
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await running.Completion.WaitAsync(_ct)).State);
+        ((await running.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -307,10 +304,10 @@ public sealed class EngineSchedulerTests
         var projectScope = SourceInputScope.ForProjectClosure(solution, [project], []);
         var unknown = Path.Combine(root, "unowned", "Test.cs");
         var known = Path.Combine(root, "A", "Test.cs");
-        Assert.True(PistonOrchestrator.HasUnknownSourceInputs(null, [known]));
-        Assert.True(PistonOrchestrator.HasUnknownSourceInputs(SourceInputScope.ForDirectory(root), [known]));
-        Assert.True(PistonOrchestrator.HasUnknownSourceInputs(workspaceScope, [unknown]));
-        Assert.False(PistonOrchestrator.HasUnknownSourceInputs(workspaceScope, [known]));
+        (PistonOrchestrator.HasUnknownSourceInputs(null, [known])).ShouldBeTrue();
+        (PistonOrchestrator.HasUnknownSourceInputs(SourceInputScope.ForDirectory(root), [known])).ShouldBeTrue();
+        (PistonOrchestrator.HasUnknownSourceInputs(workspaceScope, [unknown])).ShouldBeTrue();
+        (PistonOrchestrator.HasUnknownSourceInputs(workspaceScope, [known])).ShouldBeFalse();
 
         scheduler.InvalidateInputs(Workspace, 1, [unknown],
             invalidateAll: PistonOrchestrator.HasUnknownSourceInputs(workspaceScope, [unknown]));
@@ -318,9 +315,8 @@ public sealed class EngineSchedulerTests
         var request = Request(WorkKind.TestProject, WorkLane.Bulk,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { InputStamp = stamp };
-        Assert.Equal(WorkState.Superseded, (await scheduler.Submit(request).Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done,
-            (await scheduler.Submit(request with { InputStamp = stamp with { Generation = 1 } }).Completion.WaitAsync(_ct)).State);
+        ((await scheduler.Submit(request).Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await scheduler.Submit(request with { InputStamp = stamp with { Generation = 1 } }).Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -331,9 +327,8 @@ public sealed class EngineSchedulerTests
         var request = Request(WorkKind.TestProject, WorkLane.Bulk,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { InputGeneration = 7 };
-        Assert.Equal(WorkState.Superseded, (await scheduler.Submit(request).Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done,
-            (await scheduler.Submit(request with { InputGeneration = 8 }).Completion.WaitAsync(_ct)).State);
+        ((await scheduler.Submit(request).Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await scheduler.Submit(request with { InputGeneration = 8 }).Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -354,14 +349,14 @@ public sealed class EngineSchedulerTests
             await started.Task.WaitAsync(_ct);
             scheduler.InvalidateInputs(Workspace, 7, [Path.Combine(Path.GetTempPath(), "changed.cs")]);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(running.Completion.IsCompleted);
+            (running.Completion.IsCompleted).ShouldBeFalse();
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await running.Completion.WaitAsync(_ct)).State);
+        ((await running.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -380,10 +375,10 @@ public sealed class EngineSchedulerTests
         await started.Task.WaitAsync(_ct);
         scheduler.InvalidateInputs(otherWorkspace, 1, [Path.Combine(Path.GetTempPath(), "changed.cs")]);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.False(unknown.Completion.IsCompleted);
+        (unknown.Completion.IsCompleted).ShouldBeFalse();
         scheduler.InvalidateInputs(Workspace, 1, [Path.Combine(Path.GetTempPath(), "changed.cs")]);
         _ = release.TrySetResult();
-        Assert.Equal(WorkState.Superseded, (await unknown.Completion.WaitAsync(_ct)).State);
+        ((await unknown.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
     }
 
     [Fact]
@@ -417,12 +412,12 @@ public sealed class EngineSchedulerTests
         var unknown = scheduler.Submit(request with { InputStamp = null });
         await scheduler.SettledAsync().WaitAsync(_ct);
 
-        Assert.False(original.Attached);
-        Assert.True(same.Attached);
-        Assert.False(changedContent.Attached);
-        Assert.False(changedGeneration.Attached);
-        Assert.False(changedScope.Attached);
-        Assert.False(unknown.Attached);
+        (original.Attached).ShouldBeFalse();
+        (same.Attached).ShouldBeTrue();
+        (changedContent.Attached).ShouldBeFalse();
+        (changedGeneration.Attached).ShouldBeFalse();
+        (changedScope.Attached).ShouldBeFalse();
+        (unknown.Attached).ShouldBeFalse();
 
         scheduler.SetPaused(false);
         _ = await Task.WhenAll(original.Completion, same.Completion, changedContent.Completion,
@@ -447,21 +442,21 @@ public sealed class EngineSchedulerTests
 
         try
         {
-            Assert.False(await scheduler.TryRunNextAsync(running.Id).WaitAsync(_ct));
-            Assert.False(await scheduler.TryCancelAsync(new WorkId(999)).WaitAsync(_ct));
-            Assert.True(await scheduler.TryRunNextAsync(waiting.Id).WaitAsync(_ct));
-            Assert.Equal(WorkLane.Interactive, Assert.Single(scheduler.Snapshot.Items, item => item.Id == waiting.Id).Lane);
-            Assert.True(await scheduler.TryCancelAsync(waiting.Id, "Cancelled by user.").WaitAsync(_ct));
-            Assert.False(await scheduler.TryCancelAsync(waiting.Id).WaitAsync(_ct));
-            Assert.False(await scheduler.TryRunNextAsync(waiting.Id).WaitAsync(_ct));
-            Assert.Equal(WorkState.Cancelled, (await waiting.Completion.WaitAsync(_ct)).State);
+            (await scheduler.TryRunNextAsync(running.Id).WaitAsync(_ct)).ShouldBeFalse();
+            (await scheduler.TryCancelAsync(new WorkId(999)).WaitAsync(_ct)).ShouldBeFalse();
+            (await scheduler.TryRunNextAsync(waiting.Id).WaitAsync(_ct)).ShouldBeTrue();
+            ((scheduler.Snapshot.Items).Where(item => item.Id == waiting.Id).ShouldHaveSingleItem().Lane).ShouldBe(WorkLane.Interactive);
+            (await scheduler.TryCancelAsync(waiting.Id, "Cancelled by user.").WaitAsync(_ct)).ShouldBeTrue();
+            (await scheduler.TryCancelAsync(waiting.Id).WaitAsync(_ct)).ShouldBeFalse();
+            (await scheduler.TryRunNextAsync(waiting.Id).WaitAsync(_ct)).ShouldBeFalse();
+            ((await waiting.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await running.Completion.WaitAsync(_ct)).State);
+        ((await running.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -479,9 +474,9 @@ public sealed class EngineSchedulerTests
         await started.Task.WaitAsync(_ct);
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(
-                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
-            Assert.False(await scheduler.TryCancelAsync(work.Id, "Internal cancellation.").WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(
+                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
+            (await scheduler.TryCancelAsync(work.Id, "Internal cancellation.").WaitAsync(_ct)).ShouldBeFalse();
         }
         finally
         {
@@ -489,9 +484,9 @@ public sealed class EngineSchedulerTests
         }
 
         var result = await work.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Cancelled, result.State);
-        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
-        Assert.Equal("Cancelled by user.", result.Reason);
+        (result.State).ShouldBe(WorkState.Cancelled);
+        (result.CancellationOrigin).ShouldBe(WorkCancellationOrigin.User);
+        (result.Reason).ShouldBe("Cancelled by user.");
     }
 
     [Fact]
@@ -509,11 +504,11 @@ public sealed class EngineSchedulerTests
         await started.Task.WaitAsync(_ct);
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(
-                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(
+                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             scheduler.Supersede(work.Id, new WorkId(123));
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Null(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).SupersededBy);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == work.Id).ShouldHaveSingleItem().SupersededBy).ShouldBeNull();
         }
         finally
         {
@@ -521,9 +516,9 @@ public sealed class EngineSchedulerTests
         }
 
         var result = await work.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Cancelled, result.State);
-        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
-        Assert.Equal("Cancelled by user.", result.Reason);
+        (result.State).ShouldBe(WorkState.Cancelled);
+        (result.CancellationOrigin).ShouldBe(WorkCancellationOrigin.User);
+        (result.Reason).ShouldBe("Cancelled by user.");
     }
 
     [Theory]
@@ -545,8 +540,8 @@ public sealed class EngineSchedulerTests
         await (externalWait ? gate.Started.Task : started.Task).WaitAsync(_ct);
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(
-                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(
+                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             scheduler.Reset();
             await scheduler.SettledAsync().WaitAsync(_ct);
         }
@@ -557,9 +552,9 @@ public sealed class EngineSchedulerTests
         }
 
         var result = await work.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Cancelled, result.State);
-        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
-        Assert.Equal("Cancelled by user.", result.Reason);
+        (result.State).ShouldBe(WorkState.Cancelled);
+        (result.CancellationOrigin).ShouldBe(WorkCancellationOrigin.User);
+        (result.Reason).ShouldBe("Cancelled by user.");
     }
 
     [Theory]
@@ -581,8 +576,8 @@ public sealed class EngineSchedulerTests
         await (externalWait ? gate.Started.Task : started.Task).WaitAsync(_ct);
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(
-                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(
+                work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             scheduler.SetPaused(true);
             await scheduler.SettledAsync().WaitAsync(_ct);
         }
@@ -593,9 +588,9 @@ public sealed class EngineSchedulerTests
         }
 
         var result = await work.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Cancelled, result.State);
-        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
-        Assert.Equal("Cancelled by user.", result.Reason);
+        (result.State).ShouldBe(WorkState.Cancelled);
+        (result.CancellationOrigin).ShouldBe(WorkCancellationOrigin.User);
+        (result.Reason).ShouldBe("Cancelled by user.");
     }
 
     [Fact]
@@ -614,8 +609,8 @@ public sealed class EngineSchedulerTests
         WorkTicket foreground;
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(
-                background.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(
+                background.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             foreground = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
             await scheduler.SettledAsync().WaitAsync(_ct);
@@ -626,10 +621,10 @@ public sealed class EngineSchedulerTests
         }
 
         var result = await background.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Cancelled, result.State);
-        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
-        Assert.Equal("Cancelled by user.", result.Reason);
-        Assert.Equal(WorkState.Done, (await foreground.Completion.WaitAsync(_ct)).State);
+        (result.State).ShouldBe(WorkState.Cancelled);
+        (result.CancellationOrigin).ShouldBe(WorkCancellationOrigin.User);
+        (result.Reason).ShouldBe("Cancelled by user.");
+        ((await foreground.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -673,7 +668,7 @@ public sealed class EngineSchedulerTests
         await bulkStarted.Task.WaitAsync(_ct);
         _ = await bulk.Completion.WaitAsync(_ct);
 
-        Assert.Equal(["first", "interactive", "bulk"], order);
+        (order).ShouldBe(["first", "interactive", "bulk"]);
     }
 
     [Fact]
@@ -715,7 +710,7 @@ public sealed class EngineSchedulerTests
         _ = await failed.Completion.WaitAsync(_ct);
         await ordinaryStarted.Task.WaitAsync(_ct);
         _ = await ordinary.Completion.WaitAsync(_ct);
-        Assert.Equal(["failed", "ordinary"], order);
+        (order).ShouldBe(["failed", "ordinary"]);
     }
 
     [Fact]
@@ -753,10 +748,10 @@ public sealed class EngineSchedulerTests
         {
             await scheduler.SettledAsync();
             var snapshot = scheduler.Snapshot;
-            Assert.Equal(1, snapshot.Workers.Busy);
-            Assert.Equal(1, snapshot.Workers.ExpressBusy);
-            Assert.Equal(-1, Assert.Single(snapshot.Items, item => item.Id == interactive.Id).Worker);
-            Assert.False(secondBulkStarted.Task.IsCompleted);
+            (snapshot.Workers.Busy).ShouldBe(1);
+            (snapshot.Workers.ExpressBusy).ShouldBe(1);
+            ((snapshot.Items).Where(item => item.Id == interactive.Id).ShouldHaveSingleItem().Worker).ShouldBe(-1);
+            (secondBulkStarted.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
@@ -796,8 +791,8 @@ public sealed class EngineSchedulerTests
                 })));
             await bulkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync();
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
-            Assert.Equal(1, scheduler.Snapshot.Workers.ExpressBusy);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
+            (scheduler.Snapshot.Workers.ExpressBusy).ShouldBe(1);
         }
         finally
         {
@@ -844,7 +839,7 @@ public sealed class EngineSchedulerTests
             _ = firstRelease.TrySetResult();
             await bulkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync();
-            Assert.Equal(-1, Assert.Single(scheduler.Snapshot.Items, item => item.Id == second.Id).Worker);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == second.Id).ShouldHaveSingleItem().Worker).ShouldBe(-1);
         }
         finally
         {
@@ -874,7 +869,7 @@ public sealed class EngineSchedulerTests
         try
         {
             await firstStarted.Task.WaitAsync(_ct);
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(first.Id, WorkLane.Bulk, explicitDemand: false));
+            (await scheduler.TryUpdateSharedDemandAsync(first.Id, WorkLane.Bulk, explicitDemand: false)).ShouldBeTrue();
             second = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
                 new DelegateWorkExecutor(async (context, ct) =>
                 {
@@ -883,8 +878,8 @@ public sealed class EngineSchedulerTests
                 })));
             await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync();
-            Assert.Equal(1, Assert.Single(scheduler.Snapshot.Items, item => item.Id == first.Id).Worker);
-            Assert.Equal(-1, Assert.Single(scheduler.Snapshot.Items, item => item.Id == second.Id).Worker);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == first.Id).ShouldHaveSingleItem().Worker).ShouldBe(1);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == second.Id).ShouldHaveSingleItem().Worker).ShouldBe(-1);
         }
         finally
         {
@@ -918,11 +913,11 @@ public sealed class EngineSchedulerTests
         try
         {
             await Task.WhenAll(firstStarted.Task, secondStarted.Task).WaitAsync(_ct);
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(first.Id, WorkLane.Bulk, explicitDemand: false));
-            Assert.Equal(1, Assert.Single(scheduler.Snapshot.Items, item => item.Id == first.Id).Worker);
-            Assert.Equal(-1, Assert.Single(scheduler.Snapshot.Items, item => item.Id == second.Id).Worker);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
-            Assert.Equal(1, scheduler.Snapshot.Workers.ExpressBusy);
+            (await scheduler.TryUpdateSharedDemandAsync(first.Id, WorkLane.Bulk, explicitDemand: false)).ShouldBeTrue();
+            ((scheduler.Snapshot.Items).Where(item => item.Id == first.Id).ShouldHaveSingleItem().Worker).ShouldBe(1);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == second.Id).ShouldHaveSingleItem().Worker).ShouldBe(-1);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
+            (scheduler.Snapshot.Workers.ExpressBusy).ShouldBe(1);
         }
         finally
         {
@@ -970,7 +965,7 @@ public sealed class EngineSchedulerTests
             })));
 
         await independentStarted.Task.WaitAsync(_ct);
-        Assert.False(sharedStarted.Task.IsCompleted);
+        (sharedStarted.Task.IsCompleted).ShouldBeFalse();
         _ = exclusiveRelease.TrySetResult();
         _ = await exclusive.Completion.WaitAsync(_ct);
         await sharedStarted.Task.WaitAsync(_ct);
@@ -1012,11 +1007,11 @@ public sealed class EngineSchedulerTests
         try
         {
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(readerStarted.Task.IsCompleted);
-            Assert.False(laterStarted.Task.IsCompleted);
+            (readerStarted.Task.IsCompleted).ShouldBeFalse();
+            (laterStarted.Task.IsCompleted).ShouldBeFalse();
             _ = releaseMapping.TrySetResult();
             await readerStarted.Task.WaitAsync(_ct);
-            Assert.False(laterStarted.Task.IsCompleted);
+            (laterStarted.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
@@ -1024,7 +1019,7 @@ public sealed class EngineSchedulerTests
             _ = releaseReader.TrySetResult();
         }
         _ = await Task.WhenAll(first.Completion, second.Completion, reader.Completion, later.Completion).WaitAsync(_ct);
-        Assert.True(laterStarted.Task.IsCompleted);
+        (laterStarted.Task.IsCompleted).ShouldBeTrue();
     }
 
     [Fact]
@@ -1043,11 +1038,11 @@ public sealed class EngineSchedulerTests
 
         scheduler.Reset();
         await scheduler.SettledAsync();
-        Assert.Equal(1, scheduler.Snapshot.Epoch);
+        (scheduler.Snapshot.Epoch).ShouldBe(1);
         _ = release.TrySetResult();
 
         var result = await ticket.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Superseded, result.State);
+        (result.State).ShouldBe(WorkState.Superseded);
     }
 
     [Fact]
@@ -1078,15 +1073,15 @@ public sealed class EngineSchedulerTests
         { AttachKey = "same-input" });
         await scheduler.SettledAsync();
 
-        Assert.True(attached.Attached);
-        Assert.NotEqual(target.Id, attached.Id);
-        Assert.Equal(WorkLane.Interactive, Assert.Single(scheduler.Snapshot.Items, item => item.Id == target.Id).Lane);
+        (attached.Attached).ShouldBeTrue();
+        (attached.Id).ShouldNotBe(target.Id);
+        ((scheduler.Snapshot.Items).Where(item => item.Id == target.Id).ShouldHaveSingleItem().Lane).ShouldBe(WorkLane.Interactive);
         _ = blockerRelease.TrySetResult();
         _ = await blocker.Completion.WaitAsync(_ct);
         await targetStarted.Task.WaitAsync(_ct);
         _ = targetRelease.TrySetResult();
-        Assert.Equal(WorkState.Done, (await target.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await attached.Completion.WaitAsync(_ct)).State);
+        ((await target.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await attached.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -1108,8 +1103,8 @@ public sealed class EngineSchedulerTests
 
         // The cancellation is posted before the loop necessarily processes the attachment.
         scheduler.Cancel(attached.Id);
-        Assert.Equal(WorkState.Cancelled, (await attached.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Cancelled, (await original.Completion.WaitAsync(_ct)).State);
+        ((await attached.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
+        ((await original.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
     }
 
     [Fact]
@@ -1138,18 +1133,18 @@ public sealed class EngineSchedulerTests
         var attached = scheduler.Submit(request);
         await scheduler.SettledAsync().WaitAsync(_ct);
 
-        Assert.False(original.Attached);
-        Assert.False(otherWorkspace.Attached);
-        Assert.False(otherOutputs.Attached);
-        Assert.False(otherGeneration.Attached);
-        Assert.False(otherKind.Attached);
-        Assert.True(attached.Attached);
-        Assert.Equal(5, scheduler.Snapshot.Items.Count(item => item.State == WorkState.Held));
+        (original.Attached).ShouldBeFalse();
+        (otherWorkspace.Attached).ShouldBeFalse();
+        (otherOutputs.Attached).ShouldBeFalse();
+        (otherGeneration.Attached).ShouldBeFalse();
+        (otherKind.Attached).ShouldBeFalse();
+        (attached.Attached).ShouldBeTrue();
+        (scheduler.Snapshot.Items.Count(item => item.State == WorkState.Held)).ShouldBe(5);
 
         scheduler.SetPaused(false);
         foreach (var ticket in new[] { original, otherWorkspace, otherOutputs, otherGeneration, otherKind, attached })
         {
-            Assert.Equal(WorkState.Done, (await ticket.Completion.WaitAsync(_ct)).State);
+            ((await ticket.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         }
     }
 
@@ -1183,23 +1178,23 @@ public sealed class EngineSchedulerTests
         { Automatic = true, InputStamp = new WorkInputStamp(scopeB, fingerprint, 1) });
         scheduler.InvalidateInputs(Workspace, 2, [Path.Combine(root, "A", "Test.cs")], supersedeLive: false);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.False(stale.Completion.IsCompleted);
-        Assert.False(unaffected.Completion.IsCompleted);
+        (stale.Completion.IsCompleted).ShouldBeFalse();
+        (unaffected.Completion.IsCompleted).ShouldBeFalse();
 
         if (runNext)
         {
-            Assert.True(await scheduler.TryRunNextAsync(stale.Id).WaitAsync(_ct));
-            Assert.True(await scheduler.TryRunNextAsync(unaffected.Id).WaitAsync(_ct));
+            (await scheduler.TryRunNextAsync(stale.Id).WaitAsync(_ct)).ShouldBeTrue();
+            (await scheduler.TryRunNextAsync(unaffected.Id).WaitAsync(_ct)).ShouldBeTrue();
         }
         else
         {
             scheduler.SetPaused(false);
         }
 
-        Assert.Equal(WorkState.Superseded, (await stale.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await unaffected.Completion.WaitAsync(_ct)).State);
-        Assert.False(staleStarted.Task.IsCompleted);
-        Assert.True(unaffectedStarted.Task.IsCompleted);
+        ((await stale.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await unaffected.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (staleStarted.Task.IsCompleted).ShouldBeFalse();
+        (unaffectedStarted.Task.IsCompleted).ShouldBeTrue();
     }
 
     [Fact]
@@ -1222,7 +1217,7 @@ public sealed class EngineSchedulerTests
         await started.Task.WaitAsync(_ct);
         try
         {
-            Assert.True(await scheduler.TryCancelAsync(original.Id).WaitAsync(_ct));
+            (await scheduler.TryCancelAsync(original.Id).WaitAsync(_ct)).ShouldBeTrue();
             await cancelled.Task.WaitAsync(_ct);
             var replacementRuns = 0;
             var replacementStarted = NewSignal();
@@ -1235,21 +1230,21 @@ public sealed class EngineSchedulerTests
                 })) with
             { AttachKey = "same-input" });
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(replacement.Attached);
+            (replacement.Attached).ShouldBeFalse();
             _ = release.TrySetResult();
 
-            Assert.Equal(WorkState.Cancelled, (await original.Completion.WaitAsync(_ct)).State);
+            ((await original.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
             await replacementStarted.Task.WaitAsync(_ct);
             var attached = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
                 new DelegateWorkExecutor((_, _) => throw new InvalidOperationException("Attached work must not execute twice.")))
                 with
             { AttachKey = "same-input" });
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.True(attached.Attached);
+            (attached.Attached).ShouldBeTrue();
             _ = replacementRelease.TrySetResult();
-            Assert.Equal(WorkState.Done, (await replacement.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await attached.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(1, replacementRuns);
+            ((await replacement.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await attached.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            (replacementRuns).ShouldBe(1);
         }
         finally
         {
@@ -1269,18 +1264,18 @@ public sealed class EngineSchedulerTests
         await resources.Started.Task.WaitAsync(_ct);
         try
         {
-            Assert.False(work.CancellationAccepted);
-            Assert.True(await scheduler.TryCancelAsync(work.Id).WaitAsync(_ct));
-            Assert.True(work.CancellationAccepted);
-            Assert.False(work.Completion.IsCompleted);
-            Assert.False(await scheduler.TryRunNextAsync(work.Id).WaitAsync(_ct));
+            (work.CancellationAccepted).ShouldBeFalse();
+            (await scheduler.TryCancelAsync(work.Id).WaitAsync(_ct)).ShouldBeTrue();
+            (work.CancellationAccepted).ShouldBeTrue();
+            (work.Completion.IsCompleted).ShouldBeFalse();
+            (await scheduler.TryRunNextAsync(work.Id).WaitAsync(_ct)).ShouldBeFalse();
         }
         finally
         {
             _ = resources.Release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Cancelled, (await work.Completion.WaitAsync(_ct)).State);
+        ((await work.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
     }
 
     [Fact]
@@ -1305,9 +1300,9 @@ public sealed class EngineSchedulerTests
         await scheduler.SettledAsync();
         scheduler.Cancel(prerequisite.Id, "Cancelled by test.");
 
-        Assert.Equal(WorkState.Cancelled, (await prerequisite.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Cancelled, (await dependent.Completion.WaitAsync(_ct)).State);
-        Assert.False(release.Task.IsCompleted);
+        ((await prerequisite.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
+        ((await dependent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
+        (release.Task.IsCompleted).ShouldBeFalse();
     }
 
     [Fact]
@@ -1319,8 +1314,8 @@ public sealed class EngineSchedulerTests
         { DependsOn = [new WorkId(1)] });
 
         var result = await ticket.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Failed, result.State);
-        Assert.Contains("depend on itself", result.Reason);
+        (result.State).ShouldBe(WorkState.Failed);
+        (result.Reason).ShouldContain("depend on itself");
     }
 
     [Fact]
@@ -1365,8 +1360,8 @@ public sealed class EngineSchedulerTests
         }
 
         _ = secondRelease.TrySetResult();
-        Assert.Equal(WorkState.Done, (await beforeCompletion.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await afterCompletion.Completion.WaitAsync(_ct)).State);
+        ((await beforeCompletion.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await afterCompletion.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -1380,7 +1375,7 @@ public sealed class EngineSchedulerTests
         var ticket = scheduler.Submit(Request(WorkKind.Plan, WorkLane.Bulk,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
 
-        Assert.Equal(WorkState.Done, (await ticket.Completion.WaitAsync(_ct)).State);
+        ((await ticket.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         await notified.Task.WaitAsync(_ct);
         await scheduler.SettledAsync().WaitAsync(_ct);
     }
@@ -1399,9 +1394,9 @@ public sealed class EngineSchedulerTests
         { External = new NullLeaseResources() });
 
         var result = await ticket.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Failed, result.State);
-        Assert.Contains("returned no lease", result.Reason);
-        Assert.False(executed);
+        (result.State).ShouldBe(WorkState.Failed);
+        (result.Reason).ShouldContain("returned no lease");
+        (executed).ShouldBeFalse();
     }
 
     [Fact]
@@ -1429,8 +1424,8 @@ public sealed class EngineSchedulerTests
         await independentStarted.Task.WaitAsync(_ct);
         _ = await independent.Completion.WaitAsync(_ct);
         await scheduler.SettledAsync();
-        Assert.False(workStarted.Task.IsCompleted);
-        Assert.Equal(0, scheduler.Snapshot.Workers.Busy);
+        (workStarted.Task.IsCompleted).ShouldBeFalse();
+        (scheduler.Snapshot.Workers.Busy).ShouldBe(0);
 
         _ = external.Release.TrySetResult();
         await workStarted.Task.WaitAsync(_ct);
@@ -1451,8 +1446,8 @@ public sealed class EngineSchedulerTests
         try
         {
             await scheduler.SettledAsync();
-            Assert.False(first.Completion.IsCompleted);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+            (first.Completion.IsCompleted).ShouldBeFalse();
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
             second = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
                 new DelegateWorkExecutor((_, _) =>
                 {
@@ -1460,14 +1455,14 @@ public sealed class EngineSchedulerTests
                     return Task.CompletedTask;
                 })));
             await scheduler.SettledAsync();
-            Assert.False(secondStarted.Task.IsCompleted);
+            (secondStarted.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
             _ = resources.Release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await first.Completion.WaitAsync(_ct)).State);
+        ((await first.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         await secondStarted.Task.WaitAsync(_ct);
         _ = await second.Completion.WaitAsync(_ct);
     }
@@ -1496,7 +1491,7 @@ public sealed class EngineSchedulerTests
         { NeedsWorker = false });
 
         await controlStarted.Task.WaitAsync(_ct);
-        Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+        (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
         _ = await control.Completion.WaitAsync(_ct);
         _ = workerRelease.TrySetResult();
         _ = await worker.Completion.WaitAsync(_ct);
@@ -1520,14 +1515,14 @@ public sealed class EngineSchedulerTests
         {
             scheduler.SetPaused(true);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.True(scheduler.Snapshot.Paused);
+            (scheduler.Snapshot.Paused).ShouldBeTrue();
         }
         finally
         {
             _ = release.Release();
         }
 
-        Assert.Equal(WorkState.Done, (await worker.Completion.WaitAsync(_ct)).State);
+        ((await worker.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -1539,8 +1534,8 @@ public sealed class EngineSchedulerTests
         { External = new FailingReleaseResources() });
 
         var result = await ticket.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Failed, result.State);
-        Assert.Contains("release failed", result.Reason);
+        (result.State).ShouldBe(WorkState.Failed);
+        (result.Reason).ShouldContain("release failed");
     }
 
     [Fact]
@@ -1569,8 +1564,8 @@ public sealed class EngineSchedulerTests
             })));
         await interactiveStarted.Task.WaitAsync(_ct);
         _ = await interactive.Completion.WaitAsync(_ct);
-        Assert.Equal(WorkState.Done, (await background.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(2, attempts);
+        ((await background.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (attempts).ShouldBe(2);
     }
 
     [Fact]
@@ -1594,11 +1589,11 @@ public sealed class EngineSchedulerTests
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { ConcurrencyGroup = "backfill", ConcurrencyLimit = 1 });
         await WaitForStateAsync(scheduler, second.Id, WorkState.WaitingForResource);
-        Assert.True(await scheduler.TryRunNextAsync(second.Id).WaitAsync(_ct));
+        (await scheduler.TryRunNextAsync(second.Id).WaitAsync(_ct)).ShouldBeTrue();
 
-        Assert.Equal(WorkState.Done, (await second.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await first.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(2, attempts);
+        ((await second.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await first.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (attempts).ShouldBe(2);
     }
 
     [Fact]
@@ -1632,8 +1627,8 @@ public sealed class EngineSchedulerTests
         {
             await allStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Equal(3, scheduler.Snapshot.Workers.Busy);
-            Assert.Equal(3, scheduler.Snapshot.Workers.Total);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(3);
+            (scheduler.Snapshot.Workers.Total).ShouldBe(3);
 
             var fgStarted = NewSignal();
             var fgRelease = NewSignal();
@@ -1650,15 +1645,18 @@ public sealed class EngineSchedulerTests
             await WaitForStateAsync(scheduler, bg2.Id, WorkState.Ready);
             await scheduler.SettledAsync().WaitAsync(_ct);
             // Background-only workers must be vacated while foreground work runs.
-            Assert.Equal(1, scheduler.Snapshot.Workers.Total);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+            (scheduler.Snapshot.Workers.Total).ShouldBe(1);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
 
             _ = releaseBackground.TrySetResult();
             _ = fgRelease.TrySetResult();
-            Assert.Equal(WorkState.Done, (await fg.Completion.WaitAsync(_ct)).State);
+            ((await fg.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
             var bgResults = await Task.WhenAll(bg0.Completion, bg1.Completion, bg2.Completion).WaitAsync(_ct);
-            Assert.All(bgResults, result => Assert.Equal(WorkState.Done, result.State));
-            Assert.Contains(attempts, count => count >= 2);
+            foreach (var result in bgResults)
+{
+    (result.State).ShouldBe(WorkState.Done);
+};
+            (attempts).Any(count => count >= 2).ShouldBeTrue();
         }
         finally
         {
@@ -1695,8 +1693,8 @@ public sealed class EngineSchedulerTests
             })));
         await bgExtraStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.Equal(2, scheduler.Snapshot.Workers.Total);
-        Assert.Equal(2, scheduler.Snapshot.Workers.Busy);
+        (scheduler.Snapshot.Workers.Total).ShouldBe(2);
+        (scheduler.Snapshot.Workers.Busy).ShouldBe(2);
 
         try
         {
@@ -1715,20 +1713,20 @@ public sealed class EngineSchedulerTests
             await WaitForStateAsync(scheduler, bgNormal.Id, WorkState.Ready);
             await scheduler.SettledAsync().WaitAsync(_ct);
 
-            Assert.False(fgStarted.Task.IsCompleted);
-            Assert.Equal(WorkState.Ready, scheduler.Snapshot.Items.Single(item => item.Id == fg.Id).State);
-            Assert.Equal(1, scheduler.Snapshot.Items.Single(item => item.Id == bgExtra.Id).Worker);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Total);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+            (fgStarted.Task.IsCompleted).ShouldBeFalse();
+            (scheduler.Snapshot.Items.Single(item => item.Id == fg.Id).State).ShouldBe(WorkState.Ready);
+            (scheduler.Snapshot.Items.Single(item => item.Id == bgExtra.Id).Worker).ShouldBe(1);
+            (scheduler.Snapshot.Workers.Total).ShouldBe(1);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
 
             _ = releaseExtra.TrySetResult();
             _ = releaseNormal.TrySetResult();
             await fgStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Equal(WorkState.Done, (await bgExtra.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await dependent.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await fg.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await bgNormal.Completion.WaitAsync(_ct)).State);
-            Assert.True(bgNormalAttempts >= 2);
+            ((await bgExtra.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await dependent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await fg.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await bgNormal.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            (bgNormalAttempts >= 2).ShouldBeTrue();
         }
         finally
         {
@@ -1769,8 +1767,8 @@ public sealed class EngineSchedulerTests
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
             { DependsOn = [bgNormal.Id, bgExtra.Id] });
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Equal(2, scheduler.Snapshot.Workers.Total);
-            Assert.Equal(2, scheduler.Snapshot.Workers.Busy);
+            (scheduler.Snapshot.Workers.Total).ShouldBe(2);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(2);
 
             var interactiveDependent = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
                 new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
@@ -1786,22 +1784,22 @@ public sealed class EngineSchedulerTests
 
             await scheduler.SettledAsync().WaitAsync(_ct);
 
-            Assert.False(fgBulkStarted.Task.IsCompleted);
-            Assert.Equal(WorkState.Ready, scheduler.Snapshot.Items.Single(item => item.Id == fgBulk.Id).State);
-            Assert.Equal(-1, scheduler.Snapshot.Items.Single(item => item.Id == bgNormal.Id).Worker);
-            Assert.Equal(1, scheduler.Snapshot.Items.Single(item => item.Id == bgExtra.Id).Worker);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Total);
-            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
-            Assert.Equal(1, scheduler.Snapshot.Workers.ExpressBusy);
+            (fgBulkStarted.Task.IsCompleted).ShouldBeFalse();
+            (scheduler.Snapshot.Items.Single(item => item.Id == fgBulk.Id).State).ShouldBe(WorkState.Ready);
+            (scheduler.Snapshot.Items.Single(item => item.Id == bgNormal.Id).Worker).ShouldBe(-1);
+            (scheduler.Snapshot.Items.Single(item => item.Id == bgExtra.Id).Worker).ShouldBe(1);
+            (scheduler.Snapshot.Workers.Total).ShouldBe(1);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(1);
+            (scheduler.Snapshot.Workers.ExpressBusy).ShouldBe(1);
 
             _ = releaseNormal.TrySetResult();
             _ = releaseExtra.TrySetResult();
             await fgBulkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Equal(WorkState.Done, (await bgNormal.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await bgExtra.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await bulkDependent.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await interactiveDependent.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await fgBulk.Completion.WaitAsync(_ct)).State);
+            ((await bgNormal.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await bgExtra.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await bulkDependent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await interactiveDependent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await fgBulk.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         }
         finally
         {
@@ -1844,17 +1842,17 @@ public sealed class EngineSchedulerTests
         {
             await bg1Started.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(bg2Started.Task.IsCompleted);
-            Assert.Equal(2, scheduler.Snapshot.Workers.Total);
-            Assert.Equal(2, scheduler.Snapshot.Workers.Busy);
+            (bg2Started.Task.IsCompleted).ShouldBeFalse();
+            (scheduler.Snapshot.Workers.Total).ShouldBe(2);
+            (scheduler.Snapshot.Workers.Busy).ShouldBe(2);
 
             // Releasing foreground lets bg2 start immediately on a normal/background slot.
             _ = fgRelease.TrySetResult();
             await bg2Started.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             _ = bgRelease.TrySetResult();
-            Assert.Equal(WorkState.Done, (await fg.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await bg1.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await bg2.Completion.WaitAsync(_ct)).State);
+            ((await fg.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await bg1.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await bg2.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         }
         finally
         {
@@ -1883,7 +1881,7 @@ public sealed class EngineSchedulerTests
         try
         {
             await WaitForStateAsync(scheduler, second.Id, WorkState.WaitingForResource);
-            Assert.False(secondStarted.Task.IsCompleted);
+            (secondStarted.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
@@ -1891,7 +1889,7 @@ public sealed class EngineSchedulerTests
         }
         _ = await first.Completion.WaitAsync(_ct);
         _ = await second.Completion.WaitAsync(_ct);
-        Assert.True(secondStarted.Task.IsCompleted);
+        (secondStarted.Task.IsCompleted).ShouldBeTrue();
     }
 
     [Fact]
@@ -1925,10 +1923,10 @@ public sealed class EngineSchedulerTests
         await secondStart.Task.WaitAsync(_ct);
         _ = resources.Release.TrySetResult();
 
-        Assert.Equal(WorkState.Done, (await foreground.Completion.WaitAsync(_ct)).State);
+        ((await foreground.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         scheduler.Cancel(background.Id);
-        Assert.Equal(WorkState.Cancelled, (await background.Completion.WaitAsync(_ct)).State);
-        Assert.True(attempts >= 2);
+        ((await background.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
+        (attempts >= 2).ShouldBeTrue();
     }
 
     [Fact]
@@ -1952,9 +1950,9 @@ public sealed class EngineSchedulerTests
             Claims = [new ResourceClaim(key, ResourceMode.Shared)],
         });
 
-        Assert.Equal(WorkState.Done, (await interactive.Completion.WaitAsync(_ct)).State);
+        ((await interactive.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         scheduler.Cancel(background.Id);
-        Assert.Equal(WorkState.Cancelled, (await background.Completion.WaitAsync(_ct)).State);
+        ((await background.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
     }
 
     [Fact]
@@ -1986,7 +1984,7 @@ public sealed class EngineSchedulerTests
         await scheduler.SettledAsync();
         _ = finish.TrySetResult();
 
-        Assert.Equal(WorkState.Cancelled, (await automatic.Completion.WaitAsync(_ct)).State);
+        ((await automatic.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Cancelled);
     }
 
     [Fact]
@@ -2011,14 +2009,14 @@ public sealed class EngineSchedulerTests
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { Automatic = true, NeedsWorker = false });
         await WaitForStateAsync(scheduler, first.Id, WorkState.Held);
-        Assert.Contains(scheduler.Snapshot.Items, item => item.Id == second.Id && item.State == WorkState.Held);
-        Assert.False(first.Completion.IsCompleted);
-        Assert.False(second.Completion.IsCompleted);
+        (scheduler.Snapshot.Items).Any(item => item.Id == second.Id && item.State == WorkState.Held).ShouldBeTrue();
+        (first.Completion.IsCompleted).ShouldBeFalse();
+        (second.Completion.IsCompleted).ShouldBeFalse();
 
         scheduler.SetPaused(false);
-        Assert.Equal(WorkState.Done, (await first.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await second.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(2, attempts);
+        ((await first.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await second.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (attempts).ShouldBe(2);
     }
 
     [Fact]
@@ -2049,12 +2047,12 @@ public sealed class EngineSchedulerTests
                 return Task.CompletedTask;
             })));
         await explicitStarted.Task.WaitAsync(_ct);
-        Assert.False(automatic.Completion.IsCompleted);
+        (automatic.Completion.IsCompleted).ShouldBeFalse();
         _ = await explicitWork.Completion.WaitAsync(_ct);
 
         scheduler.SetPaused(false);
-        Assert.Equal(WorkState.Done, (await automatic.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(2, autoStarts);
+        ((await automatic.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (autoStarts).ShouldBe(2);
     }
 
     [Fact]
@@ -2099,23 +2097,23 @@ public sealed class EngineSchedulerTests
             await Task.WhenAll(parentStarted.Task, started.Task).WaitAsync(_ct);
             scheduler.SetPaused(true);
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == firstParent.Id && item.State == WorkState.Running);
+            (scheduler.Snapshot.Items).Any(item => item.Id == firstParent.Id && item.State == WorkState.Running).ShouldBeTrue();
 
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(firstParent.Id, WorkLane.Interactive, explicitDemand: true));
+            (await scheduler.TryUpdateSharedDemandAsync(firstParent.Id, WorkLane.Interactive, explicitDemand: true)).ShouldBeTrue();
             await restarted.Task.WaitAsync(_ct);
-            Assert.Equal(WorkLane.Interactive, Assert.Single(scheduler.Snapshot.Items, item => item.Id == child.Id).Lane);
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(secondParent.Id, WorkLane.Bulk, explicitDemand: true));
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(firstParent.Id, WorkLane.Bulk, explicitDemand: false));
+            ((scheduler.Snapshot.Items).Where(item => item.Id == child.Id).ShouldHaveSingleItem().Lane).ShouldBe(WorkLane.Interactive);
+            (await scheduler.TryUpdateSharedDemandAsync(secondParent.Id, WorkLane.Bulk, explicitDemand: true)).ShouldBeTrue();
+            (await scheduler.TryUpdateSharedDemandAsync(firstParent.Id, WorkLane.Bulk, explicitDemand: false)).ShouldBeTrue();
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == child.Id
-                && item.State == WorkState.Running && item.Lane == WorkLane.Bulk);
+            (scheduler.Snapshot.Items).Any(item => item.Id == child.Id
+                && item.State == WorkState.Running && item.Lane == WorkLane.Bulk).ShouldBeTrue();
 
             scheduler.RemoveAutomaticParent(child.Id, secondParent.Id);
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.False(child.Completion.IsCompleted);
+            (child.Completion.IsCompleted).ShouldBeFalse();
             scheduler.SetPaused(false);
             _ = releaseChild.TrySetResult();
-            Assert.Equal(WorkState.Done, (await child.Completion.WaitAsync(_ct)).State);
+            ((await child.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         }
         finally
         {
@@ -2156,21 +2154,21 @@ public sealed class EngineSchedulerTests
         try
         {
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Interactive, explicitDemand: true));
+            (await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Interactive, explicitDemand: true)).ShouldBeTrue();
             await childStarted.Task.WaitAsync(_ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            var running = Assert.Single(scheduler.Snapshot.Items, item => item.Id == child.Id);
-            Assert.Equal(WorkLane.Interactive, running.Lane);
-            Assert.Equal(-1, running.Worker);
+            var running = (scheduler.Snapshot.Items).Where(item => item.Id == child.Id).ShouldHaveSingleItem();
+            (running.Lane).ShouldBe(WorkLane.Interactive);
+            (running.Worker).ShouldBe(-1);
 
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Bulk, explicitDemand: false));
+            (await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Bulk, explicitDemand: false)).ShouldBeTrue();
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.Equal(WorkLane.Bulk, Assert.Single(scheduler.Snapshot.Items, item => item.Id == child.Id).Lane);
+            ((scheduler.Snapshot.Items).Where(item => item.Id == child.Id).ShouldHaveSingleItem().Lane).ShouldBe(WorkLane.Bulk);
             _ = releaseBlocker.TrySetResult();
             _ = releaseChild.TrySetResult();
             scheduler.SetPaused(false);
-            Assert.Equal(WorkState.Done, (await child.Completion.WaitAsync(_ct)).State);
-            Assert.Equal(WorkState.Done, (await blocker.Completion.WaitAsync(_ct)).State);
+            ((await child.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+            ((await blocker.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
         }
         finally
         {
@@ -2218,14 +2216,14 @@ public sealed class EngineSchedulerTests
         try
         {
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.True(await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Interactive, explicitDemand: true));
+            (await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Interactive, explicitDemand: true)).ShouldBeTrue();
             await childStarted.Task.WaitAsync(_ct);
 
-            Assert.True(await scheduler.TryCancelAsync(parent.Id, origin: WorkCancellationOrigin.User));
+            (await scheduler.TryCancelAsync(parent.Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
             await parentCancelled.Task.WaitAsync(_ct);
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
-            Assert.False(parent.Completion.IsCompleted);
-            Assert.Equal(WorkLane.Bulk, Assert.Single(scheduler.Snapshot.Items, item => item.Id == child.Id).Lane);
+            (parent.Completion.IsCompleted).ShouldBeFalse();
+            ((scheduler.Snapshot.Items).Where(item => item.Id == child.Id).ShouldHaveSingleItem().Lane).ShouldBe(WorkLane.Bulk);
         }
         finally
         {
@@ -2261,8 +2259,8 @@ public sealed class EngineSchedulerTests
 
         scheduler.Reset();
 
-        Assert.Equal(WorkState.Superseded, (await parent.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Superseded, (await child.Completion.WaitAsync(_ct)).State);
+        ((await parent.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
+        ((await child.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Superseded);
     }
 
     [Fact]
@@ -2287,17 +2285,17 @@ public sealed class EngineSchedulerTests
             })) with
         { Automatic = true, AttachKey = "same-test", DependsOn = [prerequisite.Id] });
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.False(automatic.Completion.IsCompleted);
+        (automatic.Completion.IsCompleted).ShouldBeFalse();
 
         var attached = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Interactive,
             new DelegateWorkExecutor((_, _) => throw new InvalidOperationException("Attached work must not execute twice.")))
             with
         { AttachKey = "same-test" });
-        Assert.Equal(WorkState.Done, (await attached.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await automatic.Completion.WaitAsync(_ct)).State);
-        Assert.True(attached.Attached);
-        Assert.Equal(["build", "test"], order);
-        Assert.True(scheduler.Snapshot.Paused);
+        ((await attached.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await automatic.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (attached.Attached).ShouldBeTrue();
+        (order).ShouldBe(["build", "test"]);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
     }
 
     [Fact]
@@ -2330,17 +2328,17 @@ public sealed class EngineSchedulerTests
         try
         {
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.True(attached.Attached);
+            (attached.Attached).ShouldBeTrue();
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await attached.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await automatic.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(2, attempts);
-        Assert.True(scheduler.Snapshot.Paused);
+        ((await attached.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await automatic.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (attempts).ShouldBe(2);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
     }
 
     [Fact]
@@ -2356,9 +2354,9 @@ public sealed class EngineSchedulerTests
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { DependsOn = [prerequisite.Id] });
 
-        Assert.Equal(WorkState.Done, (await requested.Completion.WaitAsync(_ct)).State);
-        Assert.Equal(WorkState.Done, (await prerequisite.Completion.WaitAsync(_ct)).State);
-        Assert.True(scheduler.Snapshot.Paused);
+        ((await requested.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        ((await prerequisite.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
     }
 
     [Fact]
@@ -2371,10 +2369,10 @@ public sealed class EngineSchedulerTests
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
         { Automatic = true });
         await scheduler.SettledAsync().WaitAsync(_ct);
-        Assert.True(await scheduler.TryRunNextAsync(automatic.Id).WaitAsync(_ct));
+        (await scheduler.TryRunNextAsync(automatic.Id).WaitAsync(_ct)).ShouldBeTrue();
 
-        Assert.Equal(WorkState.Done, (await automatic.Completion.WaitAsync(_ct)).State);
-        Assert.True(scheduler.Snapshot.Paused);
+        ((await automatic.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
     }
 
     [Fact]
@@ -2394,11 +2392,11 @@ public sealed class EngineSchedulerTests
             })));
         _ = await first.Completion.WaitAsync(_ct);
         await scheduler.SettledAsync();
-        var firstItem = Assert.Single(scheduler.Snapshot.Items);
-        Assert.Equal(3, firstItem.Events.Count);
-        Assert.Equal("Enqueued", firstItem.Events[0].Text);
-        Assert.Equal("Done", firstItem.Events[^1].Text);
-        Assert.Equal(10, firstItem.EventsDropped);
+        var firstItem = (scheduler.Snapshot.Items).ShouldHaveSingleItem();
+        (firstItem.Events.Count).ShouldBe(3);
+        (firstItem.Events[0].Text).ShouldBe("Enqueued");
+        (firstItem.Events[^1].Text).ShouldBe("Done");
+        (firstItem.EventsDropped).ShouldBe(10);
 
         var second = scheduler.Submit(Request(WorkKind.Plan, WorkLane.Bulk,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
@@ -2406,9 +2404,9 @@ public sealed class EngineSchedulerTests
         await scheduler.SettledAsync();
 
         var snapshot = scheduler.Snapshot;
-        var item = Assert.Single(snapshot.Items);
-        Assert.Equal(second.Id, item.Id);
-        Assert.Equal(1, snapshot.FinishedDropped);
+        var item = (snapshot.Items).ShouldHaveSingleItem();
+        (item.Id).ShouldBe(second.Id);
+        (snapshot.FinishedDropped).ShouldBe(1);
     }
 
     private static WorkRequest Request(WorkKind kind, WorkLane lane, IWorkExecutor executor) =>

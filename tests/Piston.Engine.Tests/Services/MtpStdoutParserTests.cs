@@ -18,10 +18,10 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method (7ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal("Ns.Class.Method", result.FullyQualifiedName);
-        Assert.Equal(TestStatus.Passed, result.Status);
-        Assert.Equal(TimeSpan.FromMilliseconds(7), result.Duration);
+        (result).ShouldNotBeNull();
+        (result.FullyQualifiedName).ShouldBe("Ns.Class.Method");
+        (result.Status).ShouldBe(TestStatus.Passed);
+        (result.Duration).ShouldBe(TimeSpan.FromMilliseconds(7));
     }
 
     // ── Single failed test ─────────────────────────────────────────────────────
@@ -36,13 +36,13 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("  at Ns.Class.FailingTest() in Tests.cs:line 42");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal("Ns.Class.FailingTest", result.FullyQualifiedName);
-        Assert.Equal(TestStatus.Failed, result.Status);
-        Assert.Equal(TimeSpan.FromMilliseconds(12), result.Duration);
-        Assert.Equal("C:\\path\\to.dll", result.Source);
-        Assert.Contains("Expected true", result.ErrorMessage);
-        Assert.Contains("at Ns.Class.FailingTest", result.StackTrace);
+        (result).ShouldNotBeNull();
+        (result.FullyQualifiedName).ShouldBe("Ns.Class.FailingTest");
+        (result.Status).ShouldBe(TestStatus.Failed);
+        (result.Duration).ShouldBe(TimeSpan.FromMilliseconds(12));
+        (result.Source).ShouldBe("C:\\path\\to.dll");
+        (result.ErrorMessage).ShouldContain("Expected true");
+        (result.StackTrace).ShouldContain("at Ns.Class.FailingTest");
     }
 
     // ── Skipped test ───────────────────────────────────────────────────────────
@@ -54,8 +54,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("skipped Ns.Class.SkippedTest (0ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal(TestStatus.Skipped, result.Status);
+        (result).ShouldNotBeNull();
+        (result.Status).ShouldBe(TestStatus.Skipped);
     }
 
     // ── Duration variants ──────────────────────────────────────────────────────
@@ -68,7 +68,7 @@ public sealed class MtpStdoutParserTests
     public void ParseDuration_VariousFormats(string input, double expectedMs)
     {
         var duration = MtpStdoutParser.ParseDuration(input);
-        Assert.Equal(expectedMs, duration.TotalMilliseconds, precision: 1);
+        (duration.TotalMilliseconds).ShouldBe(expectedMs, 0.05);
     }
 
     // ── Source line ────────────────────────────────────────────────────────────
@@ -81,8 +81,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("  from C:\\repos\\project\\tests\\Tests.dll (net10.0|x64)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal("C:\\repos\\project\\tests\\Tests.dll", result.Source);
+        (result).ShouldNotBeNull();
+        (result.Source).ShouldBe("C:\\repos\\project\\tests\\Tests.dll");
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method (5ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Null(result.Source);
+        (result).ShouldNotBeNull();
+        (result.Source).ShouldBeNull();
     }
 
     // ── Multiple tests in sequence ─────────────────────────────────────────────
@@ -117,10 +117,10 @@ public sealed class MtpStdoutParserTests
             results.Add(last);
         }
 
-        Assert.Equal(3, results.Count);
-        Assert.Equal("Ns.Class.Test1", results[0].FullyQualifiedName);
-        Assert.Equal("Ns.Class.Test2", results[1].FullyQualifiedName);
-        Assert.Equal("Ns.Class.Test3", results[2].FullyQualifiedName);
+        (results.Count).ShouldBe(3);
+        (results[0].FullyQualifiedName).ShouldBe("Ns.Class.Test1");
+        (results[1].FullyQualifiedName).ShouldBe("Ns.Class.Test2");
+        (results[2].FullyQualifiedName).ShouldBe("Ns.Class.Test3");
     }
 
     // ── Second test returned when third header seen ────────────────────────────
@@ -132,8 +132,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.First (1ms)");
         var result = sut.ProcessLine("passed Ns.Class.Second (2ms)");
 
-        Assert.NotNull(result);
-        Assert.Equal("Ns.Class.First", result.FullyQualifiedName);
+        (result).ShouldNotBeNull();
+        (result.FullyQualifiedName).ShouldBe("Ns.Class.First");
     }
 
     // ── Flush returns null when nothing pending ────────────────────────────────
@@ -142,7 +142,7 @@ public sealed class MtpStdoutParserTests
     public void Flush_WhenNothingPending_ReturnsNull()
     {
         var sut = new MtpStdoutParser();
-        Assert.Null(sut.Flush());
+        (sut.Flush()).ShouldBeNull();
     }
 
     // ── Empty / blank lines ignored ────────────────────────────────────────────
@@ -156,8 +156,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method (7ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal("Ns.Class.Method", result.FullyQualifiedName);
+        (result).ShouldNotBeNull();
+        (result.FullyQualifiedName).ShouldBe("Ns.Class.Method");
     }
 
     // ── Multi-line stack trace ─────────────────────────────────────────────────
@@ -173,10 +173,10 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("  at Ns.Base.RunTest() in Base.cs:line 5");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Contains("Assert.Equal()", result.ErrorMessage);
-        Assert.Contains("at Ns.Class.ComplexFail", result.StackTrace);
-        Assert.Contains("at Ns.Base.RunTest", result.StackTrace);
+        (result).ShouldNotBeNull();
+        (result.ErrorMessage).ShouldContain("Assert.Equal()");
+        (result.StackTrace).ShouldContain("at Ns.Class.ComplexFail");
+        (result.StackTrace).ShouldContain("at Ns.Base.RunTest");
     }
 
     // ── Test name with parentheses ─────────────────────────────────────────────
@@ -189,10 +189,10 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method(42, \"hello\") (7ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
+        (result).ShouldNotBeNull();
         // FQN should include everything except the trailing duration-in-parens
-        Assert.StartsWith("Ns.Class.Method", result.FullyQualifiedName);
-        Assert.Equal(TestStatus.Passed, result.Status);
+        (result.FullyQualifiedName).ShouldStartsWith("Ns.Class.Method");
+        (result.Status).ShouldBe(TestStatus.Passed);
     }
 
     // ── Passed test has no error info ─────────────────────────────────────────
@@ -204,9 +204,9 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method (7ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Null(result.ErrorMessage);
-        Assert.Null(result.StackTrace);
+        (result).ShouldNotBeNull();
+        (result.ErrorMessage).ShouldBeNull();
+        (result.StackTrace).ShouldBeNull();
     }
 
     // ── Captured output ───────────────────────────────────────────────────────
@@ -225,12 +225,10 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("    to stderr");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal(
-            string.Join(Environment.NewLine, "first line", "", "  indented line"),
-            result.Output);
-        Assert.Equal("to stderr", result.ErrorOutput);
-        Assert.Null(result.ErrorMessage);
+        (result).ShouldNotBeNull();
+        (result.Output).ShouldBe(string.Join(Environment.NewLine, "first line", "", "  indented line"));
+        (result.ErrorOutput).ShouldBe("to stderr");
+        (result.ErrorMessage).ShouldBeNull();
     }
 
     [Fact]
@@ -245,12 +243,10 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("    passed Fake.Name (1ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Equal("Expected true but got false", result.ErrorMessage);
-        Assert.Equal("at Ns.Class.Fails() in Tests.cs:line 42", result.StackTrace);
-        Assert.Equal(
-            string.Join(Environment.NewLine, "at the start of output", "passed Fake.Name (1ms)"),
-            result.Output);
+        (result).ShouldNotBeNull();
+        (result.ErrorMessage).ShouldBe("Expected true but got false");
+        (result.StackTrace).ShouldBe("at Ns.Class.Fails() in Tests.cs:line 42");
+        (result.Output).ShouldBe(string.Join(Environment.NewLine, "at the start of output", "passed Fake.Name (1ms)"));
     }
 
     [Fact]
@@ -263,9 +259,9 @@ public sealed class MtpStdoutParserTests
         var first = sut.ProcessLine("passed Ns.Class.Second (1ms)");
         var second = sut.Flush();
 
-        Assert.Equal("from first", first?.Output);
-        Assert.NotNull(second);
-        Assert.Null(second.Output);
+        (first?.Output).ShouldBe("from first");
+        (second).ShouldNotBeNull();
+        (second.Output).ShouldBeNull();
     }
 
     [Fact]
@@ -278,7 +274,7 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("Test run summary: Passed!");
         var result = sut.Flush();
 
-        Assert.Equal("captured", result?.Output);
+        (result?.Output).ShouldBe("captured");
     }
 
     [Fact]
@@ -289,10 +285,10 @@ public sealed class MtpStdoutParserTests
         var completed = sut.ProcessLine("  1 file artifacts produced:");
         _ = sut.ProcessLine("- For test 'Ns.Class.Captures': /tmp/report with spaces.txt");
 
-        Assert.Equal("Ns.Class.Captures", completed?.FullyQualifiedName);
-        var attachment = Assert.Single(sut.Attachments);
-        Assert.Equal("Ns.Class.Captures", attachment.TestName);
-        Assert.Equal("/tmp/report with spaces.txt", attachment.Path);
+        (completed?.FullyQualifiedName).ShouldBe("Ns.Class.Captures");
+        var attachment = (sut.Attachments).ShouldHaveSingleItem();
+        (attachment.TestName).ShouldBe("Ns.Class.Captures");
+        (attachment.Path).ShouldBe("/tmp/report with spaces.txt");
     }
 
     [Theory]
@@ -304,18 +300,18 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Captures (1ms)");
         _ = sut.ProcessLine(heading);
         _ = sut.ProcessLine("    - For test 'Ns.Class.Captures': /tmp/not-an-artifact.txt");
-        Assert.Null(sut.ProcessLine("    In process file artifacts produced:"));
+        (sut.ProcessLine("    In process file artifacts produced:")).ShouldBeNull();
         _ = sut.ProcessLine("    still captured");
         var completed = sut.ProcessLine("  In process file artifacts produced:");
         _ = sut.ProcessLine("    - For test 'Ns.Class.Captures': /tmp/real-artifact.txt");
 
-        Assert.NotNull(completed);
+        (completed).ShouldNotBeNull();
         var expected = string.Join(Environment.NewLine,
             "- For test 'Ns.Class.Captures': /tmp/not-an-artifact.txt",
             "In process file artifacts produced:",
             "still captured");
-        Assert.Equal(expected, heading == "  Standard output" ? completed.Output : completed.ErrorOutput);
-        Assert.Equal("/tmp/real-artifact.txt", Assert.Single(sut.Attachments).Path);
+        (heading == "  Standard output" ? completed.Output : completed.ErrorOutput).ShouldBe(expected);
+        ((sut.Attachments).ShouldHaveSingleItem().Path).ShouldBe("/tmp/real-artifact.txt");
     }
 
     [Fact]
@@ -357,18 +353,18 @@ public sealed class MtpStdoutParserTests
         results.Add(sut.Flush());
         var parsed = results.OfType<MtpParsedResult>().ToList();
 
-        Assert.Equal(2, parsed.Count);
+        (parsed.Count).ShouldBe(2);
         var failed = parsed[0];
-        Assert.Equal("MtpOut.T.Fails", failed.FullyQualifiedName);
-        Assert.Contains("boom", failed.ErrorMessage);
-        Assert.Contains("at MtpOut.T.Fails()", failed.StackTrace);
-        Assert.Equal("before failing", failed.Output);
-        Assert.Equal("stderr detail", failed.ErrorOutput);
+        (failed.FullyQualifiedName).ShouldBe("MtpOut.T.Fails");
+        (failed.ErrorMessage).ShouldContain("boom");
+        (failed.StackTrace).ShouldContain("at MtpOut.T.Fails()");
+        (failed.Output).ShouldBe("before failing");
+        (failed.ErrorOutput).ShouldBe("stderr detail");
 
         var passed = parsed[1];
-        Assert.Equal("MtpOut.T.Passes", passed.FullyQualifiedName);
-        Assert.Equal(string.Join(Environment.NewLine, "helper line", "console line"), passed.Output);
-        Assert.Null(passed.ErrorOutput);
+        (passed.FullyQualifiedName).ShouldBe("MtpOut.T.Passes");
+        (passed.Output).ShouldBe(string.Join(Environment.NewLine, "helper line", "console line"));
+        (passed.ErrorOutput).ShouldBeNull();
     }
 
     [Fact]
@@ -385,13 +381,13 @@ public sealed class MtpStdoutParserTests
 
         var result = sut.Flush()!;
 
-        Assert.InRange(result.ErrorMessage!.Length, 1, limit);
-        Assert.StartsWith(new string('e', 100), result.ErrorMessage, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", result.ErrorMessage, StringComparison.Ordinal);
-        Assert.InRange(result.Output!.Length, 1, limit);
-        Assert.StartsWith(new string('a', 100), result.Output, StringComparison.Ordinal);
-        Assert.EndsWith(new string('z', 100), result.Output, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", result.Output, StringComparison.Ordinal);
+        (result.ErrorMessage!.Length).ShouldBeInRange(1, limit);
+        (result.ErrorMessage).StartsWith(new string('e', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (result.ErrorMessage).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        (result.Output!.Length).ShouldBeInRange(1, limit);
+        (result.Output).StartsWith(new string('a', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (result.Output).EndsWith(new string('z', 100), StringComparison.Ordinal).ShouldBeTrue();
+        (result.Output).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -412,11 +408,11 @@ public sealed class MtpStdoutParserTests
         for (var i = 0; i < iterations; i++)
         {
             Feed(sut);
-            Assert.Equal("x", sut.Flush()!.Output);
+            (sut.Flush()!.Output).ShouldBe("x");
         }
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.InRange(allocated, 0, iterations * 16 * 1024);
+        (allocated).ShouldBeInRange(0, iterations * 16 * 1024);
     }
 
     [Fact]
@@ -426,7 +422,7 @@ public sealed class MtpStdoutParserTests
         buffer.AppendLine("error");
         buffer.AppendLine(new string(' ', 10_000));
 
-        Assert.Equal("error", buffer.GetHeadValue());
+        (buffer.GetHeadValue()).ShouldBe("error");
     }
 
     // ── Target framework ───────────────────────────────────────────────────────
@@ -441,12 +437,12 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("  from /src/Multi/bin/Debug/net10.0/Multi.dll (net10.0|x64)");
         var second = sut.Flush();
 
-        Assert.NotNull(first);
-        Assert.NotNull(second);
-        Assert.Equal("net8.0", first.TargetFramework);
-        Assert.Equal("Ns.Class.Method [net8.0]", first.Key);
-        Assert.Equal("net10.0", second.TargetFramework);
-        Assert.Equal("Ns.Class.Method [net10.0]", second.Key);
+        (first).ShouldNotBeNull();
+        (second).ShouldNotBeNull();
+        (first.TargetFramework).ShouldBe("net8.0");
+        (first.Key).ShouldBe("Ns.Class.Method [net8.0]");
+        (second.TargetFramework).ShouldBe("net10.0");
+        (second.Key).ShouldBe("Ns.Class.Method [net10.0]");
     }
 
     [Fact]
@@ -456,8 +452,8 @@ public sealed class MtpStdoutParserTests
         _ = sut.ProcessLine("passed Ns.Class.Method (3ms)");
         var result = sut.Flush();
 
-        Assert.NotNull(result);
-        Assert.Null(result.TargetFramework);
-        Assert.Equal("Ns.Class.Method", result.Key);
+        (result).ShouldNotBeNull();
+        (result.TargetFramework).ShouldBeNull();
+        (result.Key).ShouldBe("Ns.Class.Method");
     }
 }

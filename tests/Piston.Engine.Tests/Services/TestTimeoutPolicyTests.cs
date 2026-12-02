@@ -13,8 +13,8 @@ public sealed class TestTimeoutPolicyTests
     {
         var policy = new TestTimeoutPolicy(() => TimeSpan.FromMinutes(2));
 
-        Assert.Equal(TimeSpan.FromMinutes(2), policy.Timeout);
-        Assert.Equal(TimeSpan.FromMinutes(1), policy.HangThreshold);
+        (policy.Timeout).ShouldBe(TimeSpan.FromMinutes(2));
+        (policy.HangThreshold).ShouldBe(TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -22,8 +22,8 @@ public sealed class TestTimeoutPolicyTests
     {
         var policy = new TestTimeoutPolicy(() => null);
 
-        Assert.Null(policy.Timeout);
-        Assert.Equal(TestTimeoutPolicy.DefaultHangThreshold, policy.HangThreshold);
+        (policy.Timeout).ShouldBeNull();
+        (policy.HangThreshold).ShouldBe(TestTimeoutPolicy.DefaultHangThreshold);
     }
 
     [Theory]
@@ -33,7 +33,7 @@ public sealed class TestTimeoutPolicyTests
     {
         var policy = new TestTimeoutPolicy(() => TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(seconds));
 
-        Assert.Equal(expected is { } s ? TimeSpan.FromSeconds(s) : null, policy.HangThreshold);
+        (policy.HangThreshold).ShouldBe(expected is { } s ? TimeSpan.FromSeconds(s) : null);
     }
 
     [Fact]
@@ -43,13 +43,13 @@ public sealed class TestTimeoutPolicyTests
         var policy = new TestTimeoutPolicy(() => current());
 
         current = () => TimeSpan.FromSeconds(10);
-        Assert.Equal(TimeSpan.FromSeconds(30), policy.Timeout);
+        (policy.Timeout).ShouldBe(TimeSpan.FromSeconds(30));
         policy.Refresh();
-        Assert.Equal(TimeSpan.FromSeconds(10), policy.Timeout);
+        (policy.Timeout).ShouldBe(TimeSpan.FromSeconds(10));
 
         current = () => throw new IOException("locked");
         policy.Refresh();
-        Assert.Equal(TimeSpan.FromSeconds(10), policy.Timeout);
+        (policy.Timeout).ShouldBe(TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -57,6 +57,6 @@ public sealed class TestTimeoutPolicyTests
     {
         var policy = new TestTimeoutPolicy(() => throw new IOException("locked"));
 
-        Assert.Equal(TestTimeoutPolicy.DefaultTimeout, policy.Timeout);
+        (policy.Timeout).ShouldBe(TestTimeoutPolicy.DefaultTimeout);
     }
 }

@@ -88,18 +88,17 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await scheduler.SettledAsync().WaitAsync(_ct);
         await orchestrator.StartAsync(_solution);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        var startup = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
-        Assert.True(await scheduler.TryRunNextAsync(startup.Id).WaitAsync(_ct));
+        var startup = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Startup" && item.State == WorkState.Held).ShouldHaveSingleItem();
+        (await scheduler.TryRunNextAsync(startup.Id).WaitAsync(_ct)).ShouldBeTrue();
         await WaitForAsync(() => scheduler.Snapshot.Items.Any(item =>
             item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Held));
-        var planning = Assert.Single(scheduler.Snapshot.Items, item =>
-            item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill");
-        Assert.True(await scheduler.TryCancelAsync(planning.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+        var planning = (scheduler.Snapshot.Items).Where(item =>
+            item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill").ShouldHaveSingleItem();
+        (await scheduler.TryCancelAsync(planning.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.DoesNotContain(scheduler.Snapshot.Items, item => item.Kind == WorkKind.MapCoverage);
-        Assert.Empty(_processor.Recorded);
+        (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.MapCoverage).ShouldBeFalse();
+        (_processor.Recorded).ShouldBeEmpty();
     }
 
     [Fact]
@@ -124,23 +123,26 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            var pass = Assert.Single(scheduler.Snapshot.Items, item =>
-                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
+            var pass = (scheduler.Snapshot.Items).Where(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
             orchestrator.Pause();
             await WaitForAsync(() => scheduler.Snapshot.Items.Any(item =>
                 item.Id == pass.Id && item.State == WorkState.Held));
-            Assert.True(await scheduler.TryRunNextAsync(pass.Id).WaitAsync(_ct));
+            (await scheduler.TryRunNextAsync(pass.Id).WaitAsync(_ct)).ShouldBeTrue();
             await WaitForAsync(() => _runner.ActiveCount == 1);
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.True(orchestrator.IsPaused);
-            Assert.Equal(2, _processor.Recorded.Count);
+            (orchestrator.IsPaused).ShouldBeTrue();
+            (_processor.Recorded.Count).ShouldBe(2);
             var measurements = scheduler.Snapshot.Items.Where(item =>
                 item.Kind == WorkKind.MapCoverage && item.Lane == WorkLane.Interactive).ToArray();
-            Assert.Equal(2, measurements.Length);
-            Assert.All(measurements, item => Assert.Equal(WorkState.Done, item.State));
+            (measurements.Length).ShouldBe(2);
+            foreach (var item in measurements)
+{
+    (item.State).ShouldBe(WorkState.Done);
+};
         }
         finally
         {
@@ -175,17 +177,19 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
                 && scheduler.Snapshot.Items.Any(item =>
                     item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill"
                     && item.Progress is { Done: 0, Total: 2 }));
-            var pass = Assert.Single(scheduler.Snapshot.Items, item =>
-                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
-            Assert.True(await scheduler.TryCancelAsync(pass.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+            var pass = (scheduler.Snapshot.Items).Where(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
+            (await scheduler.TryCancelAsync(pass.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
 
-            Assert.Equal(0, _runner.ActiveCount);
-            Assert.True(_runner.CancelledCount > 0);
-            Assert.Empty(_processor.Recorded);
-            Assert.All(scheduler.Snapshot.Items.Where(item => item.Kind == WorkKind.MapCoverage),
-                item => Assert.Equal(WorkState.Cancelled, item.State));
+            (_runner.ActiveCount).ShouldBe(0);
+            (_runner.CancelledCount > 0).ShouldBeTrue();
+            (_processor.Recorded).ShouldBeEmpty();
+            foreach (var item in scheduler.Snapshot.Items.Where(item => item.Kind == WorkKind.MapCoverage))
+{
+    (item.State).ShouldBe(WorkState.Cancelled);
+};
         }
         finally
         {
@@ -216,22 +220,22 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            var pass = Assert.Single(scheduler.Snapshot.Items, item =>
-                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
+            var pass = (scheduler.Snapshot.Items).Where(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
             orchestrator.Pause();
             await WaitForAsync(() => scheduler.Snapshot.Items.Any(item =>
                 item.Id == pass.Id && item.State == WorkState.Held));
-            Assert.Equal(0, _runner.ActiveCount);
-            Assert.True(_runner.CancelledCount > 0);
+            (_runner.ActiveCount).ShouldBe(0);
+            (_runner.CancelledCount > 0).ShouldBeTrue();
 
             orchestrator.Resume();
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            Assert.Contains(scheduler.Snapshot.Items, item =>
-                item.Id == pass.Id && item.State == WorkState.Running);
+            (scheduler.Snapshot.Items).Any(item =>
+                item.Id == pass.Id && item.State == WorkState.Running).ShouldBeTrue();
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(2, _processor.Recorded.Count);
+            (_processor.Recorded.Count).ShouldBe(2);
         }
         finally
         {
@@ -266,9 +270,9 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await scheduler.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.Equal(0, _runner.ActiveCount);
-            Assert.True(_runner.CancelledCount > 0);
-            Assert.Empty(_processor.Recorded);
+            (_runner.ActiveCount).ShouldBe(0);
+            (_runner.CancelledCount > 0).ShouldBeTrue();
+            (_processor.Recorded).ShouldBeEmpty();
         }
         finally
         {
@@ -302,8 +306,8 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await WaitForAsync(() => _runner.ActiveCount == 1);
             var reset = orchestrator.ResetAsync();
             await WaitForAsync(() => _runner.CancelledCount > 0);
-            Assert.False(reset.IsCompleted);
-            Assert.Empty(_processor.Recorded);
+            (reset.IsCompleted).ShouldBeFalse();
+            (_processor.Recorded).ShouldBeEmpty();
 
             _ = _runner.FinishCancellation.TrySetResult();
             await reset.WaitAsync(TimeSpan.FromSeconds(15), _ct);
@@ -311,7 +315,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(2, _processor.Recorded.Count);
+            (_processor.Recorded.Count).ShouldBe(2);
         }
         finally
         {
@@ -347,7 +351,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         orchestrator.StartBackfillDiscovery = () => { };
         _ = await orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(15), _ct);
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        _ = Assert.Single(_processor.Recorded);
+        _ = (_processor.Recorded).ShouldHaveSingleItem();
     }
 
     [Theory]
@@ -392,41 +396,51 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await WaitForAsync(() => scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.MapCoverage) == 6
                 && _runner.ActiveCount == expectedActive);
             var items = scheduler.Snapshot.Items.Where(item => item.Kind == WorkKind.MapCoverage).ToArray();
-            Assert.Equal(expectedActive, items.Count(item => item.State == WorkState.Running));
+            (items.Count(item => item.State == WorkState.Running)).ShouldBe(expectedActive);
             if (outputCase == "nested")
             {
-                Assert.Equal(1, _runner.ActiveFor(_projectA) + _runner.ActiveFor(_projectB));
-                Assert.Equal(1, _runner.ActiveFor(_projectC));
+                (_runner.ActiveFor(_projectA) + _runner.ActiveFor(_projectB)).ShouldBe(1);
+                (_runner.ActiveFor(_projectC)).ShouldBe(1);
             }
             else if (outputCase == "unknown")
             {
-                Assert.Equal(1, _runner.ActiveFor(_projectA));
-                Assert.Equal(0, _runner.ActiveFor(_projectB));
-                Assert.Equal(1, _runner.ActiveFor(_projectC));
+                (_runner.ActiveFor(_projectA)).ShouldBe(1);
+                (_runner.ActiveFor(_projectB)).ShouldBe(0);
+                (_runner.ActiveFor(_projectC)).ShouldBe(1);
             }
-            Assert.All(items, item => Assert.Equal("Backfill", item.Origin.Trigger));
-            Assert.All(items, item => Assert.Equal(SourceInputScope.ProjectClosureAlgorithm, item.InputStamp?.Fingerprint.Algorithm));
+            foreach (var item in items)
+{
+    (item.Origin.Trigger).ShouldBe("Backfill");
+};
+            foreach (var item in items)
+{
+    (item.InputStamp?.Fingerprint.Algorithm).ShouldBe(SourceInputScope.ProjectClosureAlgorithm);
+};
 
             var cancelled = items.First(item => item.State != WorkState.Running);
-            Assert.True(await scheduler.TryCancelAsync(cancelled.Id, origin: WorkCancellationOrigin.User));
+            (await scheduler.TryCancelAsync(cancelled.Id, origin: WorkCancellationOrigin.User)).ShouldBeTrue();
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.Equal(5, _processor.Recorded.Count);
-            Assert.DoesNotContain(_runner.Started, unit => unit.Filter == cancelled.Scope);
-            Assert.Equal(expectedActive, _runner.MaxActive);
-            Assert.All(_runner.ActiveSnapshots, active =>
-                Assert.InRange(active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectB), 0, 1));
+            (_processor.Recorded.Count).ShouldBe(5);
+            (_runner.Started).Any(unit => unit.Filter == cancelled.Scope).ShouldBeFalse();
+            (_runner.MaxActive).ShouldBe(expectedActive);
+            foreach (var active in _runner.ActiveSnapshots)
+{
+    (active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectB)).ShouldBeInRange(0, 1);
+};
             if (outputCase == "unknown")
             {
-                Assert.All(_runner.ActiveSnapshots, active =>
-                {
+                foreach (var active in _runner.ActiveSnapshots)
+{
+    {
                     if (active.GetValueOrDefault(_projectB) > 0)
                     {
-                        Assert.Equal(0, active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectC));
+                        (active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectC)).ShouldBe(0);
                     }
-                });
+                }
+};
             }
         }
         finally
@@ -461,13 +475,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => scheduler.Snapshot.Items.Count(item => item.Kind == WorkKind.MapCoverage) == 4
                 && _runner.ActiveCount == 1);
-            _ = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.MapCoverage && item.State == WorkState.Running);
+            _ = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.MapCoverage && item.State == WorkState.Running).ShouldHaveSingleItem();
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.Equal(4, _processor.Recorded.Count);
-            Assert.Equal(1, _runner.MaxActive);
+            (_processor.Recorded.Count).ShouldBe(4);
+            (_runner.MaxActive).ShouldBe(1);
         }
         finally
         {
@@ -506,9 +520,9 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await orchestrator.AwaitPipelinesDrainedAsync(_ct);
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.True(changed);
-        Assert.Empty(_processor.Recorded);
-        Assert.Empty(_store.GetUnits(_projectA, ImpactGranularity.Class));
+        (changed).ShouldBeTrue();
+        (_processor.Recorded).ShouldBeEmpty();
+        (_store.GetUnits(_projectA, ImpactGranularity.Class)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -548,11 +562,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
 
-            Assert.Empty(_processor.Recorded);
-            Assert.NotEmpty(progress);
-            Assert.All(progress, item => Assert.Equal(0, item.Completed));
-            Assert.Equal(WorkState.Superseded,
-                Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.MapCoverage).State);
+            (_processor.Recorded).ShouldBeEmpty();
+            (progress).ShouldNotBeEmpty();
+            foreach (var item in progress)
+{
+    (item.Completed).ShouldBe(0);
+};
+            ((scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.MapCoverage).ShouldHaveSingleItem().State).ShouldBe(WorkState.Superseded);
         }
         finally
         {
@@ -596,9 +612,9 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             var foreground = orchestrator.RequestRunAsync();
 
             await building.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.False(foreground.IsCompleted);
+            (foreground.IsCompleted).ShouldBeFalse();
             _ = release.TrySetResult();
-            Assert.Equal(TestRunStatus.Completed, (await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status);
+            ((await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status).ShouldBe(TestRunStatus.Completed);
         }
         finally
         {
@@ -640,10 +656,10 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             build.DuringBuild = () => building.TrySetResult();
             var foreground = orchestrator.RequestRunAsync();
 
-            Assert.False(building.Task.IsCompleted);
+            (building.Task.IsCompleted).ShouldBeFalse();
             _ = release.TrySetResult();
             await building.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(TestRunStatus.Completed, (await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status);
+            ((await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status).ShouldBe(TestRunStatus.Completed);
         }
         finally
         {
@@ -681,11 +697,11 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             var foreground = orchestrator.RequestRunAsync();
             await WaitForAsync(() => _runner.CancelledCount == 1
                 && scheduler.Snapshot.Items.Any(item => item.Kind == WorkKind.Build && item.State == WorkState.WaitingForResource));
-            Assert.False(building.Task.IsCompleted);
+            (building.Task.IsCompleted).ShouldBeFalse();
 
             _ = _runner.FinishCancellation.TrySetResult();
             await building.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(TestRunStatus.Completed, (await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status);
+            ((await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status).ShouldBe(TestRunStatus.Completed);
         }
         finally
         {
@@ -724,11 +740,11 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await WaitForAsync(() => _runner.CancelledCount == 1
                 && scheduler.Snapshot.Items.Any(item => item.Kind == WorkKind.TestProject
                     && item.Origin.Trigger == "Targeted" && item.State == WorkState.WaitingForResource));
-            Assert.Equal(BuildStatus.Skipped, _state.CurrentRun?.Build?.Status);
-            Assert.False(selected.IsCompleted);
+            (_state.CurrentRun?.Build?.Status).ShouldBe(BuildStatus.Skipped);
+            (selected.IsCompleted).ShouldBeFalse();
 
             _ = _runner.FinishCancellation.TrySetResult();
-            Assert.Equal(TestRunStatus.Completed, (await selected.WaitAsync(TimeSpan.FromSeconds(15), _ct)).Status);
+            ((await selected.WaitAsync(TimeSpan.FromSeconds(15), _ct)).Status).ShouldBe(TestRunStatus.Completed);
         }
         finally
         {
@@ -763,8 +779,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            var pass = Assert.Single(scheduler.Snapshot.Items,
-                item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
+            var pass = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
             var passTask = orchestrator.BackfillTask;
             var first = _runner.Started.First();
             _ = first.Release.TrySetResult();
@@ -774,21 +789,21 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await WaitForAsync(() => _runner.CancelledCount == 1
                 && scheduler.Snapshot.Items.Any(item => item.Kind == WorkKind.TestProject
                     && item.Origin.Trigger == "Targeted" && item.State == WorkState.WaitingForResource));
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Running);
-            Assert.False(selected.IsCompleted);
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Running).ShouldBeTrue();
+            (selected.IsCompleted).ShouldBeFalse();
 
             _ = _runner.FinishCancellation.TrySetResult();
-            Assert.Equal(TestRunStatus.Completed, (await selected.WaitAsync(TimeSpan.FromSeconds(15), _ct)).Status);
+            ((await selected.WaitAsync(TimeSpan.FromSeconds(15), _ct)).Status).ShouldBe(TestRunStatus.Completed);
             await WaitForAsync(() => _runner.Started.Count == 3 && _runner.ActiveCount == 1);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Running);
-            Assert.Equal(1, _runner.Started.Count(unit => unit.Filter == first.Filter));
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Running).ShouldBeTrue();
+            (_runner.Started.Count(unit => unit.Filter == first.Filter)).ShouldBe(1);
 
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await passTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Done);
-            Assert.True(_processor.Recorded.Count >= 2);
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Done).ShouldBeTrue();
+            (_processor.Recorded.Count >= 2).ShouldBeTrue();
         }
         finally
         {
@@ -822,8 +837,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            var pass = Assert.Single(scheduler.Snapshot.Items,
-                item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
+            var pass = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
             var passTask = orchestrator.BackfillTask;
             var building = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             build.DuringBuild = () => building.TrySetResult();
@@ -831,19 +845,19 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             var forced = orchestrator.RequestRunAsync();
             await WaitForAsync(() => _runner.CancelledCount > 0
                 && scheduler.Snapshot.Items.Any(item => item.Kind == WorkKind.Build && item.State == WorkState.WaitingForResource));
-            Assert.False(building.Task.IsCompleted);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Running);
+            (building.Task.IsCompleted).ShouldBeFalse();
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Running).ShouldBeTrue();
 
             _ = _runner.FinishCancellation.TrySetResult();
             await building.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(TestRunStatus.Completed, (await forced.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status);
+            ((await forced.WaitAsync(TimeSpan.FromSeconds(15), _ct))!.Status).ShouldBe(TestRunStatus.Completed);
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await passTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Done);
-            Assert.NotEmpty(_processor.Recorded);
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Done).ShouldBeTrue();
+            (_processor.Recorded).ShouldNotBeEmpty();
         }
         finally
         {
@@ -875,16 +889,15 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 1);
-            var pass = Assert.Single(scheduler.Snapshot.Items,
-                item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running);
+            var pass = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan && item.Origin.Trigger == "Backfill" && item.State == WorkState.Running).ShouldHaveSingleItem();
             var passTask = orchestrator.BackfillTask;
             orchestrator.Pause();
             await WaitForAsync(() => scheduler.Snapshot.Items.Any(item => item.Id == pass.Id && item.State == WorkState.Held));
 
             var selected = await orchestrator.RunSelectedAsync(new TestSelection(
                 [TestProjectNames.ProjectId(_root, _projectA)])).WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(TestRunStatus.Completed, selected.Status);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Held);
+            (selected.Status).ShouldBe(TestRunStatus.Completed);
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Held).ShouldBeTrue();
 
             orchestrator.Resume();
             await WaitForAsync(() => _runner.ActiveCount == 1);
@@ -892,7 +905,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             _runner.ReleaseAll();
             await passTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == pass.Id && item.State == WorkState.Done);
+            (scheduler.Snapshot.Items).Any(item => item.Id == pass.Id && item.State == WorkState.Done).ShouldBeTrue();
         }
         finally
         {
@@ -927,13 +940,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await orchestrator.StartAsync(_solution);
             await gate.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
             await WaitForAsync(() => _runner.Started.Any(unit => unit.Project == _projectB));
-            Assert.Equal(0, _runner.ActiveFor(_projectA));
-            Assert.Equal(1, _runner.ActiveFor(_projectB));
+            (_runner.ActiveFor(_projectA)).ShouldBe(0);
+            (_runner.ActiveFor(_projectB)).ShouldBe(1);
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             _ = gate.Release.TrySetResult();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(2, _processor.Recorded.Count);
+            (_processor.Recorded.Count).ShouldBe(2);
         }
         finally
         {
@@ -967,16 +980,16 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         {
             await orchestrator.StartAsync(_solution);
             await WaitForAsync(() => _runner.ActiveCount == 4 && _state.ImpactBackfill?.ActiveCount == 4);
-            Assert.Equal(4, _runner.ActiveFor(_projectA));
-            Assert.Equal(4, _state.ImpactBackfill!.ActiveCount);
+            (_runner.ActiveFor(_projectA)).ShouldBe(4);
+            (_state.ImpactBackfill!.ActiveCount).ShouldBe(4);
 
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.Equal(4, _processor.Recorded.Count);
-            Assert.Equal(4, _runner.MaxActive);
-            Assert.Null(_state.ImpactBackfill);
+            (_processor.Recorded.Count).ShouldBe(4);
+            (_runner.MaxActive).ShouldBe(4);
+            (_state.ImpactBackfill).ShouldBeNull();
         }
         finally
         {
@@ -1044,10 +1057,10 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await WaitForAsync(() => _runner.Completed.Count == 4);
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(2, _store.GetUnits(_projectA, ImpactGranularity.Class).Count);
-        Assert.Equal(2, _store.GetUnits(_projectB, ImpactGranularity.Class).Count);
+        (_store.GetUnits(_projectA, ImpactGranularity.Class).Count).ShouldBe(2);
+        (_store.GetUnits(_projectB, ImpactGranularity.Class).Count).ShouldBe(2);
         var executors = _store.GetTestsExecuting(sourceFile);
-        Assert.Equal(4, executors.Count);
+        (executors.Count).ShouldBe(4);
     }
 
     [Fact]
@@ -1138,7 +1151,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
                 await Task.Delay(10, _ct);
             }
 
-            Assert.Equal(2, runnerStub.Started.Count);
+            (runnerStub.Started.Count).ShouldBe(2);
             // Invalidate only projB's closure scope before both measurements commit.
             invalidateProjBClosure = true;
 
@@ -1147,15 +1160,15 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
             var attempts = observingStore.CommitAttempts.ToArray();
-            Assert.Equal(2, attempts.Length);
-            Assert.False(attempts[0].Published);
-            Assert.Equal([projA, projB], attempts[0].Projects);
-            Assert.True(attempts[1].Published);
-            Assert.Equal([projA], attempts[1].Projects);
+            (attempts.Length).ShouldBe(2);
+            (attempts[0].Published).ShouldBeFalse();
+            (attempts[0].Projects).ShouldBe([projA, projB]);
+            (attempts[1].Published).ShouldBeTrue();
+            (attempts[1].Projects).ShouldBe([projA]);
 
             // projA's closure stayed clean and must be committed; projB's stale measurement must be rejected.
-            _ = Assert.Single(_store.GetUnits(projA, ImpactGranularity.Class));
-            Assert.Empty(_store.GetUnits(projB, ImpactGranularity.Class));
+            _ = (_store.GetUnits(projA, ImpactGranularity.Class)).ShouldHaveSingleItem();
+            (_store.GetUnits(projB, ImpactGranularity.Class)).ShouldBeEmpty();
         }
         finally
         {
@@ -1240,11 +1253,14 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
                 && scheduler.Snapshot.Items.Count(item =>
                     item.Kind == WorkKind.MapCoverage && item.State == WorkState.Done) == 8);
 
-            Assert.NotNull(_state.ImpactBackfill);
-            Assert.Equal(0, _state.ImpactBackfill!.ActiveCount);
-            Assert.Equal(0, _state.ImpactBackfill.Completed);
-            Assert.Contains(observedProgress, item => item.ActiveCount > 0);
-            Assert.All(observedProgress, item => Assert.InRange(item.ActiveCount, 0, 2));
+            (_state.ImpactBackfill).ShouldNotBeNull();
+            (_state.ImpactBackfill!.ActiveCount).ShouldBe(0);
+            (_state.ImpactBackfill.Completed).ShouldBe(0);
+            (observedProgress).Any(item => item.ActiveCount > 0).ShouldBeTrue();
+            foreach (var item in observedProgress)
+{
+    (item.ActiveCount).ShouldBeInRange(0, 2);
+};
         }
         finally
         {
@@ -1252,10 +1268,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         }
 
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        Assert.Equal(8, _store.GetUnits(_projectA, ImpactGranularity.Class).Count);
-        Assert.Null(_state.ImpactBackfill);
-        Assert.All(observedProgress, item => Assert.InRange(item.ActiveCount, 0, 2));
-        Assert.Contains(observedProgress, item => item.Completed == 8 && item.Total == 8 && item.ActiveCount == 0);
+        (_store.GetUnits(_projectA, ImpactGranularity.Class).Count).ShouldBe(8);
+        (_state.ImpactBackfill).ShouldBeNull();
+        foreach (var item in observedProgress)
+{
+    (item.ActiveCount).ShouldBeInRange(0, 2);
+};
+        (observedProgress).Any(item => item.Completed == 8 && item.Total == 8 && item.ActiveCount == 0).ShouldBeTrue();
     }
 
     [Fact]
@@ -1319,7 +1338,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             await WaitForAsync(() => _runner.Completed.Count == 8 && processor.PreparedCount == 4);
             // Give any unbounded worker a brief window to prove no 5th preparation starts while commit is blocked.
             await Task.Delay(100, _ct);
-            Assert.Equal(4, processor.PreparedCount);
+            (processor.PreparedCount).ShouldBe(4);
         }
         finally
         {
@@ -1327,8 +1346,8 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         }
 
         await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        Assert.Equal(8, processor.PreparedCount);
-        Assert.Equal(8, _store.GetUnits(_projectA, ImpactGranularity.Class).Count);
+        (processor.PreparedCount).ShouldBe(8);
+        (_store.GetUnits(_projectA, ImpactGranularity.Class).Count).ShouldBe(8);
     }
 
     [Fact]
@@ -1349,30 +1368,38 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
 
         await StartAsync();
         await WaitForAsync(() => _runner.ActiveCount == 3 && _runner.Started.Count == 3);
-        Assert.Equal(3, _runner.Started.Count);
-        Assert.Empty(_processor.Recorded);
+        (_runner.Started.Count).ShouldBe(3);
+        (_processor.Recorded).ShouldBeEmpty();
 
         _runner.BlockUnits = false;
         _runner.ReleaseAll();
         await WaitForAsync(() => _processor.Recorded.Count == 8);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(3, _runner.MaxActive);
-        Assert.Equal(3, _store.GetUnits(_projectA, ImpactGranularity.Class).Count);
-        Assert.Equal(3, _store.GetUnits(_projectB, ImpactGranularity.Class).Count);
-        Assert.Equal(2, _store.GetUnits(_projectC, ImpactGranularity.Class).Count);
-        Assert.Equal(1, _runner.MaxActiveFor(_projectA));
-        Assert.Equal(1, _runner.MaxActiveFor(_projectB));
-        Assert.Equal(1, _runner.MaxActiveFor(_projectC));
-        Assert.All(_runner.Started, unit => Assert.True(unit.Callbacks.ReuseDiscovery));
-        Assert.All(_runner.Started, unit =>
-        {
-            Assert.Equal("Backfill", unit.Callbacks.Origin.Trigger);
-            Assert.Equal(_state.LastRun?.RunId, unit.Callbacks.Origin.RunId);
-        });
-        Assert.All(progress, item => Assert.InRange(item.Completed, 0, item.Total));
-        Assert.Contains(progress, item => item.Completed == 8 && item.Total == 8);
-        Assert.Null(_state.ImpactBackfill);
+        (_runner.MaxActive).ShouldBe(3);
+        (_store.GetUnits(_projectA, ImpactGranularity.Class).Count).ShouldBe(3);
+        (_store.GetUnits(_projectB, ImpactGranularity.Class).Count).ShouldBe(3);
+        (_store.GetUnits(_projectC, ImpactGranularity.Class).Count).ShouldBe(2);
+        (_runner.MaxActiveFor(_projectA)).ShouldBe(1);
+        (_runner.MaxActiveFor(_projectB)).ShouldBe(1);
+        (_runner.MaxActiveFor(_projectC)).ShouldBe(1);
+        foreach (var unit in _runner.Started)
+{
+    (unit.Callbacks.ReuseDiscovery).ShouldBeTrue();
+};
+        foreach (var unit in _runner.Started)
+{
+    {
+            (unit.Callbacks.Origin.Trigger).ShouldBe("Backfill");
+            (unit.Callbacks.Origin.RunId).ShouldBe(_state.LastRun?.RunId);
+        }
+};
+        foreach (var item in progress)
+{
+    (item.Completed).ShouldBeInRange(0, item.Total);
+};
+        (progress).Any(item => item.Completed == 8 && item.Total == 8).ShouldBeTrue();
+        (_state.ImpactBackfill).ShouldBeNull();
     }
 
     [Fact]
@@ -1385,22 +1412,25 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(_projectB) && _processor.Recorded.Count == 1);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[_projectA].Status);
-        Assert.Equal(CoverageCollectionStatus.Unavailable, _state.ProjectCoverage[_projectB].Status);
-        Assert.Equal(_state.LastRun!.RunId, _state.ProjectCoverage[_projectB].RunId);
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun.Status);
-        Assert.Equal(2, _state.LastRun.Tests.Count());
-        Assert.All(_state.LastRun.Tests, test => Assert.Equal(TestStatus.Passed, test.Status));
-        Assert.Equal([_projectA], _processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.ProjectPath));
-        Assert.DoesNotContain(_runner.Started, unit => unit.Project == _projectB);
+        (_state.ProjectCoverage[_projectA].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[_projectB].Status).ShouldBe(CoverageCollectionStatus.Unavailable);
+        (_state.ProjectCoverage[_projectB].RunId).ShouldBe(_state.LastRun!.RunId);
+        (_state.LastRun.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.LastRun.Tests.Count()).ShouldBe(2);
+        foreach (var test in _state.LastRun.Tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
+        (_processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.ProjectPath)).ShouldBe([_projectA]);
+        (_runner.Started).Any(unit => unit.Project == _projectB).ShouldBeFalse();
 
         _ = _runner.ProjectsWithoutCoverage.Remove(_projectB);
         var recovered = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(15), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[_projectB].Status);
-        Assert.Equal(recovered!.RunId, _state.ProjectCoverage[_projectB].RunId);
-        Assert.Contains(_processor.Recorded.SelectMany(record => record.Units), unit => unit.ProjectPath == _projectB);
+        (_state.ProjectCoverage[_projectB].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[_projectB].RunId).ShouldBe(recovered!.RunId);
+        (_processor.Recorded.SelectMany(record => record.Units)).Any(unit => unit.ProjectPath == _projectB).ShouldBeTrue();
     }
 
     [Fact]
@@ -1417,16 +1447,16 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         _orchestrator.BackfillGranularity = null;
         var foreground = _orchestrator.RequestRunAsync();
         await WaitForAsync(() => _runner.CancelledCount == 3);
-        Assert.False(foreground.IsCompleted);
-        Assert.Equal(3, _runner.Started.Count);
+        (foreground.IsCompleted).ShouldBeFalse();
+        (_runner.Started.Count).ShouldBe(3);
 
         _runner.FinishCancellation.SetResult();
         var result = await foreground.WaitAsync(TimeSpan.FromSeconds(15), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, result!.Status);
-        Assert.Empty(_processor.Recorded);
-        Assert.Empty(_state.ProjectResourceWaits);
+        (result!.Status).ShouldBe(TestRunStatus.Completed);
+        (_processor.Recorded).ShouldBeEmpty();
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
     }
 
     [Fact]
@@ -1440,16 +1470,16 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await StartAsync();
         await WaitForAsync(() => _runner.Started.Any(unit => unit.Project == _projectA)
             && _runner.Started.Any(unit => unit.Project == _projectB));
-        Assert.Equal(1, _runner.ActiveFor(_projectA));
-        Assert.Equal(1, _runner.ActiveFor(_projectB));
+        (_runner.ActiveFor(_projectA)).ShouldBe(1);
+        (_runner.ActiveFor(_projectB)).ShouldBe(1);
 
         _runner.BlockUnits = false;
         _runner.ReleaseAll();
         await WaitForAsync(() => _processor.Recorded.Count == 6);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(1, _runner.MaxActiveFor(_projectA));
-        Assert.Equal(2, _runner.MaxActive);
+        (_runner.MaxActiveFor(_projectA)).ShouldBe(1);
+        (_runner.MaxActive).ShouldBe(2);
     }
 
     [Theory]
@@ -1472,16 +1502,18 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
 
         await StartAsync();
         await WaitForAsync(() => _runner.Started.Count == 2);
-        Assert.Equal(1, _runner.ActiveFor(_projectA) + _runner.ActiveFor(_projectB));
-        Assert.Equal(1, _runner.ActiveFor(_projectC));
+        (_runner.ActiveFor(_projectA) + _runner.ActiveFor(_projectB)).ShouldBe(1);
+        (_runner.ActiveFor(_projectC)).ShouldBe(1);
 
         _runner.BlockUnits = false;
         _runner.ReleaseAll();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        Assert.Equal(6, _processor.Recorded.Count);
-        Assert.Equal(2, _runner.MaxActive);
-        Assert.All(_runner.ActiveSnapshots, active =>
-            Assert.InRange(active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectB), 0, 1));
+        (_processor.Recorded.Count).ShouldBe(6);
+        (_runner.MaxActive).ShouldBe(2);
+        foreach (var active in _runner.ActiveSnapshots)
+{
+    (active.GetValueOrDefault(_projectA) + active.GetValueOrDefault(_projectB)).ShouldBeInRange(0, 1);
+};
     }
 
     [Fact]
@@ -1494,13 +1526,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
 
         await StartAsync();
         await WaitForAsync(() => _runner.Started.Count == 1);
-        Assert.Equal(1, _runner.ActiveCount);
+        (_runner.ActiveCount).ShouldBe(1);
 
         _runner.BlockUnits = false;
         _runner.ReleaseAll();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        Assert.Equal(4, _processor.Recorded.Count);
-        Assert.Equal(1, _runner.MaxActive);
+        (_processor.Recorded.Count).ShouldBe(4);
+        (_runner.MaxActive).ShouldBe(1);
     }
 
     [Theory]
@@ -1533,13 +1565,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await StartAsync();
         await WaitForAsync(() => _runner.Started.Count >= 1);
         await Task.Delay(100, _ct);
-        _ = Assert.Single(_runner.Started);
+        _ = (_runner.Started).ShouldHaveSingleItem();
         _runner.BlockUnits = false;
         _runner.ReleaseAll();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(4, _processor.Recorded.Count);
-        Assert.Equal(1, _runner.MaxActive);
+        (_processor.Recorded.Count).ShouldBe(4);
+        (_runner.MaxActive).ShouldBe(1);
     }
 
     [Fact]
@@ -1557,21 +1589,21 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         waiting.Callbacks.OnProjectWaiting!(_projectA, new TestResourceWait(
             TestResourceWaitState.Waiting, ["port:5432"], false, [], 0, now, null));
-        Assert.Equal(ProjectRunStatus.WaitingForResources, _state.ProjectStatuses[_projectA]);
+        (_state.ProjectStatuses[_projectA]).ShouldBe(ProjectRunStatus.WaitingForResources);
 
         running.Release.SetResult();
         await WaitForAsync(() => _runner.Completed.Contains(running.Filter));
-        Assert.Equal(ProjectRunStatus.WaitingForResources, _state.ProjectStatuses[_projectA]);
-        Assert.True(_state.ProjectResourceWaits.ContainsKey(_projectA));
+        (_state.ProjectStatuses[_projectA]).ShouldBe(ProjectRunStatus.WaitingForResources);
+        (_state.ProjectResourceWaits.ContainsKey(_projectA)).ShouldBeTrue();
 
         waiting.Callbacks.OnProjectStarted!(_projectA);
-        Assert.Equal(ProjectRunStatus.Running, _state.ProjectStatuses[_projectA]);
-        Assert.Empty(_state.ProjectResourceWaits);
+        (_state.ProjectStatuses[_projectA]).ShouldBe(ProjectRunStatus.Running);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
         waiting.Release.SetResult();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(ProjectRunStatus.Completed, _state.ProjectStatuses[_projectA]);
-        Assert.Empty(_state.ProjectResourceWaits);
+        (_state.ProjectStatuses[_projectA]).ShouldBe(ProjectRunStatus.Completed);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
     }
 
     [Fact]
@@ -1589,7 +1621,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
 
         displayed.Release.SetResult();
         await WaitForAsync(() => _state.ImpactBackfill is { Completed: 1 });
-        Assert.Equal(other.Project, _state.ImpactBackfill!.ProjectPath);
+        (_state.ImpactBackfill!.ProjectPath).ShouldBe(other.Project);
 
         other.Release.SetResult();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
@@ -1628,17 +1660,17 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
                 })));
             await foregroundStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-            Assert.NotNull(_state.ImpactBackfill);
-            Assert.Null(_state.ImpactBackfill.CurrentUnit);
-            Assert.Null(_state.ImpactBackfill.ProjectPath);
+            (_state.ImpactBackfill).ShouldNotBeNull();
+            (_state.ImpactBackfill.CurrentUnit).ShouldBeNull();
+            (_state.ImpactBackfill.ProjectPath).ShouldBeNull();
 
             _ = releaseForeground.TrySetResult();
-            Assert.Equal(WorkState.Done, (await foreground.Completion.WaitAsync(_ct)).State);
+            ((await foreground.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
             await WaitForAsync(() => _runner.Started.Count == 2 && _state.ImpactBackfill?.ProjectPath == _projectA);
             _runner.BlockUnits = false;
             _runner.ReleaseAll();
             await orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            _ = Assert.Single(_processor.Recorded);
+            _ = (_processor.Recorded).ShouldHaveSingleItem();
         }
         finally
         {
@@ -1659,13 +1691,13 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await StartAsync();
         await WaitForAsync(() => _runner.Started.Count == 6 && _processor.Recorded.Count == 4);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
-        Assert.Equal(4, _processor.Recorded.Count);
+        (_processor.Recorded.Count).ShouldBe(4);
 
         _ = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(15), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(6, _runner.Started.Count);
-        Assert.Equal(4, _processor.Recorded.Count);
+        (_runner.Started.Count).ShouldBe(6);
+        (_processor.Recorded.Count).ShouldBe(4);
     }
 
     [Fact]
@@ -1685,8 +1717,8 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         await WaitForAsync(() => _runner.CancelledCount == 3);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(15), _ct);
 
-        Assert.Equal(3, _runner.Started.Count);
-        Assert.Empty(_processor.Recorded);
+        (_runner.Started.Count).ShouldBe(3);
+        (_processor.Recorded).ShouldBeEmpty();
     }
 
     private async Task StartAsync()
@@ -1703,8 +1735,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (!condition())
         {
-            Assert.True(DateTime.UtcNow < deadline,
-                $"Condition was not met. Run={_state.LastRun?.Status}/{_state.LastRun?.Freshness}; " +
+            (DateTime.UtcNow < deadline).ShouldBeTrue($"Condition was not met. Run={_state.LastRun?.Status}/{_state.LastRun?.Freshness}; " +
                 $"backfill={_orchestrator.BackfillTask.Status}; started={_runner.Started.Count}; active={_runner.ActiveCount}; " +
                 $"recorded={_processor.Recorded.Count}; " +
                 $"suites={string.Join(", ", _state.TestSuites.Select(suite => $"{suite.Name}/{suite.ProjectId}/{suite.Tests.Count}"))}");
@@ -1855,7 +1886,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
             ProjectTestRequest request, Action<IReadOnlyList<TestSuite>>? onProgress, CancellationToken ct)
         {
             var result = await runner.RunTestsAsync(solution, [request.ProjectPath], request.Filter, request.CollectCoverage, onProgress, ct);
-            return Assert.Single(result.Projects);
+            return (result.Projects).ShouldHaveSingleItem();
         }
     }
 
@@ -1927,7 +1958,7 @@ public sealed class OrchestratorParallelBackfillTests : IDisposable
                 { Projects = results };
             }
 
-            var project = Assert.Single(testProjectPaths!);
+            var project = (testProjectPaths!).ShouldHaveSingleItem();
             var control = new UnitControl(project, filter, callbacks);
             lock (_gate)
             {

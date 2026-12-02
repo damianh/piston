@@ -29,22 +29,22 @@ public sealed class OrchestratorPauseTests
 
         orchestrator.Pause();
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        Assert.True(scheduler.Snapshot.Paused);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
         var automatic = scheduler.Submit(new WorkRequest(WorkKind.TestProject, WorkLane.Bulk, workspace,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask))
         { Automatic = true });
         var requested = scheduler.Submit(new WorkRequest(WorkKind.TestProject, WorkLane.Interactive, workspace,
             new DelegateWorkExecutor((_, _) => Task.CompletedTask)));
 
-        Assert.Equal(WorkState.Done, (await requested.Completion.WaitAsync(Timeout, _ct)).State);
+        ((await requested.Completion.WaitAsync(Timeout, _ct)).State).ShouldBe(WorkState.Done);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        Assert.Equal(WorkState.Held, Assert.Single(scheduler.Snapshot.Items, item => item.Id == automatic.Id).State);
-        Assert.False(automatic.Completion.IsCompleted);
+        ((scheduler.Snapshot.Items).Where(item => item.Id == automatic.Id).ShouldHaveSingleItem().State).ShouldBe(WorkState.Held);
+        (automatic.Completion.IsCompleted).ShouldBeFalse();
 
         orchestrator.Resume();
-        Assert.Equal(WorkState.Done, (await automatic.Completion.WaitAsync(Timeout, _ct)).State);
+        ((await automatic.Completion.WaitAsync(Timeout, _ct)).State).ShouldBe(WorkState.Done);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        Assert.False(scheduler.Snapshot.Paused);
+        (scheduler.Snapshot.Paused).ShouldBeFalse();
     }
 
     [Fact]
@@ -63,10 +63,9 @@ public sealed class OrchestratorPauseTests
         var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.True(scheduler.Snapshot.Paused);
-        Assert.Contains(scheduler.Snapshot.Items,
-            item => item.Kind == WorkKind.Publish && item.Origin.RunId == run.RunId && item.State == WorkState.Done);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (scheduler.Snapshot.Paused).ShouldBeTrue();
+        (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.Publish && item.Origin.RunId == run.RunId && item.State == WorkState.Done).ShouldBeTrue();
     }
 
     [Theory]
@@ -86,20 +85,20 @@ public sealed class OrchestratorPauseTests
         if (scheduler is not null)
         {
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-                && item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
+            (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.Plan
+                && item.Origin.Trigger == "Startup" && item.State == WorkState.Held).ShouldBeTrue();
         }
 
-        Assert.Null(state.CurrentRun);
-        Assert.Empty(state.RecentRuns);
+        (state.CurrentRun).ShouldBeNull();
+        (state.RecentRuns).ShouldBeEmpty();
         orchestrator.Resume();
 
         var run = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Completed);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        _ = Assert.Single(state.RecentRuns);
-        Assert.False(state.IsPaused);
-        Assert.True(run.IsFullScope);
+        _ = (state.RecentRuns).ShouldHaveSingleItem();
+        (state.IsPaused).ShouldBeFalse();
+        (run.IsFullScope).ShouldBeTrue();
     }
 
     [Fact]
@@ -115,16 +114,15 @@ public sealed class OrchestratorPauseTests
         await orchestrator.StartAsync(Solution);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
 
-        var startup = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "Startup" && item.Kind == WorkKind.Plan);
-        Assert.Equal(WorkState.Held, startup.State);
+        var startup = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "Startup" && item.Kind == WorkKind.Plan).ShouldHaveSingleItem();
+        (startup.State).ShouldBe(WorkState.Held);
         var drained = orchestrator.AwaitPipelinesDrainedAsync(_ct);
-        Assert.False(drained.IsCompleted);
+        (drained.IsCompleted).ShouldBeFalse();
 
         scheduler.SetPaused(false);
         await drained.WaitAsync(Timeout, _ct);
-        Assert.Equal(TestRunStatus.Completed, state.LastRun?.Status);
-        Assert.Equal(TestRunTrigger.Startup, state.LastRun?.Trigger);
+        (state.LastRun?.Status).ShouldBe(TestRunStatus.Completed);
+        (state.LastRun?.Trigger).ShouldBe(TestRunTrigger.Startup);
     }
 
     [Fact]
@@ -142,10 +140,10 @@ public sealed class OrchestratorPauseTests
 
         await orchestrator.DisposeAsync().AsTask().WaitAsync(Timeout, _ct);
 
-        var startup = Assert.Single(state.RecentRuns);
-        Assert.Equal(TestRunTrigger.Startup, startup.Trigger);
-        Assert.Equal(TestRunStatus.Cancelled, startup.Status);
-        Assert.Null(state.CurrentRun);
+        var startup = (state.RecentRuns).ShouldHaveSingleItem();
+        (startup.Trigger).ShouldBe(TestRunTrigger.Startup);
+        (startup.Status).ShouldBe(TestRunStatus.Cancelled);
+        (state.CurrentRun).ShouldBeNull();
     }
 
     [Fact]
@@ -160,18 +158,16 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         await orchestrator.StartAsync(Solution);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var startup = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
+        var startup = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held).ShouldHaveSingleItem();
 
-        Assert.True(await scheduler.TryCancelAsync(startup.Id, origin: WorkCancellationOrigin.User).WaitAsync(Timeout, _ct));
+        (await scheduler.TryCancelAsync(startup.Id, origin: WorkCancellationOrigin.User).WaitAsync(Timeout, _ct)).ShouldBeTrue();
         orchestrator.Resume();
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        Assert.DoesNotContain(state.RecentRuns,
-            run => run.Trigger == TestRunTrigger.Startup && run.Status == TestRunStatus.Completed);
-        Assert.DoesNotContain(scheduler.Snapshot.Items, item => item.Id != startup.Id
+        (state.RecentRuns).Any(run => run.Trigger == TestRunTrigger.Startup && run.Status == TestRunStatus.Completed).ShouldBeFalse();
+        (scheduler.Snapshot.Items).Any(item => item.Id != startup.Id
             && item.Origin.Trigger == "Startup" && item.Kind == WorkKind.Plan
-            && item.State is not (WorkState.Done or WorkState.Cancelled or WorkState.Superseded));
+            && item.State is not (WorkState.Done or WorkState.Cancelled or WorkState.Superseded)).ShouldBeFalse();
     }
 
     [Fact]
@@ -186,17 +182,16 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         await orchestrator.StartAsync(Solution);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var startup = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
+        var startup = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held).ShouldHaveSingleItem();
 
-        Assert.True(await scheduler.TryRunNextAsync(startup.Id).WaitAsync(Timeout, _ct));
+        (await scheduler.TryRunNextAsync(startup.Id).WaitAsync(Timeout, _ct)).ShouldBeTrue();
         var run = await WaitForRunAsync(state,
             entry => entry.Trigger == TestRunTrigger.Startup && entry.Status == TestRunStatus.Completed);
-        Assert.True(state.IsPaused);
-        Assert.True(run.IsFullScope);
+        (state.IsPaused).ShouldBeTrue();
+        (run.IsFullScope).ShouldBeTrue();
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        _ = Assert.Single(state.RecentRuns);
+        _ = (state.RecentRuns).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -211,19 +206,17 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         await orchestrator.StartAsync(Solution);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var startup = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
+        var startup = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "Startup" && item.State == WorkState.Held).ShouldHaveSingleItem();
 
         var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.Equal(WorkState.Cancelled,
-            Assert.Single(scheduler.Snapshot.Items, item => item.Id == startup.Id).State);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        ((scheduler.Snapshot.Items).Where(item => item.Id == startup.Id).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
 
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        Assert.DoesNotContain(state.RecentRuns, entry => entry.Trigger == TestRunTrigger.Startup);
-        Assert.Equal(run.RunId, state.LastRun?.RunId);
+        (state.RecentRuns).Any(entry => entry.Trigger == TestRunTrigger.Startup).ShouldBeFalse();
+        (state.LastRun?.RunId).ShouldBe(run.RunId);
     }
 
     [Fact]
@@ -241,10 +234,10 @@ public sealed class OrchestratorPauseTests
         watcher.Raise("/fake/A.cs");
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
 
-        Assert.Equal(PistonPhase.Idle, state.Phase);
-        Assert.Equal(runs, state.RecentRuns);
-        Assert.Null(state.CurrentRun);
-        Assert.Null(state.LastFileChangeTime);
+        (state.Phase).ShouldBe(PistonPhase.Idle);
+        (state.RecentRuns).ShouldBe(runs);
+        (state.CurrentRun).ShouldBeNull();
+        (state.LastFileChangeTime).ShouldBeNull();
     }
 
     [Fact]
@@ -260,9 +253,9 @@ public sealed class OrchestratorPauseTests
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
 
-        Assert.Equal(PistonPhase.Idle, state.Phase);
-        Assert.Null(state.CurrentRun);
-        Assert.Empty(state.RecentRuns);
+        (state.Phase).ShouldBe(PistonPhase.Idle);
+        (state.CurrentRun).ShouldBeNull();
+        (state.RecentRuns).ShouldBeEmpty();
     }
 
     [Theory]
@@ -289,26 +282,26 @@ public sealed class OrchestratorPauseTests
         {
             await started.Task.WaitAsync(Timeout, _ct);
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            var admission = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null);
+            var admission = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan
+                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null).ShouldHaveSingleItem();
             var runId = state.CurrentRun!.RunId;
             orchestrator.Pause();
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Count(item =>
                 item.Kind == (blockBuild ? WorkKind.Build : WorkKind.TestProject)
                 && item.State == WorkState.Held) == (blockBuild ? 1 : projects.Length));
-            Assert.True(state.IsPaused);
-            Assert.Equal(runId, state.CurrentRun?.RunId);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == admission.Id && item.State == WorkState.Running);
+            (state.IsPaused).ShouldBeTrue();
+            (state.CurrentRun?.RunId).ShouldBe(runId);
+            (scheduler.Snapshot.Items).Any(item => item.Id == admission.Id && item.State == WorkState.Running).ShouldBeTrue();
 
             _ = gate.TrySetResult();
             if (runNext)
             {
                 var heldProjects = scheduler.Snapshot.Items
                     .Where(item => item.Kind == WorkKind.TestProject && item.State == WorkState.Held).ToArray();
-                Assert.Equal(projects.Length, heldProjects.Length);
+                (heldProjects.Length).ShouldBe(projects.Length);
                 foreach (var item in heldProjects)
                 {
-                    Assert.True(await scheduler.TryRunNextAsync(item.Id).WaitAsync(Timeout, _ct));
+                    (await scheduler.TryRunNextAsync(item.Id).WaitAsync(Timeout, _ct)).ShouldBeTrue();
                 }
             }
             else
@@ -321,15 +314,13 @@ public sealed class OrchestratorPauseTests
                     && r.RunId == runId);
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Any(item =>
                 item.Id == admission.Id && item.State == WorkState.Done));
-            Assert.Equal(runNext, state.IsPaused);
-            Assert.Equal(2, run.Tests.Count());
-            Assert.Equal(projects.Order(StringComparer.Ordinal),
-                strategy.Executed.TakeLast(projects.Length).Order(StringComparer.Ordinal));
-            Assert.Contains(scheduler.Snapshot.Items,
-                item => item.Kind == WorkKind.Publish && item.Origin.RunId == run.RunId && item.State == WorkState.Done);
-            Assert.Contains(scheduler.Snapshot.Items, item => item.Id == admission.Id && item.State == WorkState.Done);
-            Assert.DoesNotContain(state.RecentRuns, r => r.Trigger == TestRunTrigger.Startup
-                && r.Status == TestRunStatus.Cancelled);
+            (state.IsPaused).ShouldBe(runNext);
+            (run.Tests.Count()).ShouldBe(2);
+            (strategy.Executed.TakeLast(projects.Length).Order(StringComparer.Ordinal)).ShouldBe(projects.Order(StringComparer.Ordinal));
+            (scheduler.Snapshot.Items).Any(item => item.Kind == WorkKind.Publish && item.Origin.RunId == run.RunId && item.State == WorkState.Done).ShouldBeTrue();
+            (scheduler.Snapshot.Items).Any(item => item.Id == admission.Id && item.State == WorkState.Done).ShouldBeTrue();
+            (state.RecentRuns).Any(r => r.Trigger == TestRunTrigger.Startup
+                && r.Status == TestRunStatus.Cancelled).ShouldBeFalse();
         }
         finally
         {
@@ -362,16 +353,16 @@ public sealed class OrchestratorPauseTests
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Any(item =>
                 item.Kind == WorkKind.TestProject && item.Project == projects[1] && item.State == WorkState.Held));
             await WaitForProjectStatusAsync(state, projects[0], ProjectRunStatus.Completed);
-            Assert.Equal(ProjectRunStatus.Completed, state.ProjectStatuses[projects[0]]);
-            Assert.Equal(ProjectRunStatus.Pending, state.ProjectStatuses[projects[1]]);
-            Assert.Equal(1, strategy.Executed.Count(project => project == projects[0]));
+            (state.ProjectStatuses[projects[0]]).ShouldBe(ProjectRunStatus.Completed);
+            (state.ProjectStatuses[projects[1]]).ShouldBe(ProjectRunStatus.Pending);
+            (strategy.Executed.Count(project => project == projects[0])).ShouldBe(1);
 
             _ = gate.TrySetResult();
             orchestrator.Resume();
             var run = await WaitForRunAsync(state, r => r.RunId == runId && r.Status == TestRunStatus.Completed);
-            Assert.Equal(2, run.Tests.Count());
-            Assert.Equal(1, strategy.Executed.Count(project => project == projects[0]));
-            Assert.Equal(2, strategy.Executed.Count(project => project == projects[1]));
+            (run.Tests.Count()).ShouldBe(2);
+            (strategy.Executed.Count(project => project == projects[0])).ShouldBe(1);
+            (strategy.Executed.Count(project => project == projects[1])).ShouldBe(2);
         }
         finally
         {
@@ -403,19 +394,19 @@ public sealed class OrchestratorPauseTests
             orchestrator.Pause();
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Count(item =>
                 item.Kind == WorkKind.TestProject && item.State == WorkState.Held) == projects.Length);
-            var coordinator = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null);
+            var coordinator = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan
+                && item.Origin.Trigger == "Startup" && item.Origin.RunId is null).ShouldHaveSingleItem();
 
-            Assert.True(await scheduler.TryCancelAsync(coordinator.Id, origin: WorkCancellationOrigin.User)
-                .WaitAsync(Timeout, _ct));
+            (await scheduler.TryCancelAsync(coordinator.Id, origin: WorkCancellationOrigin.User)
+                .WaitAsync(Timeout, _ct)).ShouldBeTrue();
             _ = await WaitForRunAsync(state, run => run.RunId == runId && run.Status == TestRunStatus.Cancelled);
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items
                 .Where(item => item.Kind == WorkKind.TestProject && item.Origin.RunId == runId)
                 .All(item => item.State is WorkState.Cancelled or WorkState.Superseded));
             orchestrator.Resume();
             await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-            Assert.DoesNotContain(state.RecentRuns, run => run.Trigger == TestRunTrigger.Startup
-                && run.Status == TestRunStatus.Completed);
+            (state.RecentRuns).Any(run => run.Trigger == TestRunTrigger.Startup
+                && run.Status == TestRunStatus.Completed).ShouldBeFalse();
         }
         finally
         {
@@ -452,15 +443,15 @@ public sealed class OrchestratorPauseTests
             var solutionDirectory = Path.GetDirectoryName(Path.GetFullPath(Solution))!;
             var selected = await orchestrator.RunSelectedAsync(new TestSelection(
                 [TestProjectNames.ProjectId(solutionDirectory, projects[0])])).WaitAsync(Timeout, _ct);
-            Assert.Equal(TestRunStatus.Completed, selected.Status);
-            Assert.True(state.IsPaused);
-            Assert.Equal(startupId, state.CurrentRun?.RunId);
-            Assert.Equal(2, build.Calls);
+            (selected.Status).ShouldBe(TestRunStatus.Completed);
+            (state.IsPaused).ShouldBeTrue();
+            (state.CurrentRun?.RunId).ShouldBe(startupId);
+            (build.Calls).ShouldBe(2);
 
             _ = gate.TrySetResult();
             orchestrator.Resume();
             _ = await WaitForRunAsync(state, run => run.RunId == startupId && run.Status == TestRunStatus.Completed);
-            Assert.Equal(3, build.Calls);
+            (build.Calls).ShouldBe(3);
         }
         finally
         {
@@ -490,8 +481,8 @@ public sealed class OrchestratorPauseTests
         watcher.Raise("/fake/A.cs");
         await runner.Blocked.Task.WaitAsync(Timeout, _ct);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var admission = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
-            && item.Origin.Trigger == "File change" && item.Origin.RunId is null && item.State == WorkState.Running);
+        var admission = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Plan
+            && item.Origin.Trigger == "File change" && item.Origin.RunId is null && item.State == WorkState.Running).ShouldHaveSingleItem();
         var interruptedId = state.CurrentRun!.RunId;
         try
         {
@@ -513,14 +504,13 @@ public sealed class OrchestratorPauseTests
                             && (held[0].Id == admission.Id
                                 || snapshot.Items.Any(item => item.Id == admission.Id && item.State == WorkState.Cancelled)));
             });
-            Assert.True(state.IsPaused);
-            Assert.Null(state.CurrentRun);
+            (state.IsPaused).ShouldBeTrue();
+            (state.CurrentRun).ShouldBeNull();
 
             orchestrator.Resume();
             var resumed = await WaitForRunAsync(state, run => run.Trigger == TestRunTrigger.FileChange
                 && run.Status == TestRunStatus.Completed && run.Sequence > interrupted.Sequence);
-            Assert.Equal(laterChange ? ["/fake/A.cs", "/fake/B.cs"] : ["/fake/A.cs"],
-                resumed.ChangedFiles.Order(StringComparer.Ordinal));
+            (resumed.ChangedFiles.Order(StringComparer.Ordinal)).ShouldBe(laterChange ? ["/fake/A.cs", "/fake/B.cs"] : ["/fake/A.cs"]);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
         }
         finally
@@ -560,16 +550,19 @@ public sealed class OrchestratorPauseTests
             watcher.Raise("/fake/A.cs");
             orchestrator.Resume();
             await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-            Assert.Equal(activeId, state.CurrentRun?.RunId);
-            Assert.False(requested.IsCompleted);
+            (state.CurrentRun?.RunId).ShouldBe(activeId);
+            (requested.IsCompleted).ShouldBeFalse();
 
             _ = runner.ReleaseBlocked.TrySetResult();
             var completed = (await requested.WaitAsync(Timeout, _ct))!;
-            Assert.Equal(TestRunStatus.Incomplete, completed.Status);
-            Assert.All(completed.Projects, project => Assert.Equal(ProjectRunStatus.Superseded, project.Status));
+            (completed.Status).ShouldBe(TestRunStatus.Incomplete);
+            foreach (var project in completed.Projects)
+{
+    (project.Status).ShouldBe(ProjectRunStatus.Superseded);
+};
             var change = await WaitForRunAsync(state, run => run.Trigger == TestRunTrigger.FileChange
                 && run.Sequence > completed.Sequence && run.Status == TestRunStatus.Completed);
-            Assert.Equal(["/fake/A.cs"], change.ChangedFiles);
+            (change.ChangedFiles).ShouldBe(["/fake/A.cs"]);
         }
         finally
         {
@@ -594,19 +587,19 @@ public sealed class OrchestratorPauseTests
         watcher.Raise("/fake/A.cs");
         await Task.Delay(200, _ct);
 
-        Assert.True(state.IsPaused);
-        Assert.Equal(2, state.PausedChangeCount);
-        Assert.DoesNotContain(state.RecentRuns, r => r.Trigger == TestRunTrigger.FileChange);
-        Assert.Empty(analyzer.Batches);
+        (state.IsPaused).ShouldBeTrue();
+        (state.PausedChangeCount).ShouldBe(2);
+        (state.RecentRuns).Any(r => r.Trigger == TestRunTrigger.FileChange).ShouldBeFalse();
+        (analyzer.Batches).ShouldBeEmpty();
 
         orchestrator.Resume();
 
         var run = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.FileChange);
-        Assert.Equal(TestRunStatus.Completed, run.Status);
-        Assert.False(state.IsPaused);
-        Assert.Equal(0, state.PausedChangeCount);
-        var batch = Assert.Single(analyzer.Batches);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], batch.Order(StringComparer.Ordinal));
+        (run.Status).ShouldBe(TestRunStatus.Completed);
+        (state.IsPaused).ShouldBeFalse();
+        (state.PausedChangeCount).ShouldBe(0);
+        var batch = (analyzer.Batches).ShouldHaveSingleItem();
+        (batch.Order(StringComparer.Ordinal)).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
     }
 
     [Fact]
@@ -629,20 +622,19 @@ public sealed class OrchestratorPauseTests
         watcher.Raise("/fake/A.cs");
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
 
-        var item = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "File change" && item.State == WorkState.Held);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], item.Origin.ChangedFiles.Order(StringComparer.Ordinal));
-        Assert.Equal(2, state.PausedChangeCount);
-        Assert.Empty(analyzer.Batches);
+        var item = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "File change" && item.State == WorkState.Held).ShouldHaveSingleItem();
+        (item.Origin.ChangedFiles.Order(StringComparer.Ordinal)).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
+        (state.PausedChangeCount).ShouldBe(2);
+        (analyzer.Batches).ShouldBeEmpty();
 
-        Assert.True(await scheduler.TryRunNextAsync(item.Id).WaitAsync(Timeout, _ct));
+        (await scheduler.TryRunNextAsync(item.Id).WaitAsync(Timeout, _ct)).ShouldBeTrue();
         var run = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.FileChange && r.Status == TestRunStatus.Completed);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        Assert.True(state.IsPaused);
-        Assert.Equal(0, state.PausedChangeCount);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], run.ChangedFiles.Order(StringComparer.Ordinal));
-        _ = Assert.Single(analyzer.Batches);
+        (state.IsPaused).ShouldBeTrue();
+        (state.PausedChangeCount).ShouldBe(0);
+        (run.ChangedFiles.Order(StringComparer.Ordinal)).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
+        _ = (analyzer.Batches).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -662,23 +654,22 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         watcher.Raise("/fake/A.cs");
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var item = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "File change" && item.State == WorkState.Held);
+        var item = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "File change" && item.State == WorkState.Held).ShouldHaveSingleItem();
 
-        Assert.True(await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(Timeout, _ct));
+        (await scheduler.TryCancelAsync(item.Id, origin: WorkCancellationOrigin.User).WaitAsync(Timeout, _ct)).ShouldBeTrue();
         orchestrator.Resume();
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
 
-        Assert.Equal(0, state.PausedChangeCount);
-        Assert.Empty(analyzer.Batches);
-        Assert.DoesNotContain(scheduler.Snapshot.Items, entry => entry.Origin.Trigger == "File change"
-            && entry.Id != item.Id && entry.State is not (WorkState.Done or WorkState.Cancelled or WorkState.Superseded));
+        (state.PausedChangeCount).ShouldBe(0);
+        (analyzer.Batches).ShouldBeEmpty();
+        (scheduler.Snapshot.Items).Any(entry => entry.Origin.Trigger == "File change"
+            && entry.Id != item.Id && entry.State is not (WorkState.Done or WorkState.Cancelled or WorkState.Superseded)).ShouldBeFalse();
 
         watcher.Raise("/fake/B.cs");
         var run = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.FileChange && r.Status == TestRunStatus.Completed);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], run.ChangedFiles.Order(StringComparer.Ordinal));
+        (run.ChangedFiles.Order(StringComparer.Ordinal)).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
     }
 
     [Fact]
@@ -698,21 +689,20 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         watcher.Raise("/fake/A.cs");
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        var item = Assert.Single(scheduler.Snapshot.Items,
-            item => item.Origin.Trigger == "File change" && item.State == WorkState.Held);
+        var item = (scheduler.Snapshot.Items).Where(item => item.Origin.Trigger == "File change" && item.State == WorkState.Held).ShouldHaveSingleItem();
 
         var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.Equal(0, state.PausedChangeCount);
-        Assert.Equal(WorkState.Cancelled, Assert.Single(scheduler.Snapshot.Items, entry => entry.Id == item.Id).State);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (state.PausedChangeCount).ShouldBe(0);
+        ((scheduler.Snapshot.Items).Where(entry => entry.Id == item.Id).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
 
         orchestrator.Resume();
         await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        Assert.Empty(analyzer.Batches);
-        Assert.DoesNotContain(state.RecentRuns, entry => entry.Trigger == TestRunTrigger.FileChange);
-        Assert.Equal(run.RunId, state.LastRun?.RunId);
+        (analyzer.Batches).ShouldBeEmpty();
+        (state.RecentRuns).Any(entry => entry.Trigger == TestRunTrigger.FileChange).ShouldBeFalse();
+        (state.LastRun?.RunId).ShouldBe(run.RunId);
     }
 
     [Fact]
@@ -734,19 +724,22 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         watcher.Raise("/fake/B.cs");
 
-        Assert.Equal(TestRunTrigger.FileChange, state.CurrentRun?.Trigger);
-        Assert.Equal(1, state.PausedChangeCount);
+        (state.CurrentRun?.Trigger).ShouldBe(TestRunTrigger.FileChange);
+        (state.PausedChangeCount).ShouldBe(1);
 
         _ = runner.ReleaseBlocked.TrySetResult();
         var active = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.FileChange && r.Status == TestRunStatus.Incomplete);
-        Assert.All(active.Projects, project => Assert.Equal(ProjectRunStatus.Superseded, project.Status));
-        Assert.Equal(["/fake/A.cs"], analyzer.Batches[^1]);
+        foreach (var project in active.Projects)
+{
+    (project.Status).ShouldBe(ProjectRunStatus.Superseded);
+};
+        (analyzer.Batches[^1]).ShouldBe(["/fake/A.cs"]);
 
         orchestrator.Resume();
 
         var run = await WaitForRunAsync(state, r => r.Status == TestRunStatus.Completed && r.Sequence > active.Sequence);
-        Assert.Equal(TestRunTrigger.FileChange, run.Trigger);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], analyzer.Batches[^1]);
+        (run.Trigger).ShouldBe(TestRunTrigger.FileChange);
+        (analyzer.Batches[^1]).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
     }
 
     [Fact]
@@ -763,14 +756,14 @@ public sealed class OrchestratorPauseTests
         watcher.Raise("/fake/A.cs");
         var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.True(state.IsPaused);
-        Assert.Equal(0, state.PausedChangeCount);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (state.IsPaused).ShouldBeTrue();
+        (state.PausedChangeCount).ShouldBe(0);
 
         var runs = state.RecentRuns.Count;
         orchestrator.Resume();
         await Task.Delay(200, _ct);
-        Assert.Equal(runs, state.RecentRuns.Count);
+        (state.RecentRuns.Count).ShouldBe(runs);
     }
 
     [Fact]
@@ -785,16 +778,16 @@ public sealed class OrchestratorPauseTests
         await runner.Blocked.Task.WaitAsync(Timeout, _ct);
 
         orchestrator.Pause();
-        Assert.Equal(TestRunTrigger.Startup, state.CurrentRun?.Trigger);
+        (state.CurrentRun?.Trigger).ShouldBe(TestRunTrigger.Startup);
         _ = runner.ReleaseBlocked.TrySetResult();
         var run = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Completed);
-        Assert.True(state.IsPaused);
-        Assert.Equal(TestRunTrigger.Startup, run.Trigger);
-        _ = Assert.Single(state.TestSuites);
+        (state.IsPaused).ShouldBeTrue();
+        (run.Trigger).ShouldBe(TestRunTrigger.Startup);
+        _ = (state.TestSuites).ShouldHaveSingleItem();
 
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        _ = Assert.Single(state.RecentRuns);
+        _ = (state.RecentRuns).ShouldHaveSingleItem();
     }
 
     [Theory]
@@ -820,18 +813,18 @@ public sealed class OrchestratorPauseTests
 
         var recovered = await WaitForRunAsync(state,
             run => run.Trigger == TestRunTrigger.FileChange && run.Status == TestRunStatus.Completed);
-        Assert.Equal(TestRunScope.Full, recovered.Scope);
-        Assert.Equal(projects, runner.Runs[^1]);
-        Assert.Equal(filtered, recovered.IsFiltered);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], recovered.ChangedFiles);
+        (recovered.Scope).ShouldBe(TestRunScope.Full);
+        (runner.Runs[^1]).ShouldBe(projects);
+        (recovered.IsFiltered).ShouldBe(filtered);
+        (recovered.ChangedFiles).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
 
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
         watcher.Raise("/fake/C.cs");
         var next = await WaitForRunAsync(state,
             run => run.Trigger == TestRunTrigger.FileChange && run.Status == TestRunStatus.Completed
                 && run.Sequence > recovered.Sequence);
-        Assert.Equal(TestRunScope.Selective, next.Scope);
-        Assert.Equal([projects[0]], runner.Runs[^1]);
+        (next.Scope).ShouldBe(TestRunScope.Selective);
+        (runner.Runs[^1]).ShouldBe([projects[0]]);
     }
 
     [Fact]
@@ -848,12 +841,12 @@ public sealed class OrchestratorPauseTests
         state.TestFilter = "FullyQualifiedName~Some";
         _ = runner.ReleaseBlocked.TrySetResult();
         var run = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Completed);
-        Assert.True(run.IsFullScope);
-        Assert.False(run.IsFiltered);
+        (run.IsFullScope).ShouldBeTrue();
+        (run.IsFiltered).ShouldBeFalse();
 
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        _ = Assert.Single(state.RecentRuns);
+        _ = (state.RecentRuns).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -871,9 +864,9 @@ public sealed class OrchestratorPauseTests
         state.TestFilter = "FullyQualifiedName~Some";
         var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.False(run.IsFullScope);
-        Assert.Equal(1, state.PausedChangeCount);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (run.IsFullScope).ShouldBeFalse();
+        (state.PausedChangeCount).ShouldBe(1);
     }
 
     [Fact]
@@ -892,8 +885,8 @@ public sealed class OrchestratorPauseTests
         await orchestrator.ResetAsync().WaitAsync(Timeout, _ct);
 
         var run = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.Forced && r.Status == TestRunStatus.Completed);
-        Assert.False(run.IsFullScope);
-        Assert.Equal(1, state.PausedChangeCount);
+        (run.IsFullScope).ShouldBeFalse();
+        (state.PausedChangeCount).ShouldBe(1);
     }
 
     [Fact]
@@ -909,17 +902,20 @@ public sealed class OrchestratorPauseTests
         await blocked.WaitAsync(Timeout, _ct);
 
         orchestrator.Pause();
-        Assert.Equal(TestRunTrigger.Startup, state.CurrentRun?.Trigger);
-        Assert.False(state.HasInterruptedRun);
+        (state.CurrentRun?.Trigger).ShouldBe(TestRunTrigger.Startup);
+        (state.HasInterruptedRun).ShouldBeFalse();
 
         runner.ReleaseBlocked();
         var run = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Completed);
-        Assert.Equal(TestRunTrigger.Startup, run.Trigger);
-        Assert.Equal(projects, runner.Runs[^1]);
-        Assert.All(projects, p => Assert.Equal(TestStatus.Passed, StatusOf(state, p)));
+        (run.Trigger).ShouldBe(TestRunTrigger.Startup);
+        (runner.Runs[^1]).ShouldBe(projects);
+        foreach (var p in projects)
+{
+    (StatusOf(state, p)).ShouldBe(TestStatus.Passed);
+};
         orchestrator.Resume();
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        _ = Assert.Single(runner.Runs);
+        _ = (runner.Runs).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -937,18 +933,21 @@ public sealed class OrchestratorPauseTests
         orchestrator.Pause();
         watcher.Raise("/fake/A.cs");
         orchestrator.Resume();
-        Assert.Equal(TestRunTrigger.Startup, state.CurrentRun?.Trigger);
-        Assert.Equal(1, state.PausedChangeCount);
+        (state.CurrentRun?.Trigger).ShouldBe(TestRunTrigger.Startup);
+        (state.PausedChangeCount).ShouldBe(1);
 
         runner.ReleaseBlocked();
         var startup = await WaitForRunAsync(state, r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Incomplete);
-        Assert.All(startup.Projects, project => Assert.Equal(ProjectRunStatus.Superseded, project.Status));
+        foreach (var project in startup.Projects)
+{
+    (project.Status).ShouldBe(ProjectRunStatus.Superseded);
+};
         var run = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.FileChange && r.Status == TestRunStatus.Completed && r.Sequence > startup.Sequence);
-        Assert.Equal(TestRunScope.Full, run.Scope);
-        Assert.Equal(["/fake/A.cs"], run.ChangedFiles);
-        Assert.Equal(projects, runner.Runs[^1]);
-        Assert.False(state.HasInterruptedRun);
+        (run.Scope).ShouldBe(TestRunScope.Full);
+        (run.ChangedFiles).ShouldBe(["/fake/A.cs"]);
+        (runner.Runs[^1]).ShouldBe(projects);
+        (state.HasInterruptedRun).ShouldBeFalse();
     }
 
     [Theory]
@@ -980,20 +979,23 @@ public sealed class OrchestratorPauseTests
         runner.ReleaseBlocked();
         var first = await WaitForRunAsync(state,
             r => r.RunId == activeRunId && r.Status == TestRunStatus.Incomplete);
-        Assert.All(first.Projects, project => Assert.Equal(ProjectRunStatus.Superseded, project.Status));
-        Assert.Equal(["/fake/A.cs"], first.ChangedFiles);
+        foreach (var project in first.Projects)
+{
+    (project.Status).ShouldBe(ProjectRunStatus.Superseded);
+};
+        (first.ChangedFiles).ShouldBe(["/fake/A.cs"]);
         if (!resumeBeforeFinish)
         {
-            Assert.Equal(1, state.PausedChangeCount);
+            (state.PausedChangeCount).ShouldBe(1);
             orchestrator.Resume();
         }
 
         var second = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.FileChange && r.Status == TestRunStatus.Completed && r.Sequence > first.Sequence);
-        Assert.Equal(["/fake/A.cs", "/fake/B.cs"], second.ChangedFiles);
-        Assert.Equal([["/fake/A.cs"], ["/fake/A.cs", "/fake/B.cs"]], analyzer.Batches);
+        (second.ChangedFiles).ShouldBe(["/fake/A.cs", "/fake/B.cs"]);
+        (analyzer.Batches).ShouldBe([["/fake/A.cs"], ["/fake/A.cs", "/fake/B.cs"]]);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-        Assert.Equal(0, state.PausedChangeCount);
+        (state.PausedChangeCount).ShouldBe(0);
     }
 
     [Fact]
@@ -1024,12 +1026,12 @@ public sealed class OrchestratorPauseTests
 
         var forced = await newer!.WaitAsync(Timeout, _ct);
         await orchestrator.AwaitPipelinesDrainedAsync(_ct);
-        var superseded = Assert.Single(state.RecentRuns, r => r.Trigger == TestRunTrigger.FileChange);
-        Assert.Equal(TestRunStatus.Cancelled, superseded.Status);
-        Assert.Null(superseded.StartedAt);
-        Assert.Equal(TestRunStatus.Completed, forced!.Status);
-        Assert.True(superseded.Sequence < forced.Sequence);
-        Assert.Equal(forced.RunId, state.LastRun!.RunId);
+        var superseded = (state.RecentRuns).Where(r => r.Trigger == TestRunTrigger.FileChange).ShouldHaveSingleItem();
+        (superseded.Status).ShouldBe(TestRunStatus.Cancelled);
+        (superseded.StartedAt).ShouldBeNull();
+        (forced!.Status).ShouldBe(TestRunStatus.Completed);
+        (superseded.Sequence < forced.Sequence).ShouldBeTrue();
+        (state.LastRun!.RunId).ShouldBe(forced.RunId);
     }
 
     [Fact]
@@ -1052,9 +1054,9 @@ public sealed class OrchestratorPauseTests
         await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
         var retry = await WaitForRunAsync(state,
             r => r.Trigger == TestRunTrigger.Startup && r.Status == TestRunStatus.Incomplete && r.Sequence > incomplete.Sequence);
-        Assert.Equal(projects, runner.Runs[^1]);
-        Assert.Equal(2, runner.Runs.Count);
-        Assert.True(retry.Sequence > incomplete.Sequence);
+        (runner.Runs[^1]).ShouldBe(projects);
+        (runner.Runs.Count).ShouldBe(2);
+        (retry.Sequence > incomplete.Sequence).ShouldBeTrue();
     }
 
     private static async Task<TestRunRecord> WaitForRunAsync(PistonState state, Func<TestRunRecord, bool> match)
@@ -1116,7 +1118,7 @@ public sealed class OrchestratorPauseTests
     }
 
     private static TestStatus StatusOf(PistonState state, string project) =>
-        Assert.Single(Assert.Single(state.TestSuites, s => s.Name == Path.GetFileNameWithoutExtension(project)).Tests).Status;
+        ((state.TestSuites).Where(s => s.Name == Path.GetFileNameWithoutExtension(project)).ShouldHaveSingleItem().Tests).ShouldHaveSingleItem().Status;
 
     private sealed class GatedBuildService(TaskCompletionSource? started, TaskCompletionSource gate) : IBuildService
     {

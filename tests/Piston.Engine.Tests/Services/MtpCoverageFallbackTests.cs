@@ -18,14 +18,12 @@ public sealed class MtpCoverageFallbackTests(MtpCoverageFallbackFixture fixture)
         var result = await RunOneBuiltTestAsync(coverage);
 
         AssertPassingFixtureTest(result);
-        Assert.Empty(result.CoverageReportPaths);
-        Assert.Equal(missingExtension
+        (result.CoverageReportPaths).ShouldBeEmpty();
+        (result.CoverageIssue).ShouldBe(missingExtension
             ? "At least one target framework does not include Microsoft.Testing.Extensions.CodeCoverage; coverage was skipped so all targets can run."
-            : "Coverage was skipped because collector availability could not be verified for every target framework.",
-            result.CoverageIssue);
-        var args = Assert.Single(result.Log!.Entries,
-            entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).Message;
-        Assert.DoesNotContain("--coverage", args, StringComparison.Ordinal);
+            : "Coverage was skipped because collector availability could not be verified for every target framework.");
+        var args = (result.Log!.Entries).Where(entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).ShouldHaveSingleItem().Message;
+        (args).Contains("--coverage", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]
@@ -34,9 +32,9 @@ public sealed class MtpCoverageFallbackTests(MtpCoverageFallbackFixture fixture)
         var result = await RunOneBuiltTestAsync(MtpCoverage.ExtensionMissing);
 
         AssertPassingFixtureTest(result);
-        Assert.Empty(result.CoverageReportPaths);
-        Assert.Equal("The test app does not include Microsoft.Testing.Extensions.CodeCoverage.", result.CoverageIssue);
-        Assert.Contains(result.Log!.Entries, entry => entry.Message == result.CoverageIssue);
+        (result.CoverageReportPaths).ShouldBeEmpty();
+        (result.CoverageIssue).ShouldBe("The test app does not include Microsoft.Testing.Extensions.CodeCoverage.");
+        (result.Log!.Entries).Any(entry => entry.Message == result.CoverageIssue).ShouldBeTrue();
     }
 
     [Fact]
@@ -50,12 +48,10 @@ public sealed class MtpCoverageFallbackTests(MtpCoverageFallbackFixture fixture)
             onProgress: null, TestContext.Current.CancellationToken);
 
         AssertPassingFixtureTest(result);
-        Assert.Empty(result.CoverageReportPaths);
-        Assert.Equal("Coverage was skipped because collector availability could not be verified for every target framework.",
-            result.CoverageIssue);
-        var args = Assert.Single(result.Log!.Entries,
-            entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).Message;
-        Assert.DoesNotContain("--coverage", args, StringComparison.Ordinal);
+        (result.CoverageReportPaths).ShouldBeEmpty();
+        (result.CoverageIssue).ShouldBe("Coverage was skipped because collector availability could not be verified for every target framework.");
+        var args = (result.Log!.Entries).Where(entry => entry.Message.StartsWith("Args: dotnet ", StringComparison.Ordinal)).ShouldHaveSingleItem().Message;
+        (args).Contains("--coverage", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     private Task<ProjectTestResult> RunOneBuiltTestAsync(MtpCoverage coverage) =>
@@ -64,11 +60,10 @@ public sealed class MtpCoverageFallbackTests(MtpCoverageFallbackFixture fixture)
 
     private static void AssertPassingFixtureTest(ProjectTestResult result)
     {
-        Assert.True(result.RunnerError is null,
-            $"{result.RunnerError}{Environment.NewLine}{string.Join(Environment.NewLine, result.Log?.Entries.Select(entry => entry.Message) ?? [])}");
-        var test = Assert.Single(result.Suites.SelectMany(suite => suite.Tests));
-        Assert.Equal("MtpFallback.SampleTests.PassingTest", test.FullyQualifiedName);
-        Assert.True(test.Status == TestStatus.Passed, test.ErrorMessage);
+        (result.RunnerError is null).ShouldBeTrue($"{result.RunnerError}{Environment.NewLine}{string.Join(Environment.NewLine, result.Log?.Entries.Select(entry => entry.Message) ?? [])}");
+        var test = (result.Suites.SelectMany(suite => suite.Tests)).ShouldHaveSingleItem();
+        (test.FullyQualifiedName).ShouldBe("MtpFallback.SampleTests.PassingTest");
+        (test.Status == TestStatus.Passed).ShouldBeTrue(test.ErrorMessage);
     }
 }
 

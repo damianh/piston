@@ -61,10 +61,10 @@ public sealed class StatusCommandTests
             }
 
             var output = await stdout + await stderr;
-            Assert.Equal(expectedExit, process.ExitCode);
-            Assert.Contains(expectedMessage, output);
-            Assert.DoesNotContain("execution.memoryMb", output);
-            Assert.True(File.Exists(budget));
+            (process.ExitCode).ShouldBe(expectedExit);
+            (output).ShouldContain(expectedMessage);
+            (output).ShouldNotContain("execution.memoryMb");
+            (File.Exists(budget)).ShouldBeTrue();
         }
         finally
         {
@@ -104,7 +104,7 @@ public sealed class StatusCommandTests
         try
         {
             started = process.Start();
-            Assert.True(started);
+            (started).ShouldBeTrue();
             var stdout = process.StandardOutput.ReadToEndAsync(_ct);
             var stderr = process.StandardError.ReadToEndAsync(_ct);
             var stream = await accept.WaitAsync(TimeSpan.FromSeconds(10), _ct);
@@ -120,9 +120,8 @@ public sealed class StatusCommandTests
 
             var requestBytes = await MessageFramer.ReadMessageAsync(stream, _ct)
                 .WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            var request = Assert.IsType<JsonRpcRequest>(
-                JsonRpcSerializer.DeserializeMessage(Assert.NotNull(requestBytes)));
-            Assert.Equal(ProtocolMethods.DaemonInfo, request.Method);
+            var request = (JsonRpcSerializer.DeserializeMessage((requestBytes).ShouldNotBeNull())).ShouldBeOfType<JsonRpcRequest>();
+            (request.Method).ShouldBe(ProtocolMethods.DaemonInfo);
             if (disconnect)
             {
                 await stream.DisposeAsync();
@@ -131,11 +130,11 @@ public sealed class StatusCommandTests
             await process.WaitForExitAsync(_ct).WaitAsync(TimeSpan.FromSeconds(10), _ct);
             var output = await stdout;
             var error = await stderr;
-            Assert.Equal(0, process.ExitCode);
-            Assert.Contains($"Solution : {solution}", output);
-            Assert.Contains($"Pipe     : {pipeName}", output);
-            Assert.Contains(sendSnapshot ? "Phase    : Idle" : "no state available yet", output);
-            Assert.Contains("Could not retrieve daemon metadata", error);
+            (process.ExitCode).ShouldBe(0);
+            (output).ShouldContain($"Solution : {solution}");
+            (output).ShouldContain($"Pipe     : {pipeName}");
+            (output).ShouldContain(sendSnapshot ? "Phase    : Idle" : "no state available yet");
+            (error).ShouldContain("Could not retrieve daemon metadata");
         }
         finally
         {

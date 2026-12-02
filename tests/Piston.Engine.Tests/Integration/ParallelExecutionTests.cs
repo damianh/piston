@@ -75,12 +75,15 @@ public sealed class ParallelExecutionTests : IAsyncLifetime
             onProjectCompleted: null,
             CancellationToken.None);
 
-        Assert.NotEmpty(result.Suites);
+        (result.Suites).ShouldNotBeEmpty();
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
 
         // 2 + 3 + 1 = 6 tests total
-        Assert.Equal(6, allTests.Count);
-        Assert.All(allTests, t => Assert.Equal(TestStatus.Passed, t.Status));
+        (allTests.Count).ShouldBe(6);
+        foreach (var t in allTests)
+{
+    (t.Status).ShouldBe(TestStatus.Passed);
+};
     }
 
     [Fact]
@@ -102,10 +105,10 @@ public sealed class ParallelExecutionTests : IAsyncLifetime
             onProjectCompleted: r => completedProjects.Add(r.ProjectPath),
             CancellationToken.None);
 
-        Assert.Equal(3, completedProjects.Count);
-        Assert.Contains(_alphaTestsCsproj, completedProjects);
-        Assert.Contains(_betaTestsCsproj, completedProjects);
-        Assert.Contains(_gammaTestsCsproj, completedProjects);
+        (completedProjects.Count).ShouldBe(3);
+        (completedProjects).ShouldContain(_alphaTestsCsproj);
+        (completedProjects).ShouldContain(_betaTestsCsproj);
+        (completedProjects).ShouldContain(_gammaTestsCsproj);
     }
 
     [Fact]
@@ -139,12 +142,17 @@ public sealed class ParallelExecutionTests : IAsyncLifetime
 
         var seqTests = sequentialResult.Suites.SelectMany(s => s.Tests).ToList();
         var parallelTests = parallelResult.Suites.SelectMany(s => s.Tests).ToList();
-        Assert.Equal(6, seqTests.Count);
-        Assert.Equal(seqTests.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal),
-            parallelTests.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal));
+        (seqTests.Count).ShouldBe(6);
+        (parallelTests.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal)).ShouldBe(seqTests.Select(t => t.FullyQualifiedName).Order(StringComparer.Ordinal));
 
-        Assert.All(seqTests, t => Assert.Equal(TestStatus.Passed, t.Status));
-        Assert.All(parallelTests, t => Assert.Equal(TestStatus.Passed, t.Status));
+        foreach (var t in seqTests)
+{
+    (t.Status).ShouldBe(TestStatus.Passed);
+};
+        foreach (var t in parallelTests)
+{
+    (t.Status).ShouldBe(TestStatus.Passed);
+};
     }
 
     // ── Error isolation test ──────────────────────────────────────────────────
@@ -173,10 +181,10 @@ public sealed class ParallelExecutionTests : IAsyncLifetime
 
         // Alpha.Tests should still produce results
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
-        Assert.True(allTests.Count > 0, "Healthy project should have produced test results.");
+        (allTests.Count > 0).ShouldBeTrue("Healthy project should have produced test results.");
 
         // Both callbacks should have fired
-        Assert.Equal(2, completedProjects.Count);
+        (completedProjects.Count).ShouldBe(2);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

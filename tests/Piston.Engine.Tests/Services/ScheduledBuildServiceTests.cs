@@ -28,22 +28,22 @@ public sealed class ScheduledBuildServiceTests
         {
             await inner.Started.Task.WaitAsync(_ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            var item = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Build);
-            Assert.Equal(WorkState.Running, item.State);
-            Assert.Equal(WorkLane.Interactive, item.Lane);
-            Assert.Equal(origin.Trigger, item.Origin.Trigger);
-            Assert.Equal(origin.RunId, item.Origin.RunId);
-            Assert.Equal(origin.ChangedFiles, item.Origin.ChangedFiles);
-            Assert.Equal(@"C:\repo\A.csproj", item.Project);
+            var item = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Build).ShouldHaveSingleItem();
+            (item.State).ShouldBe(WorkState.Running);
+            (item.Lane).ShouldBe(WorkLane.Interactive);
+            (item.Origin.Trigger).ShouldBe(origin.Trigger);
+            (item.Origin.RunId).ShouldBe(origin.RunId);
+            (item.Origin.ChangedFiles).ShouldBe(origin.ChangedFiles);
+            (item.Project).ShouldBe(@"C:\repo\A.csproj");
         }
         finally
         {
             _ = inner.Release.TrySetResult();
         }
 
-        Assert.Equal(BuildStatus.Succeeded, (await build.WaitAsync(_ct)).Status);
-        Assert.Equal([@"C:\repo\A.csproj"], inner.Projects);
-        Assert.Equal(["A"], built);
+        ((await build.WaitAsync(_ct)).Status).ShouldBe(BuildStatus.Succeeded);
+        (inner.Projects).ShouldBe([@"C:\repo\A.csproj"]);
+        (built).ShouldBe(["A"]);
     }
 
     [Fact]
@@ -69,15 +69,15 @@ public sealed class ScheduledBuildServiceTests
             var build = service.BuildAsync(workspace.SolutionPath, cts.Token);
             await scheduler.SettledAsync().WaitAsync(_ct);
             cts.Cancel();
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(_ct));
-            Assert.False(inner.Started.Task.IsCompleted);
+            _ = await (() => build.WaitAsync(_ct)).ShouldThrowAsync<OperationCanceledException>();
+            (inner.Started.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
             _ = release.TrySetResult();
         }
 
-        Assert.Equal(WorkState.Done, (await occupied.Completion.WaitAsync(_ct)).State);
+        ((await occupied.Completion.WaitAsync(_ct)).State).ShouldBe(WorkState.Done);
     }
 
     [Fact]
@@ -92,11 +92,11 @@ public sealed class ScheduledBuildServiceTests
         var build = service.BuildAsync(workspace.SolutionPath, cts.Token);
         await inner.Started.Task.WaitAsync(_ct);
         cts.Cancel();
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(_ct));
+        _ = await (() => build.WaitAsync(_ct)).ShouldThrowAsync<OperationCanceledException>();
         await scheduler.SettledAsync().WaitAsync(_ct);
 
-        Assert.Equal(0, scheduler.Snapshot.Workers.Busy);
-        Assert.Equal(WorkState.Cancelled, Assert.Single(scheduler.Snapshot.Items).State);
+        (scheduler.Snapshot.Workers.Busy).ShouldBe(0);
+        ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
     }
 
     [Fact]
@@ -115,10 +115,10 @@ public sealed class ScheduledBuildServiceTests
         var result = await service.BuildAsync(workspace.SolutionPath, _ct).WaitAsync(_ct);
         await scheduler.SettledAsync().WaitAsync(_ct);
 
-        Assert.Equal(failure, result);
-        var item = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Build);
-        Assert.Equal(WorkState.Failed, item.State);
-        Assert.Equal("Build failed with 2 error(s).", item.Reason);
+        (result).ShouldBe(failure);
+        var item = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Build).ShouldHaveSingleItem();
+        (item.State).ShouldBe(WorkState.Failed);
+        (item.Reason).ShouldBe("Build failed with 2 error(s).");
     }
 
     [Theory]
@@ -134,14 +134,14 @@ public sealed class ScheduledBuildServiceTests
         var build = service.BuildAsync(workspace.SolutionPath, _ct);
         await inner.Started.Task.WaitAsync(_ct);
         await scheduler.SettledAsync().WaitAsync(_ct);
-        var item = Assert.Single(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Build);
+        var item = (scheduler.Snapshot.Items).Where(item => item.Kind == WorkKind.Build).ShouldHaveSingleItem();
 
-        Assert.True(await scheduler.TryCancelAsync(item.Id, "Cancelled by user.", WorkCancellationOrigin.User));
-        var ex = await Assert.ThrowsAsync<ScheduledBuildCancelledException>(() => build.WaitAsync(_ct));
+        (await scheduler.TryCancelAsync(item.Id, "Cancelled by user.", WorkCancellationOrigin.User)).ShouldBeTrue();
+        var ex = await (() => build.WaitAsync(_ct)).ShouldThrowExactlyAsync<ScheduledBuildCancelledException>();
         await scheduler.SettledAsync().WaitAsync(_ct);
 
-        Assert.Equal("Cancelled by user.", ex.Message);
-        Assert.Equal(WorkState.Cancelled, Assert.Single(scheduler.Snapshot.Items).State);
+        (ex.Message).ShouldBe("Cancelled by user.");
+        ((scheduler.Snapshot.Items).ShouldHaveSingleItem().State).ShouldBe(WorkState.Cancelled);
     }
 
     [Theory]
@@ -171,15 +171,14 @@ public sealed class ScheduledBuildServiceTests
         try
         {
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(inner.Started.Task.IsCompleted);
-            Assert.False(strategy.SecondStarted.Task.IsCompleted);
-            Assert.Equal(WorkState.WaitingForResource,
-                Assert.Single(scheduler.Snapshot.Items, item => item.Project == "B").State);
+            (inner.Started.Task.IsCompleted).ShouldBeFalse();
+            (strategy.SecondStarted.Task.IsCompleted).ShouldBeFalse();
+            ((scheduler.Snapshot.Items).Where(item => item.Project == "B").ShouldHaveSingleItem().State).ShouldBe(WorkState.WaitingForResource);
 
             _ = strategy.ReleaseFirst.TrySetResult();
             await first.WaitAsync(_ct);
             await inner.Started.Task.WaitAsync(_ct);
-            Assert.False(strategy.SecondStarted.Task.IsCompleted);
+            (strategy.SecondStarted.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
@@ -187,9 +186,9 @@ public sealed class ScheduledBuildServiceTests
             _ = inner.Release.TrySetResult();
         }
 
-        Assert.Equal(BuildStatus.Succeeded, (await build.WaitAsync(_ct)).Status);
+        ((await build.WaitAsync(_ct)).Status).ShouldBe(BuildStatus.Succeeded);
         await second.WaitAsync(_ct);
-        Assert.True(strategy.SecondStarted.Task.IsCompleted);
+        (strategy.SecondStarted.Task.IsCompleted).ShouldBeTrue();
     }
 
     [Theory]
@@ -211,10 +210,10 @@ public sealed class ScheduledBuildServiceTests
         try
         {
             await scheduler.SettledAsync().WaitAsync(_ct);
-            Assert.False(strategy.SecondStarted.Task.IsCompleted);
-            var waiting = Assert.Single(scheduler.Snapshot.Items, item => item.Project == "B");
-            Assert.Equal(WorkState.WaitingForResource, waiting.State);
-            Assert.Contains("instrumented-outputs", waiting.WaitingFor!.Text);
+            (strategy.SecondStarted.Task.IsCompleted).ShouldBeFalse();
+            var waiting = (scheduler.Snapshot.Items).Where(item => item.Project == "B").ShouldHaveSingleItem();
+            (waiting.State).ShouldBe(WorkState.WaitingForResource);
+            (waiting.WaitingFor!.Text).ShouldContain("instrumented-outputs");
         }
         finally
         {
@@ -222,7 +221,7 @@ public sealed class ScheduledBuildServiceTests
         }
         _ = await mapping.WaitAsync(_ct);
         await reader.WaitAsync(_ct);
-        Assert.True(strategy.SecondStarted.Task.IsCompleted);
+        (strategy.SecondStarted.Task.IsCompleted).ShouldBeTrue();
     }
 
     private sealed class GatedTestStrategy : ITestExecutionStrategy

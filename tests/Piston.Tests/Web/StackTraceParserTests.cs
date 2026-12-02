@@ -20,13 +20,13 @@ public sealed class StackTraceParserTests
     {
         var frames = StackTraceParser.Parse(Trace);
 
-        Assert.Equal(5, frames.Count);
-        Assert.Equal(("/_/src/xunit.assert/Asserts/EqualityAsserts.cs", 102), (frames[0].FilePath, frames[0].Line));
-        Assert.Equal(("/repo/tests/App.Tests/CalcTests.cs", 17), (frames[1].FilePath, frames[1].Line));
-        Assert.False(frames[2].HasSource);
-        Assert.Equal("--- End of stack trace from previous location ---", frames[3].Text);
-        Assert.Equal(("C:\\repo\\src\\App\\Calc.cs", 5), (frames[4].FilePath, frames[4].Line));
-        Assert.DoesNotContain(frames, f => f.Text.EndsWith('\r'));
+        (frames.Count).ShouldBe(5);
+        ((frames[0].FilePath, frames[0].Line)).ShouldBe(("/_/src/xunit.assert/Asserts/EqualityAsserts.cs", 102));
+        ((frames[1].FilePath, frames[1].Line)).ShouldBe(("/repo/tests/App.Tests/CalcTests.cs", 17));
+        (frames[2].HasSource).ShouldBeFalse();
+        (frames[3].Text).ShouldBe("--- End of stack trace from previous location ---");
+        ((frames[4].FilePath, frames[4].Line)).ShouldBe(("C:\\repo\\src\\App\\Calc.cs", 5));
+        (frames).Any(f => f.Text.EndsWith('\r')).ShouldBeFalse();
     }
 
     [Fact]
@@ -34,10 +34,10 @@ public sealed class StackTraceParserTests
     {
         var frames = StackTraceParser.Parse(Trace);
 
-        Assert.Equal(17, StackTraceParser.FirstInSolution(frames, "/repo")!.Line);
-        Assert.Equal(5, StackTraceParser.FirstInSolution(frames, "C:\\repo\\")!.Line);
-        Assert.Null(StackTraceParser.FirstInSolution(frames, "/rep"));
-        Assert.Null(StackTraceParser.FirstInSolution(frames, null));
+        (StackTraceParser.FirstInSolution(frames, "/repo")!.Line).ShouldBe(17);
+        (StackTraceParser.FirstInSolution(frames, "C:\\repo\\")!.Line).ShouldBe(5);
+        (StackTraceParser.FirstInSolution(frames, "/rep")).ShouldBeNull();
+        (StackTraceParser.FirstInSolution(frames, null)).ShouldBeNull();
     }
 
     [Fact]
@@ -47,12 +47,12 @@ public sealed class StackTraceParserTests
             "at App.Tests.CalcTests.Adds() in /repo/tests/CalcTests.cs:12\n" +
             "at App.Calc.Add() in C:\\repo\\Calc.cs:7");
 
-        Assert.Equal(("/repo/tests/CalcTests.cs", 12), (frames[0].FilePath, frames[0].Line));
-        Assert.Equal(("C:\\repo\\Calc.cs", 7), (frames[1].FilePath, frames[1].Line));
+        ((frames[0].FilePath, frames[0].Line)).ShouldBe(("/repo/tests/CalcTests.cs", 12));
+        ((frames[1].FilePath, frames[1].Line)).ShouldBe(("C:\\repo\\Calc.cs", 7));
     }
 
     [Fact]
-    public void Parse_EmptyTrace_HasNoFrames() => Assert.Empty(StackTraceParser.Parse(null));
+    public void Parse_EmptyTrace_HasNoFrames() => (StackTraceParser.Parse(null)).ShouldBeEmpty();
 
     [Theory]
     [InlineData("/work/repo", "/work/REPO/Dependency.cs", "/work/repo/Tests.cs")]
@@ -62,8 +62,8 @@ public sealed class StackTraceParserTests
         var frames = StackTraceParser.Parse(
             $"at Dependency.Call() in {sibling}:line 2\nat Tests.Fails() in {testFile}:line 12");
 
-        Assert.False(StackTraceParser.IsInSolution(sibling, root));
-        Assert.Equal(testFile, StackTraceParser.FirstInSolution(frames, root)!.FilePath);
+        (StackTraceParser.IsInSolution(sibling, root)).ShouldBeFalse();
+        (StackTraceParser.FirstInSolution(frames, root)!.FilePath).ShouldBe(testFile);
     }
 
     [Theory]
@@ -77,12 +77,12 @@ public sealed class StackTraceParserTests
     [InlineData("//server/share/Repo", @"\\SERVER\SHARE\repo\Tests.cs")]
     [InlineData(@"C:\work/Repo", @"c:/WORK\REPO/Tests.cs")]
     public void WindowsDaemonPaths_AreCaseInsensitiveOnAnyBrowserHost(string root, string file) =>
-        Assert.True(StackTraceParser.IsInSolution(file, root));
+        (StackTraceParser.IsInSolution(file, root)).ShouldBeTrue();
 
     [Theory]
     [InlineData(@"C:\work\Repo", "C:/work/Repository/Tests.cs")]
     [InlineData("//server/share/Repo", @"\\server\share\Repository\Tests.cs")]
     [InlineData("/work/repo", "/work\\repo/Tests.cs")]
     public void PathMatching_DoesNotAdmitSiblingsOrRewriteUnixSeparators(string root, string file) =>
-        Assert.False(StackTraceParser.IsInSolution(file, root));
+        (StackTraceParser.IsInSolution(file, root)).ShouldBeFalse();
 }

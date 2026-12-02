@@ -27,17 +27,17 @@ public sealed class DaemonLauncherTests
 
             var (selectedPath, _) = HostHelpers.ResolveSolution(null, root);
             var start = DaemonLauncher.CreateStartInfo("Piston", selectedPath, "test-pipe", 5321, root);
-            Assert.Contains("--no-stdio", start.ArgumentList);
-            Assert.DoesNotContain("--coverage", start.ArgumentList);
-            Assert.DoesNotContain("--no-coverage", start.ArgumentList);
+            (start.ArgumentList).ShouldContain("--no-stdio");
+            (start.ArgumentList).ShouldNotContain("--coverage");
+            (start.ArgumentList).ShouldNotContain("--no-coverage");
             var configIndex = start.ArgumentList.IndexOf("--config-directory");
-            Assert.True(configIndex >= 0);
+            (configIndex >= 0).ShouldBeTrue();
             var (_, daemonConfig) = HostHelpers.ResolveSolution(new FileInfo(start.ArgumentList[1]),
                 configurationDirectory: start.ArgumentList[configIndex + 1]);
 
-            Assert.Equal(coverageEnabled, daemonConfig.CoverageEnabled);
-            Assert.Equal(5210, daemonConfig.McpPort);
-            Assert.Equal(3, daemonConfig.Parallelism);
+            (daemonConfig.CoverageEnabled).ShouldBe(coverageEnabled);
+            (daemonConfig.McpPort).ShouldBe(5210);
+            (daemonConfig.Parallelism).ShouldBe(3);
         }
         finally
         {
@@ -58,7 +58,7 @@ public sealed class DaemonLauncherTests
         await connection.WaitAsync(TimeSpan.FromSeconds(10), ct);
 
         // The dashboard probes the live daemon but must not send options or a reconfiguration command.
-        Assert.Equal(0, await daemon.ReadAsync(new byte[1], ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), ct));
+        (await daemon.ReadAsync(new byte[1], ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), ct)).ShouldBe(0);
     }
 
     [Theory]
@@ -78,8 +78,8 @@ public sealed class DaemonLauncherTests
 
         expected.AddRange(["daemon", "/solution with spaces/test.slnx", "--no-stdio", "--pipe-name", "test-pipe", "--web-port", "5321"]);
 
-        Assert.Equal(executable, start.FileName);
-        Assert.Equal(expected, start.ArgumentList);
-        Assert.False(start.UseShellExecute);
+        (start.FileName).ShouldBe(executable);
+        (start.ArgumentList).ShouldBe(expected);
+        (start.UseShellExecute).ShouldBeFalse();
     }
 }

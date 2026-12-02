@@ -23,9 +23,9 @@ public sealed class ResourceWaitTextTests
             ["/w/tests/Api.Tests.csproj"] = Wait("Acquired"),
         };
 
-        Assert.Equal(["Db.Tests"], ResourceWaitText.ByProjectId(waits, null).Keys);
-        Assert.Equal(["tests/Db.Tests.csproj"], ResourceWaitText.ByProjectId(waits, "/w/Piston.slnx").Keys);
-        Assert.Empty(ResourceWaitText.ByProjectId(null, "/w/Piston.slnx"));
+        (ResourceWaitText.ByProjectId(waits, null).Keys).ShouldBe(["Db.Tests"]);
+        (ResourceWaitText.ByProjectId(waits, "/w/Piston.slnx").Keys).ShouldBe(["tests/Db.Tests.csproj"]);
+        (ResourceWaitText.ByProjectId(null, "/w/Piston.slnx")).ShouldBeEmpty();
     }
 
     [Fact]
@@ -36,10 +36,10 @@ public sealed class ResourceWaitTextTests
         var wait = Wait("Waiting", blocker);
 
         var waits = new Dictionary<string, TestResourceWaitDto> { [project] = wait };
-        Assert.Equal(["Db.Tests"], ResourceWaitText.ByProjectId(waits, null).Keys);
-        Assert.Equal(["tests/Db.Tests.csproj"], ResourceWaitText.ByProjectId(waits, @"C:\repo\Piston.slnx").Keys);
-        Assert.StartsWith("Db.Tests waiting ", ResourceWaitText.Describe(project, wait, T0), StringComparison.Ordinal);
-        Assert.Contains("held by Db.Tests in", ResourceWaitText.Blocker(blocker), StringComparison.Ordinal);
+        (ResourceWaitText.ByProjectId(waits, null).Keys).ShouldBe(["Db.Tests"]);
+        (ResourceWaitText.ByProjectId(waits, @"C:\repo\Piston.slnx").Keys).ShouldBe(["tests/Db.Tests.csproj"]);
+        (ResourceWaitText.Describe(project, wait, T0)).StartsWith("Db.Tests waiting ", StringComparison.Ordinal).ShouldBeTrue();
+        (ResourceWaitText.Blocker(blocker)).Contains("held by Db.Tests in", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -51,9 +51,9 @@ public sealed class ResourceWaitTextTests
             ["/w/tests/Two/Tests.csproj"] = Wait("Acquired"),
         }, "/w/Piston.slnx");
 
-        Assert.Equal(["tests/One/Tests.csproj"], waits.Keys);
-        Assert.False(waits.ContainsKey("Tests"));
-        Assert.StartsWith("Tests waiting ", ResourceWaitText.Describe("tests/One/Tests.csproj", waits["tests/One/Tests.csproj"], T0), StringComparison.Ordinal);
+        (waits.Keys).ShouldBe(["tests/One/Tests.csproj"]);
+        (waits.ContainsKey("Tests")).ShouldBeFalse();
+        (ResourceWaitText.Describe("tests/One/Tests.csproj", waits["tests/One/Tests.csproj"], T0)).StartsWith("Tests waiting ", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -70,10 +70,10 @@ public sealed class ResourceWaitTextTests
             ["/w/tests/B/Db.Tests.csproj"] = second,
         }, null);
 
-        var merged = Assert.Single(waits).Value;
-        Assert.Equal(["port:5432", "port:6000"], merged.Keys);
-        Assert.Equal(2, merged.BlockedBy.Count);
-        Assert.Equal(T0, merged.WaitingSince);
+        var merged = (waits).ShouldHaveSingleItem().Value;
+        (merged.Keys).ShouldBe(["port:5432", "port:6000"]);
+        (merged.BlockedBy.Count).ShouldBe(2);
+        (merged.WaitingSince).ShouldBe(T0);
     }
 
     [Fact]
@@ -85,14 +85,12 @@ public sealed class ResourceWaitTextTests
 
         var lines = ResourceWaitText.Describe("/w/tests/Db.Tests.csproj", wait, T0.AddSeconds(5)).Split(Environment.NewLine);
 
-        Assert.StartsWith("Db.Tests waiting ", lines[0], StringComparison.Ordinal);
-        Assert.EndsWith(" for exclusive test resources", lines[0], StringComparison.Ordinal);
-        Assert.Equal(
-            [
+        (lines[0]).StartsWith("Db.Tests waiting ", StringComparison.Ordinal).ShouldBeTrue();
+        (lines[0]).EndsWith(" for exclusive test resources", StringComparison.Ordinal).ShouldBeTrue();
+        (lines[1..]).ShouldBe([
                 "Needs: port:5432",
                 "Blocked: port:5432 held by Db.Tests in /wt/other (pid 42)",
                 "Blocked: resource:queue queued ahead for a test project (pid 7)",
-            ],
-            lines[1..]);
+            ]);
     }
 }

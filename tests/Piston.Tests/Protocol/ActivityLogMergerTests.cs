@@ -19,7 +19,7 @@ public sealed class ActivityLogMergerTests
 
         var merged = ActivityLogMerger.Merge([a, b], [], capacity: 10);
 
-        Assert.Equal(["a", "b"], merged.Select(e => e.Id));
+        (merged.Select(e => e.Id)).ShouldBe(["a", "b"]);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class ActivityLogMergerTests
 
         var merged = ActivityLogMerger.Merge(history, local, capacity: 10);
 
-        Assert.Equal(["a", "b", "c"], merged.Select(e => e.Id));
+        (merged.Select(e => e.Id)).ShouldBe(["a", "b", "c"]);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class ActivityLogMergerTests
     {
         var merged = ActivityLogMerger.Merge([Event(null, 1)], [Event(null, 1)], capacity: 10);
 
-        Assert.Equal(2, merged.Count);
+        (merged.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class ActivityLogMergerTests
 
         var merged = ActivityLogMerger.Merge([Event("history", 1)], [reconnect], capacity: 10);
 
-        Assert.Equal([ActivityEventTypes.McpToolCall, ActivityEventTypes.Reconnect], merged.Select(e => e.Type));
+        (merged.Select(e => e.Type)).ShouldBe([ActivityEventTypes.McpToolCall, ActivityEventTypes.Reconnect]);
     }
 
     [Fact]
@@ -59,6 +59,6 @@ public sealed class ActivityLogMergerTests
 
         var merged = ActivityLogMerger.Merge(history, local, capacity: 3);
 
-        Assert.Equal(["b", "c", "d"], merged.Select(e => e.Id));
+        (merged.Select(e => e.Id)).ShouldBe(["b", "c", "d"]);
     }
 }
