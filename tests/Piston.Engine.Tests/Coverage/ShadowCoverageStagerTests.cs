@@ -204,6 +204,7 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
         var realAppPath = Path.Combine(testProjectDir, "bin", "Debug", "net10.0", "WidgetTests.dll");
         var realLibPath = Path.Combine(testProjectDir, "bin", "Debug", "net10.0", "WidgetLib.dll");
         var originalLibMvid = AssemblyCoverageInstrumenter.TryReadMvid(realLibPath);
+        Assert.NotNull(originalLibMvid);
 
         var stager = new ShadowCoverageStager();
         var closureNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "WidgetTests.dll", "WidgetLib.dll" };
@@ -234,11 +235,14 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
             var file = Assert.Single(files);
             Assert.EndsWith("Widget.cs", file.FilePath, StringComparison.OrdinalIgnoreCase);
 
-            Assert.NotEmpty(payloads);
-            _ = Assert.Single(payloads.SelectMany(payload => payload.Modules).DistinctBy(module => module.Mvid));
-            var testScopes = payloads.SelectMany(payload => payload.Scopes)
-                .Where(scope => scope.Kind == CoverageScopeKind.Test)
+            // A launcher instrumented by an outer Piston run can also emit a payload.
+            Assert.Contains(payloads.SelectMany(payload => payload.Modules), module =>
+                module.Mvid == originalLibMvid && module.Points.Contains(true));
+            var testScopes = payloads.SelectMany(payload => payload.Scopes.Where(scope =>
+                    scope.Kind == CoverageScopeKind.Test && scope.Modules.Any(module =>
+                        payload.Modules[module.ModuleIndex].Mvid == originalLibMvid && module.Points.Contains(true))))
                 .Select(scope => scope.UnitKey)
+                .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal)
                 .ToArray();
             Assert.Equal(
