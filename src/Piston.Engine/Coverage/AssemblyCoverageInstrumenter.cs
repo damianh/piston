@@ -1062,7 +1062,10 @@ internal static class AssemblyCoverageInstrumenter
         {
             var chainedCtorCall = method.Body.Instructions.FirstOrDefault(instr =>
                 instr.OpCode == OpCodes.Call
-                && instr.Operand is MethodReference { Name: ".ctor" });
+                && instr.Operand is MethodReference calledConstructor
+                && calledConstructor.Name == ".ctor"
+                && (calledConstructor.DeclaringType.FullName == declaringType.FullName
+                    || calledConstructor.DeclaringType.FullName == declaringType.BaseType?.FullName));
             if (chainedCtorCall?.Next is not { } afterBaseCtor)
             {
                 return false;

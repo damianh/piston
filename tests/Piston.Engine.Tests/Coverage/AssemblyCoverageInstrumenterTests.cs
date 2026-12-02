@@ -473,6 +473,10 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
 
                 public sealed class WidgetSpec
                 {
+                    private readonly string _value = $"{DateTime.UtcNow}";
+
+                    public WidgetSpec() { _ = _value.Length; }
+
                     [NUnit.Framework.OneTimeSetUp]
                     public void OneTimeInit() { }
 
@@ -522,6 +526,15 @@ public sealed class AssemblyCoverageInstrumenterTests : IDisposable
         Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "Setup")));
         Assert.Contains("EnterInstanceClass", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
         Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "Teardown")));
+
+        var constructor = specType.Methods.Single(method => method.IsConstructor && !method.IsStatic);
+        var baseConstructorCall = constructor.Body.Instructions.Single(instruction =>
+            instruction.OpCode == Mono.Cecil.Cil.OpCodes.Call
+            && instruction.Operand is Mono.Cecil.MethodReference calledConstructor
+            && calledConstructor.DeclaringType.FullName == "System.Object");
+        var constructorScope = Assert.Single(constructor.Body.ExceptionHandlers).TryStart;
+        Assert.Same(baseConstructorCall.Next, constructorScope);
+        Assert.Contains("EnterInstanceClass", ProbeCalls(constructor));
 
         // Metadata-only NUnitAttribute subclass on a helper method must not enter a test scope.
         Assert.DoesNotContain("EnterInstanceTest", ProbeCalls(specType.Methods.Single(m => m.Name == "HelperWithCategory")));
