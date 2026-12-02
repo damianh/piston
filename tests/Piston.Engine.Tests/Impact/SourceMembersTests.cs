@@ -26,12 +26,12 @@ public sealed class SourceMembersTests
             }
             """;
 
-        var oldMember = Assert.Single(SourceMembers.Parse(original).Members);
-        var newMember = Assert.Single(SourceMembers.Parse(reformatted).Members);
+        var oldMember = (SourceMembers.Parse(original).Members).ShouldHaveSingleItem();
+        var newMember = (SourceMembers.Parse(reformatted).Members).ShouldHaveSingleItem();
 
-        Assert.Equal(oldMember.Key, newMember.Key);
-        Assert.Equal(oldMember.BodyHash, newMember.BodyHash);
-        Assert.NotEqual(oldMember.TextHash, newMember.TextHash);
+        (newMember.Key).ShouldBe(oldMember.Key);
+        (newMember.BodyHash).ShouldBe(oldMember.BodyHash);
+        (newMember.TextHash).ShouldNotBe(oldMember.TextHash);
     }
 
     [Fact]
@@ -54,24 +54,24 @@ public sealed class SourceMembersTests
         var oldMember = SourceMembers.Parse(original).Members.Single(member => member.Key.StartsWith("C.M`", StringComparison.Ordinal));
         var newMember = SourceMembers.Parse(inserted).Members.Single(member => member.Key == oldMember.Key);
 
-        Assert.Equal(oldMember.BodyHash, newMember.BodyHash);
-        Assert.True(newMember.Lines.Start > oldMember.Lines.Start);
+        (newMember.BodyHash).ShouldBe(oldMember.BodyHash);
+        (newMember.Lines.Start > oldMember.Lines.Start).ShouldBeTrue();
     }
 
     [Fact]
     public void Parse_MethodRenameChangesIdentity()
     {
-        var original = Assert.Single(SourceMembers.Parse("class C { void M() { Run(); } }").Members);
-        var renamed = Assert.Single(SourceMembers.Parse("class C { void Renamed() { Run(); } }").Members);
+        var original = (SourceMembers.Parse("class C { void M() { Run(); } }").Members).ShouldHaveSingleItem();
+        var renamed = (SourceMembers.Parse("class C { void Renamed() { Run(); } }").Members).ShouldHaveSingleItem();
 
-        Assert.NotEqual(original.Key, renamed.Key);
+        (renamed.Key).ShouldNotBe(original.Key);
     }
 
     [Fact]
     public void Parse_MovingMethodBetweenPartialClassPartsPreservesItsIdentity()
     {
-        var first = Assert.Single(SourceMembers.Parse("namespace A { partial class C { void M() { Run(); } } }").Members);
-        var second = Assert.Single(SourceMembers.Parse("""
+        var first = (SourceMembers.Parse("namespace A { partial class C { void M() { Run(); } } }").Members).ShouldHaveSingleItem();
+        var second = (SourceMembers.Parse("""
             namespace A
             {
                 // another file's partial declaration
@@ -80,10 +80,10 @@ public sealed class SourceMembersTests
                     void M() { Run(); }
                 }
             }
-            """).Members);
+            """).Members).ShouldHaveSingleItem();
 
-        Assert.Equal(first.Key, second.Key);
-        Assert.Equal(first.BodyHash, second.BodyHash);
+        (second.Key).ShouldBe(first.Key);
+        (second.BodyHash).ShouldBe(first.BodyHash);
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public sealed class SourceMembersTests
         var oldMembers = SourceMembers.Parse(original);
         var newMembers = SourceMembers.Parse(reordered);
 
-        Assert.False(oldMembers.HasSameCode(newMembers));
-        Assert.NotEqual(oldMembers.ResidualHash, newMembers.ResidualHash);
+        (oldMembers.HasSameCode(newMembers)).ShouldBeFalse();
+        (newMembers.ResidualHash).ShouldNotBe(oldMembers.ResidualHash);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class SourceMembersTests
 
         var mapped = SourceMembers.Parse(original).RemapUnchangedSpans(SourceMembers.Parse(reordered), [new(3, 4)]);
 
-        Assert.Equal([new LineSpan(3, 3), new LineSpan(5, 5)], mapped);
+        (mapped).ShouldBe([new LineSpan(3, 3), new LineSpan(5, 5)]);
     }
 
     [Theory]
@@ -132,8 +132,8 @@ public sealed class SourceMembersTests
         var oldMembers = SourceMembers.Parse(reverse ? multipleLines : singleLine);
         var currentMembers = SourceMembers.Parse(reverse ? singleLine : multipleLines);
 
-        Assert.True(oldMembers.HasSameCode(currentMembers));
-        Assert.Empty(oldMembers.MapCoverageLinesTo(currentMembers));
+        (oldMembers.HasSameCode(currentMembers)).ShouldBeTrue();
+        (oldMembers.MapCoverageLinesTo(currentMembers)).ShouldBeEmpty();
     }
 
 }

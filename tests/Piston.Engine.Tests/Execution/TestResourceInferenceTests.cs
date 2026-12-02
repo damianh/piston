@@ -26,8 +26,8 @@ public sealed class TestResourceInferenceTests : IDisposable
     [InlineData("Resource:shared sql database", "resource:shared sql database")]
     public void TryNormalize_AcceptsAndNormalizesKeys(string raw, string expected)
     {
-        Assert.True(TestResourceKey.TryNormalize(raw, out var key, out _));
-        Assert.Equal(expected, key);
+        (TestResourceKey.TryNormalize(raw, out var key, out _)).ShouldBeTrue();
+        (key).ShouldBe(expected);
     }
 
     [Theory]
@@ -44,15 +44,15 @@ public sealed class TestResourceInferenceTests : IDisposable
     [InlineData("")]
     public void TryNormalize_RejectsInvalidKeys_WithAReason(string raw)
     {
-        Assert.False(TestResourceKey.TryNormalize(raw, out _, out var error));
-        Assert.False(string.IsNullOrWhiteSpace(error));
+        (TestResourceKey.TryNormalize(raw, out _, out var error)).ShouldBeFalse();
+        (string.IsNullOrWhiteSpace(error)).ShouldBeFalse();
     }
 
     [Fact]
     public void TryGetPort_ReadsOnlyPortKeys()
     {
-        Assert.Equal(5432, TestResourceKey.TryGetPort("port:5432"));
-        Assert.Null(TestResourceKey.TryGetPort("container:5432"));
+        (TestResourceKey.TryGetPort("port:5432")).ShouldBe(5432);
+        (TestResourceKey.TryGetPort("container:5432")).ShouldBeNull();
     }
 
     [Theory]
@@ -68,7 +68,7 @@ public sealed class TestResourceInferenceTests : IDisposable
     [InlineData("src/*.csproj", "tests/src/Api.csproj", false)]
     [InlineData("Api.csproj", "tests/Other.Api.csproj", false)]
     public void GlobToRegex_MatchesRelativeProjectPaths(string pattern, string path, bool expected) =>
-        Assert.Equal(expected, TestResourceInference.GlobToRegex(pattern).IsMatch(path));
+        (TestResourceInference.GlobToRegex(pattern).IsMatch(path)).ShouldBe(expected);
 
     [Theory]
     [InlineData("Testcontainers", true)]
@@ -82,7 +82,7 @@ public sealed class TestResourceInferenceTests : IDisposable
     [InlineData("TestcontainersExtras", false)]
     [InlineData("Aspire.Hosting", false)]
     public void IsContainerPackage(string package, bool expected) =>
-        Assert.Equal(expected, TestResourceInference.IsContainerPackage(package));
+        (TestResourceInference.IsContainerPackage(package)).ShouldBe(expected);
 
     [Fact]
     public void ContainerPackage_IsIsolatedPerRepository_ByDefault()
@@ -92,15 +92,12 @@ public sealed class TestResourceInferenceTests : IDisposable
 
         var needs = inference.Resolve(project);
 
-        Assert.True(needs.UsesContainers);
-        var key = Assert.Single(needs.Keys);
-        Assert.StartsWith("project:repo-", key, StringComparison.Ordinal);
+        (needs.UsesContainers).ShouldBeTrue();
+        var key = (needs.Keys).ShouldHaveSingleItem();
+        (key).StartsWith("project:repo-", StringComparison.Ordinal).ShouldBeTrue();
         // Worktree paths are case-folded on Windows, where the file system is case-insensitive.
-        Assert.EndsWith(
-            "/tests/Db.Tests/Db.Tests.csproj",
-            key,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-        Assert.Contains(needs.Reasons, r => r.Contains("Testcontainers.PostgreSql", StringComparison.Ordinal));
+        (key).EndsWith("/tests/Db.Tests/Db.Tests.csproj", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal).ShouldBeTrue();
+        (needs.Reasons).Any(r => r.Contains("Testcontainers.PostgreSql", StringComparison.Ordinal)).ShouldBeTrue();
     }
 
     [Fact]
@@ -110,8 +107,8 @@ public sealed class TestResourceInferenceTests : IDisposable
 
         var needs = Inference(solution, [], Packages("xunit.v3")).Resolve(project);
 
-        Assert.True(needs.IsEmpty);
-        Assert.Empty(needs.Reasons);
+        (needs.IsEmpty).ShouldBeTrue();
+        (needs.Reasons).ShouldBeEmpty();
     }
 
     [Fact]
@@ -119,7 +116,7 @@ public sealed class TestResourceInferenceTests : IDisposable
     {
         var (solution, project) = Layout("repo", "tests/Unit/Unit.csproj");
 
-        Assert.True(Inference(solution, [], _ => null).Resolve(project).IsEmpty);
+        (Inference(solution, [], _ => null).Resolve(project).IsEmpty).ShouldBeTrue();
     }
 
     [Fact]
@@ -135,10 +132,10 @@ public sealed class TestResourceInferenceTests : IDisposable
 
         var needs = Inference(solution, rules, Packages("Testcontainers")).Resolve(project);
 
-        Assert.Equal(["container:db", "port:5432"], needs.Keys);
-        Assert.False(needs.UsesContainers);
-        Assert.Equal(3, needs.Reasons.Count);
-        Assert.Contains("testResources 'Db.Tests.csproj'", needs.Reasons[2], StringComparison.Ordinal);
+        (needs.Keys).ShouldBe(["container:db", "port:5432"]);
+        (needs.UsesContainers).ShouldBeFalse();
+        (needs.Reasons.Count).ShouldBe(3);
+        (needs.Reasons[2]).Contains("testResources 'Db.Tests.csproj'", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -148,8 +145,8 @@ public sealed class TestResourceInferenceTests : IDisposable
 
         var needs = Inference(solution, [new("Legacy.csproj") { Containers = true }], Packages()).Resolve(project);
 
-        Assert.True(needs.UsesContainers);
-        Assert.StartsWith("project:", Assert.Single(needs.Keys), StringComparison.Ordinal);
+        (needs.UsesContainers).ShouldBeTrue();
+        ((needs.Keys).ShouldHaveSingleItem()).StartsWith("project:", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -159,8 +156,8 @@ public sealed class TestResourceInferenceTests : IDisposable
 
         var needs = Inference(solution, [new("Fs.csproj") { Isolation = TestResourceIsolation.Repository }], Packages()).Resolve(project);
 
-        Assert.False(needs.UsesContainers);
-        Assert.StartsWith("project:", Assert.Single(needs.Keys), StringComparison.Ordinal);
+        (needs.UsesContainers).ShouldBeFalse();
+        ((needs.Keys).ShouldHaveSingleItem()).StartsWith("project:", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -168,8 +165,8 @@ public sealed class TestResourceInferenceTests : IDisposable
     {
         var (solution, _) = Layout("repo", "tests/A/A.csproj");
 
-        var ex = Assert.Throws<ArgumentException>(() => Inference(solution, [new("A.csproj") { Exclusive = ["port:99999"] }], Packages()));
-        Assert.Contains("port:99999", ex.Message, StringComparison.Ordinal);
+        var ex = (() => Inference(solution, [new("A.csproj") { Exclusive = ["port:99999"] }], Packages())).ShouldThrowExactly<ArgumentException>();
+        (ex.Message).Contains("port:99999", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -189,9 +186,9 @@ public sealed class TestResourceInferenceTests : IDisposable
             new TestResourceInference(Path.Combine(worktree, "App.slnx"), [], Packages("Testcontainers"))
                 .Resolve(Path.Combine(worktree, "tests", "Db", "Db.csproj")).Keys.Single();
 
-        Assert.Equal(KeyIn(main), KeyIn(feature));
-        Assert.StartsWith("project:main-", KeyIn(main), StringComparison.Ordinal);
-        Assert.NotEqual(KeyIn(main), KeyIn(other));
+        (KeyIn(feature)).ShouldBe(KeyIn(main));
+        (KeyIn(main)).StartsWith("project:main-", StringComparison.Ordinal).ShouldBeTrue();
+        (KeyIn(other)).ShouldNotBe(KeyIn(main));
     }
 
     [Fact]
@@ -200,7 +197,7 @@ public sealed class TestResourceInferenceTests : IDisposable
         var (solution, project) = Layout("repo", "tests/A/A.csproj");
         var inference = Inference(solution, [new("A.csproj"), new("Missing.csproj")], Packages());
 
-        Assert.Equal(["Missing.csproj"], inference.UnmatchedRules([project]));
+        (inference.UnmatchedRules([project])).ShouldBe(["Missing.csproj"]);
     }
 
     [Fact]
@@ -217,15 +214,15 @@ public sealed class TestResourceInferenceTests : IDisposable
         var combined = resolver.Resolve(solution);
         _ = resolver.Resolve(b);
 
-        Assert.Equal(solution, combined.ProjectPath);
-        Assert.True(combined.UsesContainers);
-        Assert.Contains("port:1", combined.Keys);
-        Assert.Contains("port:2", combined.Keys);
-        Assert.Contains(combined.Keys, k => k.StartsWith("project:", StringComparison.Ordinal));
-        Assert.Contains(combined.Reasons, r => r.StartsWith("A:", StringComparison.Ordinal));
-        Assert.Equal(["port:2"], resolver.Resolve(b).Keys);
-        var message = Assert.Single(logged);
-        Assert.Contains("Nope.csproj", message, StringComparison.Ordinal);
+        (combined.ProjectPath).ShouldBe(solution);
+        (combined.UsesContainers).ShouldBeTrue();
+        (combined.Keys).ShouldContain("port:1");
+        (combined.Keys).ShouldContain("port:2");
+        (combined.Keys).Any(k => k.StartsWith("project:", StringComparison.Ordinal)).ShouldBeTrue();
+        (combined.Reasons).Any(r => r.StartsWith("A:", StringComparison.Ordinal)).ShouldBeTrue();
+        (resolver.Resolve(b).Keys).ShouldBe(["port:2"]);
+        var message = (logged).ShouldHaveSingleItem();
+        (message).Contains("Nope.csproj", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -233,7 +230,7 @@ public sealed class TestResourceInferenceTests : IDisposable
     {
         var result = Result(TestStatus.Passed, "Bind for 0.0.0.0:5432 failed: port is already allocated");
 
-        Assert.Null(ResourceConflictScanner.Scan(result));
+        (ResourceConflictScanner.Scan(result)).ShouldBeNull();
     }
 
     [Theory]
@@ -246,10 +243,10 @@ public sealed class TestResourceInferenceTests : IDisposable
     {
         var description = ResourceConflictScanner.Scan(Result(TestStatus.Failed, "setup failed\n" + message + "\nat Foo()"));
 
-        Assert.NotNull(description);
-        Assert.Contains(message.Length > 200 ? message[..200] : message, description, StringComparison.Ordinal);
-        Assert.Contains("testResources", description, StringComparison.Ordinal);
-        Assert.DoesNotContain("setup failed", description, StringComparison.Ordinal);
+        (description).ShouldNotBeNull();
+        (description).Contains(message.Length > 200 ? message[..200] : message, StringComparison.Ordinal).ShouldBeTrue();
+        (description).Contains("testResources", StringComparison.Ordinal).ShouldBeTrue();
+        (description).Contains("setup failed", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]
@@ -259,12 +256,12 @@ public sealed class TestResourceInferenceTests : IDisposable
         log.Append("Output", "Unhandled exception. System.IO.IOException: Failed to bind to address http://127.0.0.1:5000: address already in use.");
         var crashed = new ProjectTestResult("/w/A.csproj", [], "Test host exited with code 134", [], Crashed: true) { Log = log };
 
-        Assert.NotNull(ResourceConflictScanner.Scan(crashed));
+        (ResourceConflictScanner.Scan(crashed)).ShouldNotBeNull();
     }
 
     [Fact]
     public void ConflictScanner_IgnoresUnrelatedFailures() =>
-        Assert.Null(ResourceConflictScanner.Scan(Result(TestStatus.Failed, "Expected 1 but was 2")));
+        (ResourceConflictScanner.Scan(Result(TestStatus.Failed, "Expected 1 but was 2"))).ShouldBeNull();
 
     private static ProjectTestResult Result(TestStatus status, string message)
     {

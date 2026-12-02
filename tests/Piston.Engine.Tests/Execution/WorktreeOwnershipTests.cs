@@ -56,9 +56,9 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var top = WorktreeIdentity.FromSolutionPath(CreateSolution(worktree));
         var nested = WorktreeIdentity.FromSolutionPath(CreateSolution(Path.Combine(worktree, "src", "sub"), "Other.sln"));
 
-        Assert.Equal(top, nested);
-        Assert.EndsWith(Path.DirectorySeparatorChar + "wt", top.RootPath, StringComparison.Ordinal);
-        Assert.Equal(32, top.Key.Length);
+        (nested).ShouldBe(top);
+        (top.RootPath).EndsWith(Path.DirectorySeparatorChar + "wt", StringComparison.Ordinal).ShouldBeTrue();
+        (top.Key.Length).ShouldBe(32);
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var a = WorktreeIdentity.FromSolutionPath(CreateSolution(CreateWorktree("a", gitFile: true)));
         var b = WorktreeIdentity.FromSolutionPath(CreateSolution(CreateWorktree("b", gitFile: true)));
 
-        Assert.NotEqual(a.Key, b.Key);
-        Assert.EndsWith("a", a.RootPath, StringComparison.Ordinal);
+        (b.Key).ShouldNotBe(a.Key);
+        (a.RootPath).EndsWith("a", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -82,16 +82,16 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var worktree = CreateWorktree("extended", gitFile: true);
         var solution = CreateSolution(worktree);
         var extended = @"\\?\" + solution;
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(solution), WorktreeIdentity.CanonicalizePath(extended));
-        Assert.Equal(WorktreeIdentity.FromSolutionPath(solution), WorktreeIdentity.FromSolutionPath(extended));
-        Assert.Equal(WorktreeIdentity.FromSolutionPath(worktree), WorktreeIdentity.FromSolutionPath(@"\\?\" + worktree));
-        Assert.Equal(@"\\server\share\repo", PathNormalizer.GetFullPath(@"\\?\UNC\server\share\repo"));
-        Assert.Equal(@"\\?\C:\repo\NUL", PathNormalizer.GetFullPath(@"\\?\C:\repo\NUL"));
-        Assert.Equal(@"\\?\C:\repo\name.", PathNormalizer.GetFullPath(@"\\?\C:\repo\name."));
+        (WorktreeIdentity.CanonicalizePath(extended)).ShouldBe(WorktreeIdentity.CanonicalizePath(solution));
+        (WorktreeIdentity.FromSolutionPath(extended)).ShouldBe(WorktreeIdentity.FromSolutionPath(solution));
+        (WorktreeIdentity.FromSolutionPath(@"\\?\" + worktree)).ShouldBe(WorktreeIdentity.FromSolutionPath(worktree));
+        (PathNormalizer.GetFullPath(@"\\?\UNC\server\share\repo")).ShouldBe(@"\\server\share\repo");
+        (PathNormalizer.GetFullPath(@"\\?\C:\repo\NUL")).ShouldBe(@"\\?\C:\repo\NUL");
+        (PathNormalizer.GetFullPath(@"\\?\C:\repo\name.")).ShouldBe(@"\\?\C:\repo\name.");
 
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
-        _ = Assert.Throws<WorktreeOwnershipConflictException>(() =>
-            WorktreeOwnership.Acquire(_directory, extended, contentionRetry: TimeSpan.Zero));
+        _ = (() =>
+            WorktreeOwnership.Acquire(_directory, extended, contentionRetry: TimeSpan.Zero)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         var dir = Path.Combine(_root, "plain", "inner");
         var identity = WorktreeIdentity.FromSolutionPath(CreateSolution(dir));
-        Assert.EndsWith("inner", identity.RootPath, StringComparison.OrdinalIgnoreCase);
+        (identity.RootPath).EndsWith("inner", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
 
     [Theory]
@@ -113,11 +113,11 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var nested = CreateSolution(Path.Combine(worktree, "src", "Sub"), name);
         var identity = WorktreeIdentity.FromSolutionPath(nested);
 
-        Assert.Equal(name, identity.GetSolutionDisplayPath(top));
-        Assert.Equal($"src/Sub/{name}", identity.GetSolutionDisplayPath(nested));
+        (identity.GetSolutionDisplayPath(top)).ShouldBe(name);
+        (identity.GetSolutionDisplayPath(nested)).ShouldBe($"src/Sub/{name}");
         if (OperatingSystem.IsWindows())
         {
-            Assert.Equal($"src/Sub/{name}", identity.GetSolutionDisplayPath(@"\\?\" + nested));
+            (identity.GetSolutionDisplayPath(@"\\?\" + nested)).ShouldBe($"src/Sub/{name}");
         }
     }
 
@@ -125,18 +125,18 @@ public sealed class WorktreeOwnershipTests : IDisposable
     public void SolutionDisplayPath_WithoutGitOrOutsideRoot_KeepsFullPath()
     {
         var plain = CreateSolution(Path.Combine(_root, "plain-display"));
-        Assert.Equal(plain, WorktreeIdentity.FromSolutionPath(plain).GetSolutionDisplayPath(plain));
+        (WorktreeIdentity.FromSolutionPath(plain).GetSolutionDisplayPath(plain)).ShouldBe(plain);
 
         var solution = CreateSolution(CreateWorktree("display-root"));
         var identity = WorktreeIdentity.FromSolutionPath(solution);
-        Assert.Equal(plain, identity.GetSolutionDisplayPath(plain));
+        (identity.GetSolutionDisplayPath(plain)).ShouldBe(plain);
         var sibling = CreateSolution(Path.Combine(_root, "display-root-other"));
-        Assert.Equal(sibling, identity.GetSolutionDisplayPath(sibling));
+        (identity.GetSolutionDisplayPath(sibling)).ShouldBe(sibling);
         if (OperatingSystem.IsWindows())
         {
             var otherDrive = Path.GetPathRoot(solution)!.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
                 ? @"D:\Other\App.slnx" : @"C:\Other\App.slnx";
-            Assert.Equal(otherDrive, identity.GetSolutionDisplayPath(otherDrive));
+            (identity.GetSolutionDisplayPath(otherDrive)).ShouldBe(otherDrive);
         }
     }
 
@@ -152,7 +152,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(Path.Combine(worktree, "src"), @"App\Debug.slnx");
         var identity = WorktreeIdentity.FromSolutionPath(solution);
 
-        Assert.Equal(@"src/App\Debug.slnx", identity.GetSolutionDisplayPath(solution));
+        (identity.GetSolutionDisplayPath(solution)).ShouldBe(@"src/App\Debug.slnx");
     }
 
     [Theory]
@@ -177,12 +177,12 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(worktree);
         var extended = @"\\?\" + solution;
 
-        Assert.Equal(WorktreeIdentity.FromSolutionPath(solution), WorktreeIdentity.FromSolutionPath(extended));
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(solution), WorktreeIdentity.CanonicalizePath(extended));
+        (WorktreeIdentity.FromSolutionPath(extended)).ShouldBe(WorktreeIdentity.FromSolutionPath(solution));
+        (WorktreeIdentity.CanonicalizePath(extended)).ShouldBe(WorktreeIdentity.CanonicalizePath(solution));
         using var owner = WorktreeOwnership.Acquire(_directory, extended);
-        var error = Assert.Throws<WorktreeOwnershipConflictException>(() =>
-            WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.Zero));
-        Assert.Equal(owner.Worktree, error.Worktree);
+        var error = (() =>
+            WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.Zero)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+        (error.Worktree).ShouldBe(owner.Worktree);
     }
 
     [Fact]
@@ -200,8 +200,8 @@ public sealed class WorktreeOwnershipTests : IDisposable
 
         var viaLink = WorktreeIdentity.FromSolutionPath(Path.Combine(link, "src", "App.slnx"));
 
-        Assert.Equal(WorktreeIdentity.FromSolutionPath(solution), viaLink);
-        Assert.Equal("src/App.slnx", viaLink.GetSolutionDisplayPath(Path.Combine(link, "src", "App.slnx")));
+        (viaLink).ShouldBe(WorktreeIdentity.FromSolutionPath(solution));
+        (viaLink.GetSolutionDisplayPath(Path.Combine(link, "src", "App.slnx"))).ShouldBe("src/App.slnx");
     }
 
     [Fact]
@@ -216,9 +216,9 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var alias = Path.Combine(_root, "alias.slnx");
         _ = File.CreateSymbolicLink(alias, solution);
 
-        Assert.Equal(WorktreeIdentity.FromSolutionPath(solution), WorktreeIdentity.FromSolutionPath(alias));
+        (WorktreeIdentity.FromSolutionPath(alias)).ShouldBe(WorktreeIdentity.FromSolutionPath(solution));
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
-        _ = Assert.Throws<WorktreeOwnershipConflictException>(() => WorktreeOwnership.Acquire(_directory, alias));
+        _ = (() => WorktreeOwnership.Acquire(_directory, alias)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
     }
 
     [Fact]
@@ -237,11 +237,11 @@ public sealed class WorktreeOwnershipTests : IDisposable
 
         if (directories.Contains("Case") && directories.Contains("case"))
         {
-            Assert.NotEqual(a.Key, b.Key);
+            (b.Key).ShouldNotBe(a.Key);
         }
         else
         {
-            Assert.Equal(a.Key, b.Key);
+            (b.Key).ShouldBe(a.Key);
         }
     }
 
@@ -256,18 +256,18 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var worktree = CreateWorktree("R\u00e9po");
         var solution = CreateSolution(Path.Combine(worktree, "src"), "App.slnx");
         var identity = WorktreeIdentity.FromSolutionPath(solution);
-        Assert.Equal("src/App.slnx", identity.GetSolutionDisplayPath(solution));
+        (identity.GetSolutionDisplayPath(solution)).ShouldBe("src/App.slnx");
 
         var alternate = Path.Combine(_root, "Re\u0301po", "src", "App.slnx");
         if (File.Exists(alternate))
         {
-            Assert.Equal("src/App.slnx", identity.GetSolutionDisplayPath(alternate));
+            (identity.GetSolutionDisplayPath(alternate)).ShouldBe("src/App.slnx");
         }
 
         var alternateCase = Path.Combine(_root, "r\u00e9po", "src", "App.slnx");
         if (File.Exists(alternateCase))
         {
-            Assert.Equal("src/App.slnx", identity.GetSolutionDisplayPath(alternateCase));
+            (identity.GetSolutionDisplayPath(alternateCase)).ShouldBe("src/App.slnx");
         }
     }
 
@@ -279,10 +279,10 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var directories = Directory.GetDirectories(_root);
         var canonicalRoot = WorktreeIdentity.GetExistingPathSpelling(_root);
 
-        Assert.Equal(Path.Combine(canonicalRoot, Path.GetFileName(directories.Single(d => string.Equals(d, upper, StringComparison.OrdinalIgnoreCase)
-            && (!directories.Contains(upper) || d == upper)))), WorktreeIdentity.GetExistingPathSpelling(upper));
-        Assert.Equal(Path.Combine(canonicalRoot, Path.GetFileName(directories.Single(d => string.Equals(d, lower, StringComparison.OrdinalIgnoreCase)
-            && (!directories.Contains(lower) || d == lower)))), WorktreeIdentity.GetExistingPathSpelling(lower));
+        (WorktreeIdentity.GetExistingPathSpelling(upper)).ShouldBe(Path.Combine(canonicalRoot, Path.GetFileName(directories.Single(d => string.Equals(d, upper, StringComparison.OrdinalIgnoreCase)
+            && (!directories.Contains(upper) || d == upper)))));
+        (WorktreeIdentity.GetExistingPathSpelling(lower)).ShouldBe(Path.Combine(canonicalRoot, Path.GetFileName(directories.Single(d => string.Equals(d, lower, StringComparison.OrdinalIgnoreCase)
+            && (!directories.Contains(lower) || d == lower)))));
     }
 
     [Fact]
@@ -304,13 +304,13 @@ public sealed class WorktreeOwnershipTests : IDisposable
         try
         {
             File.SetUnixFileMode(parent, UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
-            _ = Assert.Throws<UnauthorizedAccessException>(() => Directory.GetFileSystemEntries(parent));
+            _ = (() => Directory.GetFileSystemEntries(parent)).ShouldThrowExactly<UnauthorizedAccessException>();
 
-            Assert.Equal(expected, WorktreeIdentity.FromSolutionPath(solution));
-            Assert.Equal(canonicalSolution, WorktreeIdentity.CanonicalizePath(solution));
-            Assert.Equal(canonicalMissing, WorktreeIdentity.CanonicalizePath(missing));
+            (WorktreeIdentity.FromSolutionPath(solution)).ShouldBe(expected);
+            (WorktreeIdentity.CanonicalizePath(solution)).ShouldBe(canonicalSolution);
+            (WorktreeIdentity.CanonicalizePath(missing)).ShouldBe(canonicalMissing);
             using var owner = WorktreeOwnership.Acquire(_directory, solution);
-            Assert.Equal(expected, owner.Worktree);
+            (owner.Worktree).ShouldBe(expected);
         }
         finally
         {
@@ -327,18 +327,16 @@ public sealed class WorktreeOwnershipTests : IDisposable
 
         if (Directory.Exists(decomposed))
         {
-            Assert.Equal(WorktreeIdentity.GetExistingPathSpelling(composed), WorktreeIdentity.GetExistingPathSpelling(decomposed));
-            Assert.Equal(WorktreeIdentity.CanonicalizePath(solution),
-                WorktreeIdentity.CanonicalizePath(Path.Combine(decomposed, "App.slnx")));
-            Assert.Equal(WorktreeIdentity.FromSolutionPath(solution),
-                WorktreeIdentity.FromSolutionPath(Path.Combine(decomposed, "App.slnx")));
+            (WorktreeIdentity.GetExistingPathSpelling(decomposed)).ShouldBe(WorktreeIdentity.GetExistingPathSpelling(composed));
+            (WorktreeIdentity.CanonicalizePath(Path.Combine(decomposed, "App.slnx"))).ShouldBe(WorktreeIdentity.CanonicalizePath(solution));
+            (WorktreeIdentity.FromSolutionPath(Path.Combine(decomposed, "App.slnx"))).ShouldBe(WorktreeIdentity.FromSolutionPath(solution));
         }
         else
         {
             _ = CreateWorktree("cafe\u0301");
             var otherSolution = CreateSolution(decomposed);
-            Assert.NotEqual(WorktreeIdentity.GetExistingPathSpelling(composed), WorktreeIdentity.GetExistingPathSpelling(decomposed));
-            Assert.NotEqual(WorktreeIdentity.FromSolutionPath(solution).Key, WorktreeIdentity.FromSolutionPath(otherSolution).Key);
+            (WorktreeIdentity.GetExistingPathSpelling(decomposed)).ShouldNotBe(WorktreeIdentity.GetExistingPathSpelling(composed));
+            (WorktreeIdentity.FromSolutionPath(otherSolution).Key).ShouldNotBe(WorktreeIdentity.FromSolutionPath(solution).Key);
         }
     }
 
@@ -348,14 +346,13 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var worktree = CreateWorktree("wt");
         using var owner = WorktreeOwnership.Acquire(_directory, CreateSolution(worktree));
 
-        var ex = Assert.Throws<WorktreeOwnershipConflictException>(
-            () => WorktreeOwnership.Acquire(_directory, CreateSolution(Path.Combine(worktree, "other"), "Other.sln")));
+        var ex = (() => WorktreeOwnership.Acquire(_directory, CreateSolution(Path.Combine(worktree, "other"), "Other.sln"))).ShouldThrowExactly<WorktreeOwnershipConflictException>();
 
-        Assert.Equal(owner.Worktree, ex.Worktree);
-        Assert.NotNull(ex.Owner);
-        Assert.Equal(Environment.ProcessId, ex.Owner.ProcessId);
-        Assert.Equal(owner.Owner.SolutionPath, ex.Owner.SolutionPath);
-        Assert.Contains(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), ex.Message, StringComparison.Ordinal);
+        (ex.Worktree).ShouldBe(owner.Worktree);
+        (ex.Owner).ShouldNotBeNull();
+        (ex.Owner.ProcessId).ShouldBe(Environment.ProcessId);
+        (ex.Owner.SolutionPath).ShouldBe(owner.Owner.SolutionPath);
+        (ex.Message).Contains(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -376,7 +373,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
 
         using var owner = WorktreeOwnership.Acquire(_directory, solution, "mcp", TimeSpan.FromSeconds(5));
         await release;
-        Assert.Equal("mcp", owner.Owner.Host);
+        (owner.Owner.Host).ShouldBe("mcp");
     }
 
     [Fact]
@@ -386,9 +383,8 @@ public sealed class WorktreeOwnershipTests : IDisposable
         using var owner = WorktreeOwnership.Acquire(_directory, solution);
 
         var started = DateTime.UtcNow;
-        _ = Assert.Throws<WorktreeOwnershipConflictException>(
-            () => WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.FromMilliseconds(150)));
-        Assert.True(DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(140));
+        _ = (() => WorktreeOwnership.Acquire(_directory, solution, contentionRetry: TimeSpan.FromMilliseconds(150))).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+        (DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(140)).ShouldBeTrue();
     }
 
     [Fact]
@@ -396,7 +392,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         using var a = WorktreeOwnership.Acquire(_directory, CreateSolution(CreateWorktree("a")));
         using var b = WorktreeOwnership.Acquire(_directory, CreateSolution(CreateWorktree("b")));
-        Assert.NotEqual(a.Worktree.Key, b.Worktree.Key);
+        (b.Worktree.Key).ShouldNotBe(a.Worktree.Key);
     }
 
     [Fact]
@@ -405,14 +401,14 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(CreateWorktree("wt"));
         var first = WorktreeOwnership.Acquire(_directory, solution);
         var infoPath = Path.Combine(_directory.OwnersDirectory, first.Worktree.Key + ".json");
-        Assert.True(File.Exists(infoPath));
+        (File.Exists(infoPath)).ShouldBeTrue();
 
         first.Dispose();
         first.Dispose();
-        Assert.False(File.Exists(infoPath));
+        (File.Exists(infoPath)).ShouldBeFalse();
 
         using var second = WorktreeOwnership.Acquire(_directory, solution);
-        Assert.Equal(first.Worktree, second.Worktree);
+        (second.Worktree).ShouldBe(first.Worktree);
     }
 
     [Fact]
@@ -420,18 +416,18 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         var solution = CreateSolution(CreateWorktree("wt"));
         using var holder = LeaseHolderProcess.Start("own", _directory.BaseDirectory, solution);
-        Assert.Equal("READY", holder.WaitForLine("READY", "ERROR"));
+        (holder.WaitForLine("READY", "ERROR")).ShouldBe("READY");
 
-        var ex = Assert.Throws<WorktreeOwnershipConflictException>(() => WorktreeOwnership.Acquire(_directory, solution));
-        Assert.Equal(holder.ProcessId, ex.Owner?.ProcessId);
+        var ex = (() => WorktreeOwnership.Acquire(_directory, solution)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+        (ex.Owner?.ProcessId).ShouldBe(holder.ProcessId);
 
         holder.Kill();
 
         // The crashed owner left its lock file and details behind; the OS released the lock.
         using var recovered = WorktreeOwnership.Acquire(_directory, solution);
-        Assert.Equal(Environment.ProcessId, recovered.Owner.ProcessId);
-        Assert.Equal(Environment.ProcessId, WorktreeOwnership.TryReadInfo(
-            Path.Combine(_directory.OwnersDirectory, recovered.Worktree.Key + ".json"))?.ProcessId);
+        (recovered.Owner.ProcessId).ShouldBe(Environment.ProcessId);
+        (WorktreeOwnership.TryReadInfo(
+            Path.Combine(_directory.OwnersDirectory, recovered.Worktree.Key + ".json"))?.ProcessId).ShouldBe(Environment.ProcessId);
     }
 
     [Fact]
@@ -443,9 +439,9 @@ public sealed class WorktreeOwnershipTests : IDisposable
         using var other = LeaseHolderProcess.Start("own", _directory.BaseDirectory, solution);
         var line = other.WaitForLine("READY", "ERROR");
 
-        Assert.StartsWith("ERROR", line, StringComparison.Ordinal);
-        Assert.Contains(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), line, StringComparison.Ordinal);
-        Assert.Equal(2, other.WaitForExit());
+        (line).StartsWith("ERROR", StringComparison.Ordinal).ShouldBeTrue();
+        (line).Contains(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal).ShouldBeTrue();
+        (other.WaitForExit()).ShouldBe(2);
     }
 
     [Fact]
@@ -454,15 +450,15 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(CreateWorktree("listed"));
         var owner = WorktreeOwnership.Acquire(_directory, solution, "mcp");
 
-        var record = Assert.Single(WorktreeOwnership.ListOwners(_directory));
-        Assert.Equal(OwnershipLiveness.Live, record.Liveness);
-        Assert.Equal(owner.Worktree.Key, record.Key);
-        Assert.Equal("mcp", record.Owner!.Host);
-        Assert.Equal(Environment.ProcessId, record.Owner.ProcessId);
-        Assert.Equal(Path.GetFullPath(solution), record.Owner.SolutionPath);
+        var record = (WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem();
+        (record.Liveness).ShouldBe(OwnershipLiveness.Live);
+        (record.Key).ShouldBe(owner.Worktree.Key);
+        (record.Owner!.Host).ShouldBe("mcp");
+        (record.Owner.ProcessId).ShouldBe(Environment.ProcessId);
+        (record.Owner.SolutionPath).ShouldBe(Path.GetFullPath(solution));
 
         owner.Dispose();
-        Assert.Empty(WorktreeOwnership.ListOwners(_directory));
+        (WorktreeOwnership.ListOwners(_directory)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -474,10 +470,10 @@ public sealed class WorktreeOwnershipTests : IDisposable
         File.WriteAllText(Path.Combine(owners, worktree.Key + ".json"),
             $$"""{ "processId": 99999, "solutionPath": "/x/App.slnx", "worktreePath": "/x", "acquiredAt": "2026-01-01T00:00:00+00:00" }""");
 
-        Assert.Empty(WorktreeOwnership.ListOwners(_directory));
-        Assert.False(File.Exists(Path.Combine(owners, worktree.Key + ".json")));
-        Assert.True(File.Exists(Path.Combine(owners, worktree.Key + ".lock")));
-        Assert.Empty(WorktreeOwnership.ListOwners(_directory));
+        (WorktreeOwnership.ListOwners(_directory)).ShouldBeEmpty();
+        (File.Exists(Path.Combine(owners, worktree.Key + ".json"))).ShouldBeFalse();
+        (File.Exists(Path.Combine(owners, worktree.Key + ".lock"))).ShouldBeTrue();
+        (WorktreeOwnership.ListOwners(_directory)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -485,16 +481,16 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         var solution = CreateSolution(CreateWorktree("crashed"));
         using var holder = LeaseHolderProcess.Start("own", _directory.BaseDirectory, solution);
-        Assert.Equal("READY", holder.WaitForLine("READY", "ERROR"));
+        (holder.WaitForLine("READY", "ERROR")).ShouldBe("READY");
         var key = WorktreeIdentity.FromSolutionPath(solution).Key;
         var infoPath = Path.Combine(_directory.OwnersDirectory, key + ".json");
         holder.Kill();
         File.WriteAllText(infoPath, "{ malformed");
 
-        Assert.Empty(WorktreeOwnership.ListOwners(_directory, reportErrors: true));
-        Assert.False(File.Exists(infoPath));
+        (WorktreeOwnership.ListOwners(_directory, reportErrors: true)).ShouldBeEmpty();
+        (File.Exists(infoPath)).ShouldBeFalse();
         using var recovered = WorktreeOwnership.Acquire(_directory, solution);
-        Assert.Equal(recovered.Owner, Assert.Single(WorktreeOwnership.ListOwners(_directory)).Owner);
+        ((WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem().Owner).ShouldBe(recovered.Owner);
     }
 
     [Fact]
@@ -505,11 +501,11 @@ public sealed class WorktreeOwnershipTests : IDisposable
         owner.Dispose();
         _ = Directory.CreateDirectory(infoPath);
 
-        var stale = Assert.Single(WorktreeOwnership.ListOwners(_directory));
-        Assert.Equal(OwnershipLiveness.Stale, stale.Liveness);
+        var stale = (WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem();
+        (stale.Liveness).ShouldBe(OwnershipLiveness.Stale);
         var error = Record.Exception(() => WorktreeOwnership.ListOwners(_directory, reportErrors: true));
-        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
-        Assert.True(Directory.Exists(infoPath));
+        (error is IOException or UnauthorizedAccessException).ShouldBeTrue(error?.ToString());
+        (Directory.Exists(infoPath)).ShouldBeTrue();
     }
 
     [Fact]
@@ -532,8 +528,8 @@ public sealed class WorktreeOwnershipTests : IDisposable
                 using var owner = WorktreeOwnership.Acquire(
                     _directory, solution, contentionRetry: TimeSpan.FromSeconds(5));
                 await Task.Delay(1, _ct);
-                Assert.Equal(owner.Owner, WorktreeOwnership.TryReadInfo(
-                    Path.Combine(_directory.OwnersDirectory, owner.Worktree.Key + ".json")));
+                (WorktreeOwnership.TryReadInfo(
+                    Path.Combine(_directory.OwnersDirectory, owner.Worktree.Key + ".json"))).ShouldBe(owner.Owner);
             }
         }
         finally
@@ -541,14 +537,14 @@ public sealed class WorktreeOwnershipTests : IDisposable
             await stop.CancelAsync();
             await Task.WhenAll(readers);
         }
-        Assert.Empty(WorktreeOwnership.ListOwners(_directory));
+        (WorktreeOwnership.ListOwners(_directory)).ShouldBeEmpty();
     }
 
     [Fact]
     public void ListOwners_EmptyWhenOwnersDirectoryMissing()
     {
         var fresh = new ExecutionCoordinationDirectory(Path.Combine(_root, "never-created"));
-        Assert.Empty(WorktreeOwnership.ListOwners(fresh));
+        (WorktreeOwnership.ListOwners(fresh)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -556,9 +552,9 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         var solution = CreateSolution(CreateWorktree("hosted"));
         using var owner = WorktreeOwnership.Acquire(_directory, solution, "mcp");
-        var ex = Assert.Throws<WorktreeOwnershipConflictException>(() => WorktreeOwnership.Acquire(_directory, solution));
-        Assert.Equal("mcp", ex.Owner!.Host);
-        Assert.Contains("Piston mcp process", ex.Message);
+        var ex = (() => WorktreeOwnership.Acquire(_directory, solution)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+        (ex.Owner!.Host).ShouldBe("mcp");
+        (ex.Message).ShouldContain("Piston mcp process");
     }
 
     [Theory]
@@ -569,17 +565,17 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(CreateWorktree("dashboard"));
         using var owner = WorktreeOwnership.Acquire(_directory, solution, "daemon", dashboardUrl: "http://localhost:5199/");
 
-        var record = Assert.Single(WorktreeOwnership.ListOwners(_directory));
-        Assert.Equal("http://localhost:5199", record.Owner!.DashboardUrl);
+        var record = (WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem();
+        (record.Owner!.DashboardUrl).ShouldBe("http://localhost:5199");
 
         var infoPath = Path.Combine(_directory.OwnersDirectory, owner.Worktree.Key + ".json");
         var json = File.ReadAllText(infoPath).Replace(
             "http://localhost:5199", invalidUrl, StringComparison.Ordinal);
         File.WriteAllText(infoPath, json);
 
-        record = Assert.Single(WorktreeOwnership.ListOwners(_directory));
-        Assert.Null(record.Owner!.DashboardUrl);
-        Assert.Equal(solution, record.Owner.SolutionPath);
+        record = (WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem();
+        (record.Owner!.DashboardUrl).ShouldBeNull();
+        (record.Owner.SolutionPath).ShouldBe(solution);
     }
 
     [Theory]
@@ -591,7 +587,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
         var solution = CreateSolution(CreateWorktree("local-url"));
         using var owner = WorktreeOwnership.Acquire(_directory, solution, dashboardUrl: url);
 
-        Assert.Equal(url, Assert.Single(WorktreeOwnership.ListOwners(_directory)).Owner!.DashboardUrl);
+        ((WorktreeOwnership.ListOwners(_directory)).ShouldHaveSingleItem().Owner!.DashboardUrl).ShouldBe(url);
     }
 
     [Theory]
@@ -604,7 +600,7 @@ public sealed class WorktreeOwnershipTests : IDisposable
     {
         var solution = CreateSolution(CreateWorktree("invalid-url"));
 
-        _ = Assert.Throws<ArgumentException>(() =>
-            WorktreeOwnership.Acquire(_directory, solution, dashboardUrl: url));
+        _ = (() =>
+            WorktreeOwnership.Acquire(_directory, solution, dashboardUrl: url)).ShouldThrowExactly<ArgumentException>();
     }
 }

@@ -33,11 +33,11 @@ public sealed class SolutionFilterBuilderTests : IDisposable
 
         var result = SolutionFilterBuilder.ReadSolution(slnx);
 
-        _ = Assert.NotNull(result);
-        Assert.Equal(slnx, result.Value.SolutionPath);
-        Assert.Equal(2, result.Value.Projects.Count);
-        Assert.Contains(P("src", "Lib", "Lib.csproj"), result.Value.Projects);
-        Assert.Contains(P("tests", "Lib.Tests", "Lib.Tests.csproj"), result.Value.Projects);
+        _ = (result).ShouldNotBeNull();
+        (result.Value.SolutionPath).ShouldBe(slnx);
+        (result.Value.Projects.Count).ShouldBe(2);
+        (result.Value.Projects).ShouldContain(P("src", "Lib", "Lib.csproj"));
+        (result.Value.Projects).ShouldContain(P("tests", "Lib.Tests", "Lib.Tests.csproj"));
     }
 
     [Fact]
@@ -48,8 +48,8 @@ public sealed class SolutionFilterBuilderTests : IDisposable
 
         var result = SolutionFilterBuilder.ReadSolution(slnx);
 
-        _ = Assert.NotNull(result);
-        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, result.Value.Projects.Count);
+        _ = (result).ShouldNotBeNull();
+        (result.Value.Projects.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class SolutionFilterBuilderTests : IDisposable
 
         var result = SolutionFilterBuilder.ReadSolution(sln);
 
-        _ = Assert.NotNull(result);
-        Assert.Equal([P("src", "Lib", "Lib.csproj")], result.Value.Projects);
+        _ = (result).ShouldNotBeNull();
+        (result.Value.Projects).ShouldBe([P("src", "Lib", "Lib.csproj")]);
     }
 
     [Fact]
@@ -83,9 +83,9 @@ public sealed class SolutionFilterBuilderTests : IDisposable
 
         var result = SolutionFilterBuilder.ReadSolution(slnf);
 
-        _ = Assert.NotNull(result);
-        Assert.Equal(slnx, result.Value.SolutionPath);
-        Assert.Equal([P("A", "A.csproj")], result.Value.Projects);
+        _ = (result).ShouldNotBeNull();
+        (result.Value.SolutionPath).ShouldBe(slnx);
+        (result.Value.Projects).ShouldBe([P("A", "A.csproj")]);
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public sealed class SolutionFilterBuilderTests : IDisposable
             File.WriteAllText(path, "<Project />");
         }
 
-        Assert.Null(SolutionFilterBuilder.ReadSolution(path));
+        (SolutionFilterBuilder.ReadSolution(path)).ShouldBeNull();
     }
 
     [Fact]
@@ -111,12 +111,12 @@ public sealed class SolutionFilterBuilderTests : IDisposable
         var filter = SolutionFilterBuilder.WriteTemporaryFilter(slnx, [P("B", "B.csproj")]);
         try
         {
-            Assert.False(filter.StartsWith(_root, StringComparison.OrdinalIgnoreCase));
+            (filter.StartsWith(_root, StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
 
             var result = SolutionFilterBuilder.ReadSolution(filter);
-            _ = Assert.NotNull(result);
-            Assert.Equal(slnx, result.Value.SolutionPath);
-            Assert.Equal([P("B", "B.csproj")], result.Value.Projects);
+            _ = (result).ShouldNotBeNull();
+            (result.Value.SolutionPath).ShouldBe(slnx);
+            (result.Value.Projects).ShouldBe([P("B", "B.csproj")]);
         }
         finally
         {
@@ -139,7 +139,7 @@ public sealed class SolutionFilterBuilderTests : IDisposable
         {
             using var json = JsonDocument.Parse(File.ReadAllText(filter));
             var entry = json.RootElement.GetProperty("solution").GetProperty("projects")[0].GetString();
-            Assert.Equal(Path.Combine("Project", "Project.csproj"), entry);
+            (entry).ShouldBe(Path.Combine("Project", "Project.csproj"));
         }
         finally
         {

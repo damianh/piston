@@ -24,44 +24,49 @@ public sealed class MtpRecordedNodeTests
         var runNodes = ActionNodes(captures.GetProperty("run"));
         var discoveredIdentities = Identities(discoveredNodes);
 
-        Assert.Equal(discoveredIdentities, Identities(runNodes));
-        Assert.Equal(discoveredIdentities, Identities(ActionNodes(captures.GetProperty("cold-rerun"))));
-        Assert.Equal(discoveredIdentities, Identities(ActionNodes(captures.GetProperty("warm-run"))));
-        Assert.Equal(discoveredIdentities, Identities(ActionNodes(captures.GetProperty("warm-rerun"))));
+        (Identities(runNodes)).ShouldBe(discoveredIdentities);
+        (Identities(ActionNodes(captures.GetProperty("cold-rerun")))).ShouldBe(discoveredIdentities);
+        (Identities(ActionNodes(captures.GetProperty("warm-run")))).ShouldBe(discoveredIdentities);
+        (Identities(ActionNodes(captures.GetProperty("warm-rerun")))).ShouldBe(discoveredIdentities);
 
         var sameNameNodes = discoveredNodes
             .Where(node => Property(node, "location.method") == "SameName")
             .ToArray();
-        Assert.Equal(2, sameNameNodes.Length);
-        Assert.Equal(hasDisplayNameCollisions,
-            sameNameNodes.Select(node => Property(node, "display-name")).Distinct(StringComparer.Ordinal).Count() == 1);
+        (sameNameNodes.Length).ShouldBe(2);
+        (sameNameNodes.Select(node => Property(node, "display-name")).Distinct(StringComparer.Ordinal).Count() == 1).ShouldBe(hasDisplayNameCollisions);
 
         var discovered = new List<TestResult>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        Assert.True(MtpTestProcessRunner.AddDiscovered(
+        (MtpTestProcessRunner.AddDiscovered(
             discovered,
             seen,
             discoveredNodes,
             filter: null,
-            appPath: "probe"));
+            appPath: "probe")).ShouldBeTrue();
 
         var sameNames = discovered.Where(test => test.DisplayName == "SameName").ToArray();
-        Assert.Equal(2, sameNames.Length);
-        Assert.Equal(2, sameNames.Select(test => test.Method).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(2, sameNames.Select(test => test.ResultKey).Distinct(StringComparer.Ordinal).Count());
+        (sameNames.Length).ShouldBe(2);
+        (sameNames.Select(test => test.Method).Distinct(StringComparer.Ordinal).Count()).ShouldBe(2);
+        (sameNames.Select(test => test.ResultKey).Distinct(StringComparer.Ordinal).Count()).ShouldBe(2);
 
         var cases = discovered.Where(test => test.Method?.EndsWith(".Parameterized", StringComparison.Ordinal) == true).ToArray();
-        Assert.True(cases.Length >= 2);
-        Assert.Equal(cases.Length, cases.Select(test => test.ResultKey).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(cases, test => Assert.Matches(" #[0-9a-f]{8}$", test.FullyQualifiedName));
-        Assert.All(sameNames, test => Assert.DoesNotContain(" #", test.FullyQualifiedName, StringComparison.Ordinal));
+        (cases.Length >= 2).ShouldBeTrue();
+        (cases.Select(test => test.ResultKey).Distinct(StringComparer.Ordinal).Count()).ShouldBe(cases.Length);
+        foreach (var test in cases)
+{
+    (test.FullyQualifiedName).ShouldMatchRegex(" #[0-9a-f]{8}$");
+};
+        foreach (var test in sameNames)
+{
+    (test.FullyQualifiedName).Contains(" #", StringComparison.Ordinal).ShouldBeFalse();
+};
 
         var mappedRun = runNodes.Select(node => MtpTestProcessRunner.ToTestResult(node, "probe", TestStatus.NotRun)).ToArray();
-        Assert.Contains(mappedRun, test => test.ErrorMessage is not null && test.StackTrace is not null);
-        var assertion = Assert.Single(runNodes, node => Property(node, "location.method") == "AssertionFailure");
-        Assert.Equal(framework == "mstest" ? "2" : "", assertion.GetProperty("assert.expected").GetString());
-        Assert.Equal(framework == "mstest" ? "1" : "", assertion.GetProperty("assert.actual").GetString());
-        Assert.Equal(runNodes.Count, runNodes.Select(node => Property(node, "uid")).Distinct(StringComparer.Ordinal).Count());
+        (mappedRun).Any(test => test.ErrorMessage is not null && test.StackTrace is not null).ShouldBeTrue();
+        var assertion = (runNodes).Where(node => Property(node, "location.method") == "AssertionFailure").ShouldHaveSingleItem();
+        (assertion.GetProperty("assert.expected").GetString()).ShouldBe(framework == "mstest" ? "2" : "");
+        (assertion.GetProperty("assert.actual").GetString()).ShouldBe(framework == "mstest" ? "1" : "");
+        (runNodes.Select(node => Property(node, "uid")).Distinct(StringComparer.Ordinal).Count()).ShouldBe(runNodes.Count);
     }
 
     [Fact]
@@ -70,7 +75,7 @@ public sealed class MtpRecordedNodeTests
         var discovered = Identities([Node("a", "Case(1)"), Node("b", "Case(2)")]);
         var reassigned = Identities([Node("b", "Case(1)"), Node("a", "Case(2)")]);
 
-        Assert.NotEqual(discovered, reassigned);
+        (reassigned).ShouldNotBe(discovered);
 
         static JsonElement Node(string uid, string displayName) =>
             JsonSerializer.SerializeToElement(new Dictionary<string, string>

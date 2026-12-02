@@ -34,8 +34,8 @@ public sealed class RepositoryTrustTests : IDisposable
         var mainIdentity = CloneIdentity.FromWorktreePath(clone);
         var linkedIdentity = CloneIdentity.FromWorktreePath(worktree);
 
-        Assert.Equal(mainIdentity, linkedIdentity);
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(git), mainIdentity.RootPath);
+        (linkedIdentity).ShouldBe(mainIdentity);
+        (mainIdentity.RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(git));
     }
 
     [Fact]
@@ -53,8 +53,8 @@ public sealed class RepositoryTrustTests : IDisposable
 
         var identity = CloneIdentity.FromWorktreePath(forgedWorktree);
 
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(forgedWorktree), identity.RootPath);
-        Assert.NotEqual(CloneIdentity.FromWorktreePath(trustedClone).Key, identity.Key);
+        (identity.RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(forgedWorktree));
+        (identity.Key).ShouldNotBe(CloneIdentity.FromWorktreePath(trustedClone).Key);
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class RepositoryTrustTests : IDisposable
 
         var identity = CloneIdentity.FromWorktreePath(forgedWorktree);
 
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(forgedWorktree), identity.RootPath);
-        Assert.NotEqual(CloneIdentity.FromWorktreePath(trustedClone).Key, identity.Key);
+        (identity.RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(forgedWorktree));
+        (identity.Key).ShouldNotBe(CloneIdentity.FromWorktreePath(trustedClone).Key);
     }
 
     [Theory]
@@ -112,8 +112,8 @@ public sealed class RepositoryTrustTests : IDisposable
         }
 
         var identity = CloneIdentity.FromWorktreePath(forgedWorktree);
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(forgedWorktree), identity.RootPath);
-        Assert.NotEqual(CloneIdentity.FromWorktreePath(trustedClone).Key, identity.Key);
+        (identity.RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(forgedWorktree));
+        (identity.Key).ShouldNotBe(CloneIdentity.FromWorktreePath(trustedClone).Key);
     }
 
     [Fact]
@@ -125,8 +125,8 @@ public sealed class RepositoryTrustTests : IDisposable
         _ = Directory.CreateDirectory(malformed);
         File.WriteAllText(Path.Combine(malformed, ".git"), "not a gitdir file");
 
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(plain), CloneIdentity.FromWorktreePath(plain).RootPath);
-        Assert.Equal(WorktreeIdentity.CanonicalizePath(malformed), CloneIdentity.FromWorktreePath(malformed).RootPath);
+        (CloneIdentity.FromWorktreePath(plain).RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(plain));
+        (CloneIdentity.FromWorktreePath(malformed).RootPath).ShouldBe(WorktreeIdentity.CanonicalizePath(malformed));
     }
 
     [Fact]
@@ -136,12 +136,12 @@ public sealed class RepositoryTrustTests : IDisposable
         var path = Path.Combine(_root, "user-data", "repositories.json");
         var store = new RepositoryTrustStore(path);
 
-        Assert.False(store.IsTrusted(clone));
+        (store.IsTrusted(clone)).ShouldBeFalse();
         store.Trust(clone);
-        Assert.True(new RepositoryTrustStore(path).IsTrusted(clone));
-        Assert.Equal(clone.RootPath, Assert.Single(store.List()).Path);
-        Assert.True(store.Revoke(clone));
-        Assert.False(store.IsTrusted(clone));
-        Assert.False(store.Revoke(clone));
+        (new RepositoryTrustStore(path).IsTrusted(clone)).ShouldBeTrue();
+        ((store.List()).ShouldHaveSingleItem().Path).ShouldBe(clone.RootPath);
+        (store.Revoke(clone)).ShouldBeTrue();
+        (store.IsTrusted(clone)).ShouldBeFalse();
+        (store.Revoke(clone)).ShouldBeFalse();
     }
 }

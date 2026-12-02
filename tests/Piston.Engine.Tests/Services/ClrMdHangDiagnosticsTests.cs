@@ -38,7 +38,7 @@ public sealed class ClrMdHangDiagnosticsTests : IDisposable
         {
             while (!File.Exists(ready))
             {
-                Assert.False(process.Process.HasExited, "The hanging fixture exited early.");
+                (process.Process.HasExited).ShouldBeFalse("The hanging fixture exited early.");
                 await Task.Delay(50, _ct);
             }
 
@@ -55,22 +55,18 @@ public sealed class ClrMdHangDiagnosticsTests : IDisposable
                     scope.Processes),
                 _ct);
 
-            Assert.NotNull(result);
+            (result).ShouldNotBeNull();
             TestContext.Current.TestOutputHelper?.WriteLine(result.Stacks ?? "");
-            Assert.Contains("HangingFixture.Hang", result.Stacks, StringComparison.Ordinal);
-            Assert.Contains($"Process {pid}", result.Stacks, StringComparison.Ordinal);
-            Assert.Collection(result.Attachments,
-                stacks =>
-                {
-                    Assert.Equal("hang-stacks.txt", stacks.DisplayName);
-                    Assert.Contains("HangingFixture.Hang", File.ReadAllText(stacks.Path!), StringComparison.Ordinal);
-                },
-                dump =>
-                {
-                    Assert.Equal($"hang-{pid}.dmp", dump.DisplayName);
-                    Assert.True(new FileInfo(dump.Path!).Length > 0);
-                    Assert.True(dump.MoveOnRetain);
-                });
+            (result.Stacks).Contains("HangingFixture.Hang", StringComparison.Ordinal).ShouldBeTrue();
+            (result.Stacks).Contains($"Process {pid}", StringComparison.Ordinal).ShouldBeTrue();
+            result.Attachments.Count.ShouldBe(2);
+            var stacks = result.Attachments[0];
+            stacks.DisplayName.ShouldBe("hang-stacks.txt");
+            File.ReadAllText(stacks.Path!).ShouldContain("HangingFixture.Hang");
+            var dump = result.Attachments[1];
+            dump.DisplayName.ShouldBe($"hang-{pid}.dmp");
+            new FileInfo(dump.Path!).Length.ShouldBeGreaterThan(0);
+            dump.MoveOnRetain.ShouldBeTrue();
         }
         finally
         {
@@ -85,6 +81,6 @@ public sealed class ClrMdHangDiagnosticsTests : IDisposable
 
         var result = await diagnostics.CaptureAsync(new HangCapture("T.csproj", "T.Hang", null, []), _ct);
 
-        Assert.Null(result);
+        (result).ShouldBeNull();
     }
 }

@@ -43,7 +43,7 @@ public sealed class ChangedLineVerdictsTests
             t => _outcomes.GetValueOrDefault(t.TestFqn, CoveringTestOutcome.NoResult));
 
     private ChangedLineResult Line(int line) =>
-        Assert.Single(Assert.Single(Classify(line).Files).Lines);
+        ((Classify(line).Files).ShouldHaveSingleItem().Lines).ShouldHaveSingleItem();
 
     [Fact]
     public void LineExecutedOnlyByPassingTests_IsCoveredByPassing()
@@ -54,9 +54,9 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(1);
 
-        Assert.Equal(ChangedLineVerdict.CoveredByPassing, line.Verdict);
-        Assert.Equal(UnknownReason.None, line.Reason);
-        Assert.Equal(3, line.Coverage!.HitCount);
+        (line.Verdict).ShouldBe(ChangedLineVerdict.CoveredByPassing);
+        (line.Reason).ShouldBe(UnknownReason.None);
+        (line.Coverage!.HitCount).ShouldBe(3);
     }
 
     [Fact]
@@ -67,12 +67,15 @@ public sealed class ChangedLineVerdictsTests
         Covers("T.Fail2", CoveringTestOutcome.Failed, lines: [(1, 2), (4, 4)]);
         Covers("T.Fail3", CoveringTestOutcome.Failed, lines: (4, 4));
 
-        var lines = Assert.Single(Classify(1, 2, 4).Files).Lines;
+        var lines = (Classify(1, 2, 4).Files).ShouldHaveSingleItem().Lines;
 
-        Assert.All(lines, l => Assert.Equal(ChangedLineVerdict.CoveredOnlyByFailing, l.Verdict));
-        Assert.Same(lines[0].FailingTests, lines[1].FailingTests);
-        Assert.Equal(["T.Fail1", "T.Fail2"], lines[0].FailingTests!);
-        Assert.Equal(["T.Fail2", "T.Fail3"], lines[2].FailingTests!);
+        foreach (var l in lines)
+{
+    (l.Verdict).ShouldBe(ChangedLineVerdict.CoveredOnlyByFailing);
+};
+        (lines[1].FailingTests).ShouldBeSameAs(lines[0].FailingTests);
+        (lines[0].FailingTests!).ShouldBe(["T.Fail1", "T.Fail2"]);
+        (lines[2].FailingTests!).ShouldBe(["T.Fail2", "T.Fail3"]);
     }
 
     [Fact]
@@ -83,9 +86,9 @@ public sealed class ChangedLineVerdictsTests
         Covers("T.Fail1", CoveringTestOutcome.Failed, lines: (1, 2));
         Covers("T.Fail3", CoveringTestOutcome.Failed, lines: (4, 4));
 
-        var file = Assert.Single(Classify(1, 2, 4).Files);
+        var file = (Classify(1, 2, 4).Files).ShouldHaveSingleItem();
 
-        Assert.Equal(["T.Fail1", "T.Fail2", "T.Fail3"], file.FailingTests());
+        (file.FailingTests()).ShouldBe(["T.Fail1", "T.Fail2", "T.Fail3"]);
     }
 
     [Fact]
@@ -98,8 +101,8 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(2);
 
-        Assert.Equal(ChangedLineVerdict.CoveredOnlyByFailing, line.Verdict);
-        Assert.Equal(["T.FailA", "T.FailB"], line.FailingTests);
+        (line.Verdict).ShouldBe(ChangedLineVerdict.CoveredOnlyByFailing);
+        (line.FailingTests).ShouldBe(["T.FailA", "T.FailB"]);
     }
 
     [Fact]
@@ -109,7 +112,7 @@ public sealed class ChangedLineVerdictsTests
         Covers("T.Pass", CoveringTestOutcome.Passed, lines: (1, 1));
         Covers("T.Skip", CoveringTestOutcome.Skipped, lines: (1, 1));
 
-        Assert.Equal(ChangedLineVerdict.CoveredByPassing, Line(1).Verdict);
+        (Line(1).Verdict).ShouldBe(ChangedLineVerdict.CoveredByPassing);
     }
 
     [Fact]
@@ -120,8 +123,8 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(3);
 
-        Assert.Equal(ChangedLineVerdict.Uncovered, line.Verdict);
-        Assert.Equal(0, line.Coverage!.HitCount);
+        (line.Verdict).ShouldBe(ChangedLineVerdict.Uncovered);
+        (line.Coverage!.HitCount).ShouldBe(0);
     }
 
     [Fact]
@@ -131,17 +134,20 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(5);
 
-        Assert.Equal(ChangedLineVerdict.NonExecutable, line.Verdict);
-        Assert.Null(line.Coverage);
+        (line.Verdict).ShouldBe(ChangedLineVerdict.NonExecutable);
+        (line.Coverage).ShouldBeNull();
     }
 
     [Fact]
     public void UnmeasuredFile_IsUnknownNotMeasured()
     {
-        var file = Assert.Single(Classify(1, 2).Files);
+        var file = (Classify(1, 2).Files).ShouldHaveSingleItem();
 
-        Assert.False(file.IsMeasured);
-        Assert.All(file.Lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.NotMeasured), (l.Verdict, l.Reason)));
+        (file.IsMeasured).ShouldBeFalse();
+        foreach (var l in file.Lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.NotMeasured));
+};
     }
 
     [Fact]
@@ -150,11 +156,17 @@ public sealed class ChangedLineVerdictsTests
         Measure(stale: true);
         Covers("T.Pass", CoveringTestOutcome.Passed, lines: (1, 5));
 
-        var file = Assert.Single(Classify(1, 3, 5).Files);
+        var file = (Classify(1, 3, 5).Files).ShouldHaveSingleItem();
 
-        Assert.True(file.IsStale);
-        Assert.All(file.Lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.Stale), (l.Verdict, l.Reason)));
-        Assert.All(file.Lines, l => Assert.Null(l.Coverage));
+        (file.IsStale).ShouldBeTrue();
+        foreach (var l in file.Lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.Stale));
+};
+        foreach (var l in file.Lines)
+{
+    (l.Coverage).ShouldBeNull();
+};
     }
 
     [Fact]
@@ -164,19 +176,17 @@ public sealed class ChangedLineVerdictsTests
         Measure(stale: true, staleLines: (4, 5));
         Covers("T.Pass", CoveringTestOutcome.Passed, lines: (1, 2));
 
-        var file = Assert.Single(Classify(1, 3, 4, 5, 6).Files);
+        var file = (Classify(1, 3, 4, 5, 6).Files).ShouldHaveSingleItem();
 
-        Assert.True(file.IsStale);
-        Assert.Equal(
-            [
+        (file.IsStale).ShouldBeTrue();
+        (file.Lines.Select(l => (l.Line, l.Verdict, l.Reason))).ShouldBe([
                 (1, ChangedLineVerdict.CoveredByPassing, UnknownReason.None),
                 (3, ChangedLineVerdict.Uncovered, UnknownReason.None),
                 (4, ChangedLineVerdict.Unknown, UnknownReason.Stale),
                 (5, ChangedLineVerdict.Unknown, UnknownReason.Stale),
                 (6, ChangedLineVerdict.NonExecutable, UnknownReason.None),
-            ],
-            file.Lines.Select(l => (l.Line, l.Verdict, l.Reason)));
-        Assert.Null(file.Lines[2].Coverage);
+            ]);
+        (file.Lines[2].Coverage).ShouldBeNull();
     }
 
     [Fact]
@@ -189,12 +199,15 @@ public sealed class ChangedLineVerdictsTests
             DivergedFiles = new HashSet<string> { File },
         };
 
-        var file = Assert.Single(ChangedLineVerdicts.Classify(
-            changes, _coverage.GetValueOrDefault, _tests.GetValueOrDefault, t => _outcomes[t.TestFqn]).Files);
+        var file = (ChangedLineVerdicts.Classify(
+            changes, _coverage.GetValueOrDefault, _tests.GetValueOrDefault, t => _outcomes[t.TestFqn]).Files).ShouldHaveSingleItem();
 
-        Assert.True(file.IsMeasured);
-        Assert.True(file.IsStale);
-        Assert.All(file.Lines, l => Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.Stale), (l.Verdict, l.Reason)));
+        (file.IsMeasured).ShouldBeTrue();
+        (file.IsStale).ShouldBeTrue();
+        foreach (var l in file.Lines)
+{
+    ((l.Verdict, l.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.Stale));
+};
     }
 
     [Fact]
@@ -205,7 +218,7 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(1);
 
-        Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.NoTestEvidence), (line.Verdict, line.Reason));
+        ((line.Verdict, line.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.NoTestEvidence));
     }
 
     [Fact]
@@ -214,7 +227,7 @@ public sealed class ChangedLineVerdictsTests
         Measure();
         Covers("T.Pass", CoveringTestOutcome.Passed, current: false, lines: (1, 1));
 
-        Assert.Equal(UnknownReason.NoTestEvidence, Line(1).Reason);
+        (Line(1).Reason).ShouldBe(UnknownReason.NoTestEvidence);
     }
 
     [Fact]
@@ -226,7 +239,7 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(1);
 
-        Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.MixedEvidence), (line.Verdict, line.Reason));
+        ((line.Verdict, line.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.MixedEvidence));
     }
 
     [Fact]
@@ -236,7 +249,7 @@ public sealed class ChangedLineVerdictsTests
         Covers("T.Pass", CoveringTestOutcome.Passed, lines: (1, 1));
         Covers("T.Pending", CoveringTestOutcome.NoResult, lines: (1, 1));
 
-        Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.TestsNotRun), (Line(1).Verdict, Line(1).Reason));
+        ((Line(1).Verdict, Line(1).Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.TestsNotRun));
     }
 
     [Fact]
@@ -245,7 +258,7 @@ public sealed class ChangedLineVerdictsTests
         Measure();
         Covers("T.Skip", CoveringTestOutcome.Skipped, lines: (1, 1));
 
-        Assert.Equal(UnknownReason.TestsNotRun, Line(1).Reason);
+        (Line(1).Reason).ShouldBe(UnknownReason.TestsNotRun);
     }
 
     [Fact]
@@ -257,7 +270,7 @@ public sealed class ChangedLineVerdictsTests
 
         var line = Line(1);
 
-        Assert.Equal((ChangedLineVerdict.Unknown, UnknownReason.OutdatedEvidence), (line.Verdict, line.Reason));
+        ((line.Verdict, line.Reason)).ShouldBe((ChangedLineVerdict.Unknown, UnknownReason.OutdatedEvidence));
     }
 
     [Fact]
@@ -269,7 +282,7 @@ public sealed class ChangedLineVerdictsTests
         Covers("T.OldSkip", CoveringTestOutcome.Skipped, current: false, lines: (10, 12));
         Covers("T.OldDeleted", CoveringTestOutcome.NoResult, current: false, lines: (10, 12));
 
-        Assert.Equal(ChangedLineVerdict.CoveredByPassing, Line(1).Verdict);
+        (Line(1).Verdict).ShouldBe(ChangedLineVerdict.CoveredByPassing);
     }
 
     [Fact]
@@ -292,14 +305,14 @@ public sealed class ChangedLineVerdictsTests
         var result = ChangedLineVerdicts.Classify(
             changes, _coverage.GetValueOrDefault, _tests.GetValueOrDefault, t => _outcomes[t.TestFqn]);
 
-        Assert.Equal(["/src/A.cs", "/src/New.cs"], result.Files.Select(f => f.FilePath));
-        Assert.True(result.Files[0].IsPartial);
-        Assert.True(result.Files[0].Lines[3].HasPartialBranches);
-        Assert.Equal(new ChangedLineTotals(6, 1, 1, 1, 1, 2), result.Totals);
-        Assert.Equal(1, result.UnknownReasons[UnknownReason.MixedEvidence]);
-        Assert.Equal(1, result.UnknownReasons[UnknownReason.NotMeasured]);
-        Assert.Equal(0, result.UnknownReasons[UnknownReason.Stale]);
-        Assert.DoesNotContain(UnknownReason.None, result.UnknownReasons.Keys);
+        (result.Files.Select(f => f.FilePath)).ShouldBe(["/src/A.cs", "/src/New.cs"]);
+        (result.Files[0].IsPartial).ShouldBeTrue();
+        (result.Files[0].Lines[3].HasPartialBranches).ShouldBeTrue();
+        (result.Totals).ShouldBe(new ChangedLineTotals(6, 1, 1, 1, 1, 2));
+        (result.UnknownReasons[UnknownReason.MixedEvidence]).ShouldBe(1);
+        (result.UnknownReasons[UnknownReason.NotMeasured]).ShouldBe(1);
+        (result.UnknownReasons[UnknownReason.Stale]).ShouldBe(0);
+        (result.UnknownReasons.Keys).ShouldNotContain(UnknownReason.None);
     }
 
     [Fact]
@@ -319,13 +332,13 @@ public sealed class ChangedLineVerdictsTests
         var lookup = ChangedLineVerdicts.OutcomeLookup(state);
         CoveringTestOutcome Outcome(string fqn) => lookup(new CoveringTest(fqn, Project, "test", [], true));
 
-        Assert.Equal(CoveringTestOutcome.Passed, Outcome("T.Pass"));
-        Assert.Equal(CoveringTestOutcome.Failed, Outcome("T.Tfm"));
-        Assert.Equal(CoveringTestOutcome.Skipped, Outcome("T.Skip"));
-        Assert.Equal(CoveringTestOutcome.NoResult, Outcome("T.Running"));
-        Assert.Equal(CoveringTestOutcome.Passed, Outcome("T.Shared"));
-        Assert.Equal(CoveringTestOutcome.NoResult, Outcome("T.OnlyInB"));
-        Assert.Equal(CoveringTestOutcome.NoResult, Outcome("T.Missing"));
+        (Outcome("T.Pass")).ShouldBe(CoveringTestOutcome.Passed);
+        (Outcome("T.Tfm")).ShouldBe(CoveringTestOutcome.Failed);
+        (Outcome("T.Skip")).ShouldBe(CoveringTestOutcome.Skipped);
+        (Outcome("T.Running")).ShouldBe(CoveringTestOutcome.NoResult);
+        (Outcome("T.Shared")).ShouldBe(CoveringTestOutcome.Passed);
+        (Outcome("T.OnlyInB")).ShouldBe(CoveringTestOutcome.NoResult);
+        (Outcome("T.Missing")).ShouldBe(CoveringTestOutcome.NoResult);
     }
 
     [Fact]
@@ -335,10 +348,9 @@ public sealed class ChangedLineVerdictsTests
         var lookup = ChangedLineVerdicts.OutcomeLookup(state, [Project, "/other/A.Tests/A.Tests.csproj", "/tests/B.Tests/B.Tests.csproj"]);
 
         // The other A.Tests project's results land in the same suite, so this one's cannot be told apart.
-        Assert.Equal(CoveringTestOutcome.NoResult, lookup(new CoveringTest("T.Pass", Project, "test", [], true)));
-        Assert.Equal(CoveringTestOutcome.Passed,
-            ChangedLineVerdicts.OutcomeLookup(state, [Project, "/tests/B.Tests/B.Tests.csproj"])(
-                new CoveringTest("T.Pass", Project, "test", [], true)));
+        (lookup(new CoveringTest("T.Pass", Project, "test", [], true))).ShouldBe(CoveringTestOutcome.NoResult);
+        (ChangedLineVerdicts.OutcomeLookup(state, [Project, "/tests/B.Tests/B.Tests.csproj"])(
+                new CoveringTest("T.Pass", Project, "test", [], true))).ShouldBe(CoveringTestOutcome.Passed);
     }
 
     [Fact]
@@ -360,15 +372,15 @@ public sealed class ChangedLineVerdictsTests
         CoveringTestOutcome Outcome(string fqn, string project) => lookup(new CoveringTest(fqn, project, "test", [], true));
 
         // Projects that share a file name are told apart by their solution-relative paths.
-        Assert.Equal(CoveringTestOutcome.Passed, Outcome("T.Pass", Project));
-        Assert.Equal(CoveringTestOutcome.Failed, Outcome("T.Pass", other));
-        Assert.Equal(CoveringTestOutcome.NoResult, Outcome("T.OnlyInOther", Project));
-        Assert.Equal(CoveringTestOutcome.NoResult, Outcome("T.Legacy", Project));
+        (Outcome("T.Pass", Project)).ShouldBe(CoveringTestOutcome.Passed);
+        (Outcome("T.Pass", other)).ShouldBe(CoveringTestOutcome.Failed);
+        (Outcome("T.OnlyInOther", Project)).ShouldBe(CoveringTestOutcome.NoResult);
+        (Outcome("T.Legacy", Project)).ShouldBe(CoveringTestOutcome.NoResult);
 
         // Results recorded without a project identity fall back to the suite name when it is unambiguous.
         var legacy = new CoveringTest("T.Legacy", "/legacy/A.Tests/A.Tests.csproj", "test", [], true);
-        Assert.Equal(CoveringTestOutcome.NoResult, lookup(legacy));
-        Assert.Equal(CoveringTestOutcome.Passed, ChangedLineVerdicts.OutcomeLookup(state, [legacy.ProjectPath])(legacy));
+        (lookup(legacy)).ShouldBe(CoveringTestOutcome.NoResult);
+        (ChangedLineVerdicts.OutcomeLookup(state, [legacy.ProjectPath])(legacy)).ShouldBe(CoveringTestOutcome.Passed);
     }
 
     private static TestSuite Suite(string name, params (string Fqn, TestStatus Status)[] tests) =>

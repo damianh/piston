@@ -46,8 +46,8 @@ public sealed class SessionFeedTests
 
         var currentSession = SessionFeed.ForSession(events, At(10));
 
-        Assert.Equal([10, 11], currentSession.Select(e => e.Timestamp.Minute));
-        Assert.Equal(1, currentSession.Count(SessionFeed.IsAgentCall));
+        (currentSession.Select(e => e.Timestamp.Minute)).ShouldBe([10, 11]);
+        (currentSession.Count(SessionFeed.IsAgentCall)).ShouldBe(1);
     }
 
     [Fact]
@@ -68,9 +68,7 @@ public sealed class SessionFeedTests
 
         var rows = SessionFeed.Build(timeline, events, includeAgentCalls: true);
 
-        Assert.Equal(
-            [ActivityEventTypes.Reconnect, "get_test_resultsx1", "r2", "edit", "run_testsx1", "r1", ActivityEventTypes.SolutionLoaded],
-            rows.Select(Describe));
+        (rows.Select(Describe)).ShouldBe([ActivityEventTypes.Reconnect, "get_test_resultsx1", "r2", "edit", "run_testsx1", "r1", ActivityEventTypes.SolutionLoaded]);
     }
 
     [Fact]
@@ -80,7 +78,7 @@ public sealed class SessionFeedTests
 
         var rows = SessionFeed.Build(timeline, [Call(15), Other(ActivityEventTypes.Reconnect, 16)], includeAgentCalls: false);
 
-        Assert.Equal([ActivityEventTypes.Reconnect, "r1"], rows.Select(Describe));
+        (rows.Select(Describe)).ShouldBe([ActivityEventTypes.Reconnect, "r1"]);
     }
 
     [Fact]
@@ -97,7 +95,7 @@ public sealed class SessionFeedTests
 
         var rows = SessionFeed.Build(timeline, events, includeAgentCalls: true);
 
-        Assert.Equal(["run_testsx1", "run_testsx1", "run_testsx3", "r1", "run_testsx2"], rows.Select(Describe));
-        Assert.Equal(At(13), rows[2].Event!.Timestamp);
+        (rows.Select(Describe)).ShouldBe(["run_testsx1", "run_testsx1", "run_testsx3", "r1", "run_testsx2"]);
+        (rows[2].Event!.Timestamp).ShouldBe(At(13));
     }
 }

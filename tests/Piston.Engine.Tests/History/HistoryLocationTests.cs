@@ -16,16 +16,16 @@ public sealed class HistoryLocationTests : IDisposable
     {
         var configured = Path.Combine(_root, "custom");
 
-        Assert.Equal(configured, HistoryLocation.DefaultBaseDirectory(_ => configured, () => "/unused"));
+        (HistoryLocation.DefaultBaseDirectory(_ => configured, () => "/unused")).ShouldBe(configured);
     }
 
     [Fact]
     public void Default_base_directory_rejects_a_relative_environment_variable() =>
-        Assert.Throws<InvalidOperationException>(() => HistoryLocation.DefaultBaseDirectory(_ => "relative", () => _root));
+        (() => HistoryLocation.DefaultBaseDirectory(_ => "relative", () => _root)).ShouldThrowExactly<InvalidOperationException>();
 
     [Fact]
     public void Default_base_directory_is_under_local_application_data() =>
-        Assert.Equal(Path.Combine(_root, "Piston", "history"), HistoryLocation.DefaultBaseDirectory(_ => null, () => _root));
+        (HistoryLocation.DefaultBaseDirectory(_ => null, () => _root)).ShouldBe(Path.Combine(_root, "Piston", "history"));
 
     [Fact]
     public void Repository_of_a_main_checkout_is_its_git_directory()
@@ -33,7 +33,7 @@ public sealed class HistoryLocationTests : IDisposable
         var worktree = CreateDirectory("main");
         var git = CreateDirectory(Path.Combine("main", ".git"));
 
-        Assert.Equal(Canonical(git), HistoryLocation.FindRepository(worktree));
+        (HistoryLocation.FindRepository(worktree)).ShouldBe(Canonical(git));
     }
 
     [Fact]
@@ -45,12 +45,12 @@ public sealed class HistoryLocationTests : IDisposable
         var worktree = CreateDirectory("feature");
         File.WriteAllText(Path.Combine(worktree, ".git"), $"gitdir: {worktreeGit}\n");
 
-        Assert.Equal(Canonical(mainGit), HistoryLocation.FindRepository(worktree));
+        (HistoryLocation.FindRepository(worktree)).ShouldBe(Canonical(mainGit));
     }
 
     [Fact]
     public void Repository_outside_git_is_null() =>
-        Assert.Null(HistoryLocation.FindRepository(CreateDirectory("plain")));
+        (HistoryLocation.FindRepository(CreateDirectory("plain"))).ShouldBeNull();
 
     [Fact]
     public void Worktrees_of_one_repository_share_a_repository_folder_but_not_a_file()
@@ -69,12 +69,12 @@ public sealed class HistoryLocationTests : IDisposable
         var main = HistoryLocation.Resolve(baseDirectory, mainSolution);
         var linked = HistoryLocation.Resolve(baseDirectory, featureSolution);
 
-        Assert.Equal(Canonical(mainGit), linked.RepositoryPath);
-        Assert.Equal(linked.RepositoryPath, main.RepositoryPath);
-        Assert.Equal(Path.GetDirectoryName(linked.Directory), Path.GetDirectoryName(main.Directory));
-        Assert.NotEqual(linked.FilePath, main.FilePath);
-        Assert.Equal("App.history.json", Path.GetFileName(main.FilePath));
-        Assert.StartsWith(baseDirectory, main.FilePath, StringComparison.Ordinal);
+        (linked.RepositoryPath).ShouldBe(Canonical(mainGit));
+        (main.RepositoryPath).ShouldBe(linked.RepositoryPath);
+        (Path.GetDirectoryName(main.Directory)).ShouldBe(Path.GetDirectoryName(linked.Directory));
+        (main.FilePath).ShouldNotBe(linked.FilePath);
+        (Path.GetFileName(main.FilePath)).ShouldBe("App.history.json");
+        (main.FilePath).StartsWith(baseDirectory, StringComparison.Ordinal).ShouldBeTrue();
     }
 
     public void Dispose()

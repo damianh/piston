@@ -34,11 +34,11 @@ public sealed class RunLogTests
 
         var dto = state.FindRunLog("A.Tests");
 
-        Assert.NotNull(dto);
-        Assert.Equal("run-2", dto.RunId);
-        Assert.Equal("VSTest", dto.Runner);
-        Assert.Equal(1, dto.ExitCode);
-        Assert.Equal("multi-targeted run", Assert.Single(dto.Entries).Message);
+        (dto).ShouldNotBeNull();
+        (dto.RunId).ShouldBe("run-2");
+        (dto.Runner).ShouldBe("VSTest");
+        (dto.ExitCode).ShouldBe(1);
+        ((dto.Entries).ShouldHaveSingleItem().Message).ShouldBe("multi-targeted run");
     }
 
     [Fact]
@@ -53,9 +53,9 @@ public sealed class RunLogTests
             ],
         };
 
-        Assert.Equal("first", Assert.Single(state.FindRunLog("One/Tests.csproj")!.Entries).Message);
-        Assert.Equal("second", Assert.Single(state.FindRunLog("Two/Tests.csproj")!.Entries).Message);
-        Assert.Null(state.FindRunLog("Tests"));
+        ((state.FindRunLog("One/Tests.csproj")!.Entries).ShouldHaveSingleItem().Message).ShouldBe("first");
+        ((state.FindRunLog("Two/Tests.csproj")!.Entries).ShouldHaveSingleItem().Message).ShouldBe("second");
+        (state.FindRunLog("Tests")).ShouldBeNull();
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class RunLogTests
             ],
         };
 
-        Assert.Equal("first", Assert.Single(state.FindRunLog("One")!.Entries).Message);
-        Assert.Equal("second", Assert.Single(state.FindRunLog("Two")!.Entries).Message);
+        ((state.FindRunLog("One")!.Entries).ShouldHaveSingleItem().Message).ShouldBe("first");
+        ((state.FindRunLog("Two")!.Entries).ShouldHaveSingleItem().Message).ShouldBe("second");
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public sealed class RunLogTests
 
         var dto = state.FindRunLog("A.Tests");
 
-        Assert.NotNull(dto);
-        Assert.Equal("run-2", dto.RunId);
-        Assert.Equal("selective run", Assert.Single(dto.Entries).Message);
+        (dto).ShouldNotBeNull();
+        (dto.RunId).ShouldBe("run-2");
+        ((dto.Entries).ShouldHaveSingleItem().Message).ShouldBe("selective run");
     }
 
     [Fact]
@@ -103,9 +103,9 @@ public sealed class RunLogTests
             TestSuites = [Suite("A.Tests", log: null, runId: null, Test("A.T1", null))],
         };
 
-        Assert.Null(state.FindRunLog("A.Tests"));
-        Assert.Null(state.FindRunLog("a.tests"));
-        Assert.Null(state.FindRunLog("Missing.Tests"));
+        (state.FindRunLog("A.Tests")).ShouldBeNull();
+        (state.FindRunLog("a.tests")).ShouldBeNull();
+        (state.FindRunLog("Missing.Tests")).ShouldBeNull();
     }
 
     [Fact]
@@ -119,8 +119,8 @@ public sealed class RunLogTests
             ProtocolMethods.TestsGetRunLog, JsonNode.Parse("""{"projectId":"A.Tests"}"""), _ct);
 
         var log = result!["log"]!;
-        Assert.Equal("A.Tests.csproj", log["projectPath"]!.GetValue<string>());
-        Assert.Equal("hello", log["entries"]![0]!["message"]!.GetValue<string>());
+        (log["projectPath"]!.GetValue<string>()).ShouldBe("A.Tests.csproj");
+        (log["entries"]![0]!["message"]!.GetValue<string>()).ShouldBe("hello");
     }
 
     [Fact]
@@ -128,10 +128,10 @@ public sealed class RunLogTests
     {
         var dispatcher = new EngineCommandDispatcher(new StubEngine());
 
-        var ex = await Assert.ThrowsAsync<JsonRpcException>(() =>
-            dispatcher.HandleCommandAsync(ProtocolMethods.TestsGetRunLog, JsonNode.Parse("{}"), _ct));
+        var ex = await (() =>
+            dispatcher.HandleCommandAsync(ProtocolMethods.TestsGetRunLog, JsonNode.Parse("{}"), _ct)).ShouldThrowExactlyAsync<JsonRpcException>();
 
-        Assert.Equal(JsonRpcErrorCodes.InvalidParams, ex.Code);
+        (ex.Code).ShouldBe(JsonRpcErrorCodes.InvalidParams);
     }
 
     [Theory]
@@ -155,17 +155,15 @@ public sealed class RunLogTests
             ProtocolMethods.TestsGetRunLog, JsonNode.Parse("""{"projectId":"A.Tests"}"""), _ct);
         var message = JsonRpcSerializer.Serialize(new JsonRpcResponse("1", result));
 
-        Assert.True(
-            message.Length < MessageFramer.DefaultMaxMessageSize,
-            $"Serialized run log is {message.Length} bytes.");
+        (message.Length < MessageFramer.DefaultMaxMessageSize).ShouldBeTrue($"Serialized run log is {message.Length} bytes.");
 
         var entries = result!["log"]!["entries"]!.AsArray();
-        var marker = Assert.Single(entries, e => e!["category"]!.GetValue<string>() == ExecutionLog.OmittedCategory);
+        var marker = (entries).Where(e => e!["category"]!.GetValue<string>() == ExecutionLog.OmittedCategory).ShouldHaveSingleItem();
         var omitted = result["log"]!["omittedEntries"]!.GetValue<int>();
-        Assert.Contains($"{omitted} line(s) omitted", marker!["message"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Equal(lines, entries.Count - 1 + omitted);
-        Assert.StartsWith("line 0:", entries[0]!["message"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.StartsWith($"line {lines - 1}:", entries[^1]!["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        (marker!["message"]!.GetValue<string>()).Contains($"{omitted} line(s) omitted", StringComparison.Ordinal).ShouldBeTrue();
+        (entries.Count - 1 + omitted).ShouldBe(lines);
+        (entries[0]!["message"]!.GetValue<string>()).StartsWith("line 0:", StringComparison.Ordinal).ShouldBeTrue();
+        (entries[^1]!["message"]!.GetValue<string>()).StartsWith($"line {lines - 1}:", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     private static ExecutionLog Log(string project, string message)

@@ -25,29 +25,29 @@ public sealed class RequestGuardTests
     [InlineData("127.0.0.1:5199")]
     [InlineData("127.0.0.2")]
     [InlineData("[::1]:5199")]
-    public void LocalHosts_AreAllowed(string host) => Assert.Null(RequestGuard.Check(Request("GET", host), []));
+    public void LocalHosts_AreAllowed(string host) => (RequestGuard.Check(Request("GET", host), [])).ShouldBeNull();
 
     [Theory]
     [InlineData("evil.example:5199")]
     [InlineData("192.168.1.10:5199")]
     [InlineData("localhost.evil.example")]
     [InlineData("")]
-    public void OtherHosts_AreRejected(string host) => Assert.Equal(StatusCodes.Status400BadRequest, RequestGuard.Check(Request("GET", host), [])?.StatusCode);
+    public void OtherHosts_AreRejected(string host) => (RequestGuard.Check(Request("GET", host), [])?.StatusCode).ShouldBe(StatusCodes.Status400BadRequest);
 
     [Fact]
     public void ConfiguredHosts_AreAllowed()
     {
         var extra = RequestGuard.ParseHosts("piston.internal; *");
 
-        Assert.Equal(["piston.internal"], extra);
-        Assert.Null(RequestGuard.Check(Request("GET", "piston.internal:5199"), extra));
+        (extra).ShouldBe(["piston.internal"]);
+        (RequestGuard.Check(Request("GET", "piston.internal:5199"), extra)).ShouldBeNull();
     }
 
     [Theory]
     [InlineData("GET", "http://localhost:5199")]
     [InlineData("POST", "http://localhost:5199")]
     [InlineData("POST", null)]
-    public void SameOriginAndOriginlessRequests_AreAllowed(string method, string? origin) => Assert.Null(RequestGuard.Check(Request(method, "localhost:5199", origin), []));
+    public void SameOriginAndOriginlessRequests_AreAllowed(string method, string? origin) => (RequestGuard.Check(Request(method, "localhost:5199", origin), [])).ShouldBeNull();
 
     [Theory]
     [InlineData("GET", "https://evil.example")]
@@ -56,7 +56,7 @@ public sealed class RequestGuardTests
     [InlineData("POST", "http://127.0.0.1:5199")]
     [InlineData("POST", "null")]
     [InlineData("POST", "file://")]
-    public void CrossOriginRequests_AreRejected(string method, string origin) => Assert.Equal(StatusCodes.Status403Forbidden, RequestGuard.Check(Request(method, "localhost:5199", origin), [])?.StatusCode);
+    public void CrossOriginRequests_AreRejected(string method, string origin) => (RequestGuard.Check(Request(method, "localhost:5199", origin), [])?.StatusCode).ShouldBe(StatusCodes.Status403Forbidden);
 
     [Fact]
     public void CrossSiteRequestsWithoutOrigin_AreRejectedUnlessSafe()
@@ -66,8 +66,8 @@ public sealed class RequestGuardTests
         var get = Request("GET", "localhost:5199");
         get.Headers["Sec-Fetch-Site"] = "cross-site";
 
-        Assert.Equal(StatusCodes.Status403Forbidden, RequestGuard.Check(post, [])?.StatusCode);
-        Assert.Null(RequestGuard.Check(get, []));
+        (RequestGuard.Check(post, [])?.StatusCode).ShouldBe(StatusCodes.Status403Forbidden);
+        (RequestGuard.Check(get, [])).ShouldBeNull();
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class RequestGuardTests
 
         using var foreign = new ClientWebSocket();
         foreign.Options.SetRequestHeader("Origin", "https://evil.example");
-        var ex = await Assert.ThrowsAsync<WebSocketException>(() => foreign.ConnectAsync(uri, _ct));
-        Assert.Contains("403", ex.Message, StringComparison.Ordinal);
+        var ex = await (() => foreign.ConnectAsync(uri, _ct)).ShouldThrowExactlyAsync<WebSocketException>();
+        (ex.Message).Contains("403", StringComparison.Ordinal).ShouldBeTrue();
 
         using var local = new ClientWebSocket();
         local.Options.SetRequestHeader("Origin", address);
@@ -96,8 +96,8 @@ public sealed class RequestGuardTests
 
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Sec-Fetch-Site", "cross-site");
-        var ex = await Assert.ThrowsAsync<WebSocketException>(() => socket.ConnectAsync(uri, _ct));
-        Assert.Contains("403", ex.Message, StringComparison.Ordinal);
+        var ex = await (() => socket.ConnectAsync(uri, _ct)).ShouldThrowExactlyAsync<WebSocketException>();
+        (ex.Message).Contains("403", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Theory]
@@ -129,12 +129,12 @@ public sealed class RequestGuardTests
         using var rebound = new HttpRequestMessage(HttpMethod.Get, "/");
         rebound.Headers.Host = "evil.example";
         using var rejected = await client.SendAsync(rebound, _ct);
-        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        (rejected.StatusCode).ShouldBe(HttpStatusCode.BadRequest);
 
         using var allowed = await client.GetAsync("/", _ct);
-        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
-        Assert.Equal("nosniff", allowed.Headers.GetValues("X-Content-Type-Options").Single());
-        Assert.Equal("no-referrer", allowed.Headers.GetValues("Referrer-Policy").Single());
+        (allowed.StatusCode).ShouldBe(HttpStatusCode.OK);
+        (allowed.Headers.GetValues("X-Content-Type-Options").Single()).ShouldBe("nosniff");
+        (allowed.Headers.GetValues("Referrer-Policy").Single()).ShouldBe("no-referrer");
     }
 
     private static HttpRequest Request(string method, string host, string? origin = null)

@@ -68,13 +68,13 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]);
 
-        Assert.Equal(["T.A", "T.B"], selection.Tests.Keys.Order());
-        var reason = Assert.Single(selection.Tests["T.A"]);
-        Assert.Equal(new LineSpan(4, 4), reason.ChangedLines);
-        Assert.Equal(new LineSpan(3, 5), reason.ExecutedSpan);
-        Assert.Equal(ImpactGranularity.Run, reason.Granularity);
-        Assert.Equal(Project, reason.ProjectPath);
-        Assert.Empty(selection.UnmappedFiles);
+        (selection.Tests.Keys.Order()).ShouldBe(["T.A", "T.B"]);
+        var reason = (selection.Tests["T.A"]).ShouldHaveSingleItem();
+        (reason.ChangedLines).ShouldBe(new LineSpan(4, 4));
+        (reason.ExecutedSpan).ShouldBe(new LineSpan(3, 5));
+        (reason.Granularity).ShouldBe(ImpactGranularity.Run);
+        (reason.ProjectPath).ShouldBe(Project);
+        (selection.UnmappedFiles).ShouldBeEmpty();
     }
 
     [Fact]
@@ -85,8 +85,11 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 20, "new member"))]);
 
-        Assert.Equal(["T.A.One", "T.B.One"], selection.Tests.Keys.Order());
-        Assert.All(selection.Tests.Values, r => Assert.Null(Assert.Single(r).ExecutedSpan));
+        (selection.Tests.Keys.Order()).ShouldBe(["T.A.One", "T.B.One"]);
+        foreach (var r in selection.Tests.Values)
+{
+    ((r).ShouldHaveSingleItem().ExecutedSpan).ShouldBeNull();
+};
     }
 
     [Fact]
@@ -96,8 +99,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Original)]);
 
-        Assert.Empty(selection.Tests);
-        Assert.Empty(selection.UnmappedFiles);
+        (selection.Tests).ShouldBeEmpty();
+        (selection.UnmappedFiles).ShouldBeEmpty();
     }
 
     [Fact]
@@ -118,14 +121,14 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(path, edited)]);
 
-        Assert.Empty(selection.Tests);
-        Assert.Empty(selection.UnmappedFiles);
-        Assert.Equal([path], selection.UnchangedFiles);
-        var executor = Assert.Single(_sut.GetTestsExecuting(path));
-        Assert.True(executor.IsUnitCurrent);
-        Assert.True(executor.IsContentCurrent);
-        Assert.Equal([new LineSpan(5, 5)], executor.Spans);
-        Assert.Equal([new BranchLine(5, 1, 2)], executor.Branches);
+        (selection.Tests).ShouldBeEmpty();
+        (selection.UnmappedFiles).ShouldBeEmpty();
+        (selection.UnchangedFiles).ShouldBe([path]);
+        var executor = (_sut.GetTestsExecuting(path)).ShouldHaveSingleItem();
+        (executor.IsUnitCurrent).ShouldBeTrue();
+        (executor.IsContentCurrent).ShouldBeTrue();
+        (executor.Spans).ShouldBe([new LineSpan(5, 5)]);
+        (executor.Branches).ShouldBe([new BranchLine(5, 1, 2)]);
     }
 
     [Fact]
@@ -135,8 +138,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile("/repo/src/Lib/Other.cs", "x")]);
 
-        Assert.Empty(selection.Tests);
-        Assert.Equal(["/repo/src/Lib/Other.cs"], selection.UnmappedFiles);
+        (selection.Tests).ShouldBeEmpty();
+        (selection.UnmappedFiles).ShouldBe(["/repo/src/Lib/Other.cs"]);
     }
 
     [Fact]
@@ -146,8 +149,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, null)]);
 
-        var reason = Assert.Single(selection.Tests["T.A"]);
-        Assert.Null(reason.ExecutedSpan);
+        var reason = (selection.Tests["T.A"]).ShouldHaveSingleItem();
+        (reason.ExecutedSpan).ShouldBeNull();
     }
 
     [Fact]
@@ -159,9 +162,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 11, "changed"))]);
 
-        var (fqn, reasons) = Assert.Single(selection.Tests);
-        Assert.Equal("T.B.One", fqn);
-        Assert.Equal(ImpactGranularity.Class, Assert.Single(reasons).Granularity);
+        var (fqn, reasons) = (selection.Tests).ShouldHaveSingleItem();
+        (fqn).ShouldBe("T.B.One");
+        ((reasons).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Class);
     }
 
     [Fact]
@@ -173,9 +176,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await _sut.MarkChangedAsync([edited]);
 
-        Assert.False(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class)).IsCurrent);
-        Assert.True(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Run)).IsCurrent);
-        Assert.Equal(["T.A.One", "T.B.One"], _sut.SelectTests([edited]).Tests.Keys.Order());
+        ((_sut.GetUnits(Project, ImpactGranularity.Class)).ShouldHaveSingleItem().IsCurrent).ShouldBeFalse();
+        ((_sut.GetUnits(Project, ImpactGranularity.Run)).ShouldHaveSingleItem().IsCurrent).ShouldBeTrue();
+        (_sut.SelectTests([edited]).Tests.Keys.Order()).ShouldBe(["T.A.One", "T.B.One"]);
     }
 
     [Theory]
@@ -189,18 +192,18 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Test, "T.B.One", ["T.B.One"], [new(10, 12)],
             testResultKeys: ["T.B.One [net8.0]", "T.B.One [net9.0]"]);
         var changed = new ChangedFile(File, Edit(Original, 11, "changed"));
-        Assert.Equal(["T.B.One"], _sut.SelectTests([changed]).Tests.Keys);
+        (_sut.SelectTests([changed]).Tests.Keys).ShouldBe(["T.B.One"]);
 
         var results = added
             ? new[] { Result("T.A.One", "net8.0"), Result("T.A.One", "net9.0"), Result("T.B.One", "net8.0"), Result("T.B.One", "net9.0") }
             : new[] { Result("T.A.One", "net8.0"), Result("T.B.One", "net8.0"), Result("T.B.One", "net9.0") };
         await ImpactBackfill.InvalidateOutdatedAsync(_sut, Project, results, complete: true, _ct);
 
-        Assert.Equal("T.B.One", Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test)).UnitKey);
+        ((_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem().UnitKey).ShouldBe("T.B.One");
         var selection = _sut.SelectTests([changed]);
-        Assert.Equal(["T.A.One", "T.B.One"], selection.Tests.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(ImpactGranularity.Run, Assert.Single(selection.Tests["T.A.One"]).Granularity);
-        Assert.Equal(ImpactGranularity.Test, Assert.Single(selection.Tests["T.B.One"]).Granularity);
+        (selection.Tests.Keys.Order(StringComparer.Ordinal)).ShouldBe(["T.A.One", "T.B.One"]);
+        ((selection.Tests["T.A.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Run);
+        ((selection.Tests["T.B.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Test);
     }
 
     [Theory]
@@ -222,7 +225,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(granularity, bKey, ["T.B.One"], [new(10, 12)],
             testResultKeys: ["T.B.One [net8.0]", "T.B.One [net9.0]"]);
         var changed = new ChangedFile(File, Edit(Original, 11, "changed"));
-        Assert.Equal(["T.B.One"], _sut.SelectTests([changed]).Tests.Keys);
+        (_sut.SelectTests([changed]).Tests.Keys).ShouldBe(["T.B.One"]);
 
         var unexecuted = Result("T.A.One", "net9.0") with { Status = status };
         var results = complete
@@ -234,11 +237,11 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
             : [unexecuted];
         await ImpactBackfill.InvalidateOutdatedAsync(_sut, Project, results, complete, _ct);
 
-        Assert.Equal(bKey, Assert.Single(_sut.GetUnits(Project, granularity)).UnitKey);
+        ((_sut.GetUnits(Project, granularity)).ShouldHaveSingleItem().UnitKey).ShouldBe(bKey);
         var selection = _sut.SelectTests([changed]);
-        Assert.Equal(["T.A.One", "T.B.One"], selection.Tests.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(ImpactGranularity.Run, Assert.Single(selection.Tests["T.A.One"]).Granularity);
-        Assert.Equal(granularity, Assert.Single(selection.Tests["T.B.One"]).Granularity);
+        (selection.Tests.Keys.Order(StringComparer.Ordinal)).ShouldBe(["T.A.One", "T.B.One"]);
+        ((selection.Tests["T.A.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Run);
+        ((selection.Tests["T.B.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(granularity);
     }
 
     [Fact]
@@ -250,9 +253,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_tempDir);
 
-        var unit = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test));
-        Assert.True(unit.IsCurrent);
-        Assert.Equal(["T.A.One [net8.0]", "T.A.One [net9.0]"], unit.TestResultKeys);
+        var unit = (_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem();
+        (unit.IsCurrent).ShouldBeTrue();
+        (unit.TestResultKeys).ShouldBe(["T.A.One [net8.0]", "T.A.One [net9.0]"]);
     }
 
     [Fact]
@@ -263,11 +266,11 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await ImpactBackfill.InvalidateOutdatedAsync(
             _sut, Project, [Result("T.A.One", "net8.0")], complete: false, _ct);
-        _ = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test));
+        _ = (_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem();
 
         await ImpactBackfill.InvalidateOutdatedAsync(
             _sut, Project, [Result("T.A.One", "net10.0")], complete: false, _ct);
-        Assert.Empty(_sut.GetUnits(Project, ImpactGranularity.Test));
+        (_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldBeEmpty();
     }
 
     private static TestResult Result(string name, string framework) =>
@@ -278,14 +281,14 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
     {
         const string original = "class C\n{\n    void A() { int x = 1; }\n}";
         const string inserted = "class C\n{\n    void Added() { }\n    void A() { int x = 1; }\n}";
-        var member = Assert.Single(SourceMembers.Parse(original).Members);
+        var member = (SourceMembers.Parse(original).Members).ShouldHaveSingleItem();
         await _sut.RecordImpactAsync(new ImpactRecording(
             Project, ImpactGranularity.Class, "C", _sut.CreateRunId(), ["T.C.A"],
             [new ImpactFile(File, [member.Lines], original)], Merge: false));
 
         await _sut.MarkChangedAsync([new ChangedFile(File, inserted)]);
 
-        Assert.False(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class)).IsCurrent);
+        ((_sut.GetUnits(Project, ImpactGranularity.Class)).ShouldHaveSingleItem().IsCurrent).ShouldBeFalse();
     }
 
     [Fact]
@@ -299,9 +302,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await _sut.MarkChangedAsync([new ChangedFile(File, added)]);
         await Record(ImpactGranularity.Run, "run", ["T.A"], [new(4, 4)], added);
 
-        Assert.False(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test)).IsCurrent);
-        var reason = Assert.Single(_sut.SelectTests([new ChangedFile(File, edited)]).Tests["T.A"]);
-        Assert.Equal(ImpactGranularity.Run, reason.Granularity);
+        ((_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem().IsCurrent).ShouldBeFalse();
+        var reason = (_sut.SelectTests([new ChangedFile(File, edited)]).Tests["T.A"]).ShouldHaveSingleItem();
+        (reason.Granularity).ShouldBe(ImpactGranularity.Run);
     }
 
     [Fact]
@@ -316,9 +319,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, edited)]);
 
-        Assert.Equal(["T.A", "T.B"], selection.Tests.Keys.Order());
-        Assert.Equal(ImpactGranularity.Run, Assert.Single(selection.Tests["T.A"]).Granularity);
-        Assert.Equal(ImpactGranularity.Test, Assert.Single(selection.Tests["T.B"]).Granularity);
+        (selection.Tests.Keys.Order()).ShouldBe(["T.A", "T.B"]);
+        ((selection.Tests["T.A"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Run);
+        ((selection.Tests["T.B"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Test);
     }
 
     [Fact]
@@ -332,10 +335,10 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
             Project, ImpactGranularity.Test, "T.A", _sut.CreateRunId(), ["T.A"],
             [new ImpactFile(path, [new(3, 4)], original)], Merge: false));
 
-        var executor = Assert.Single(_sut.GetTestsExecuting(path));
+        var executor = (_sut.GetTestsExecuting(path)).ShouldHaveSingleItem();
 
-        Assert.True(executor.IsContentCurrent);
-        Assert.Equal([new LineSpan(3, 3), new LineSpan(5, 5)], executor.Spans);
+        (executor.IsContentCurrent).ShouldBeTrue();
+        (executor.Spans).ShouldBe([new LineSpan(3, 3), new LineSpan(5, 5)]);
     }
 
     [Fact]
@@ -347,8 +350,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, reordered)]);
 
-        Assert.Equal(["T.A"], selection.Tests.Keys);
-        Assert.Empty(selection.UnchangedFiles);
+        (selection.Tests.Keys).ShouldBe(["T.A"]);
+        (selection.UnchangedFiles).ShouldBeEmpty();
     }
 
     [Fact]
@@ -369,8 +372,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(path, edited)]);
 
-        Assert.Equal(["T.C.A"], selection.Tests.Keys);
-        Assert.Equal(methodA.Key, Assert.Single(selection.Tests["T.C.A"]).Member);
+        (selection.Tests.Keys).ShouldBe(["T.C.A"]);
+        ((selection.Tests["T.C.A"]).ShouldHaveSingleItem().Member).ShouldBe(methodA.Key);
     }
 
     [Fact]
@@ -382,10 +385,10 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await Record(ImpactGranularity.Class, "T.A", ["T.A.New"], [new(3, 5)], edited);
 
-        var unit = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class));
-        Assert.True(unit.IsCurrent);
+        var unit = (_sut.GetUnits(Project, ImpactGranularity.Class)).ShouldHaveSingleItem();
+        (unit.IsCurrent).ShouldBeTrue();
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(edited, 4, "again"))]);
-        Assert.Equal(["T.A.New"], selection.Tests.Keys);
+        (selection.Tests.Keys).ShouldBe(["T.A.New"]);
     }
 
     [Fact]
@@ -397,8 +400,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Run, "run", ["T.B"], [new(25, 26)], shifted, merge: true);
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(shifted, 6, "changed"))]);
-        Assert.Equal(["T.A", "T.B"], selection.Tests.Keys.Order());
-        Assert.Equal(new LineSpan(5, 7), Assert.Single(selection.Tests["T.A"]).ExecutedSpan);
+        (selection.Tests.Keys.Order()).ShouldBe(["T.A", "T.B"]);
+        ((selection.Tests["T.A"]).ShouldHaveSingleItem().ExecutedSpan).ShouldBe(new LineSpan(5, 7));
     }
 
     [Fact]
@@ -415,12 +418,14 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var executors = _sut.GetTestsExecuting(path);
 
-        Assert.Equal(["T.A", "T.B"], executors.Select(executor => executor.TestFqn));
-        Assert.All(executors, executor =>
-        {
-            Assert.True(executor.IsContentCurrent);
-            Assert.Equal([new LineSpan(3, 5), new LineSpan(10, 12)], executor.Spans);
-        });
+        (executors.Select(executor => executor.TestFqn)).ShouldBe(["T.A", "T.B"]);
+        foreach (var executor in executors)
+{
+    {
+            (executor.IsContentCurrent).ShouldBeTrue();
+            (executor.Spans).ShouldBe([new LineSpan(3, 5), new LineSpan(10, 12)]);
+        }
+};
     }
 
     [Fact]
@@ -430,9 +435,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await Record(ImpactGranularity.Run, "run", ["T.A.Theory(at: 10:05)"], [new(3, 5)], merge: true, methodsComplete: true);
 
-        Assert.Equal(
-            ["T.A.Other", "T.A.Theory(at: 10:05)", "T.B.Theory(at: 10:00)"],
-            Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Run)).Tests.Order(StringComparer.Ordinal));
+        ((_sut.GetUnits(Project, ImpactGranularity.Run)).ShouldHaveSingleItem().Tests.Order(StringComparer.Ordinal)).ShouldBe(["T.A.Other", "T.A.Theory(at: 10:05)", "T.B.Theory(at: 10:00)"]);
     }
 
     [Fact]
@@ -442,9 +445,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await Record(ImpactGranularity.Run, "run", ["T.A.Theory(at: 10:05)"], [new(3, 5)], merge: true);
 
-        Assert.Equal(
-            ["T.A.Theory(at: 10:00)", "T.A.Theory(at: 10:05)"],
-            Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Run)).Tests.Order(StringComparer.Ordinal));
+        ((_sut.GetUnits(Project, ImpactGranularity.Run)).ShouldHaveSingleItem().Tests.Order(StringComparer.Ordinal)).ShouldBe(["T.A.Theory(at: 10:00)", "T.A.Theory(at: 10:05)"]);
     }
 
     [Fact]
@@ -455,9 +456,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var units = _sut.GetUnits(Project, ImpactGranularity.Class).OrderBy(u => u.UnitKey, StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["T.A", "T.B"], units.Select(u => u.UnitKey));
-        Assert.Equal(["T.A.One"], units[0].Tests);
-        Assert.Equal(["T.B.One", "T.B.Two"], units[1].Tests);
+        (units.Select(u => u.UnitKey)).ShouldBe(["T.A", "T.B"]);
+        (units[0].Tests).ShouldBe(["T.A.One"]);
+        (units[1].Tests).ShouldBe(["T.B.One", "T.B.Two"]);
     }
 
     [Fact]
@@ -468,8 +469,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var units = _sut.GetUnits(Project, ImpactGranularity.Test).ToDictionary(u => u.UnitKey);
 
-        Assert.False(units["T.A.One"].HasBranches);
-        Assert.True(units["T.B.One"].HasBranches);
+        (units["T.A.One"].HasBranches).ShouldBeFalse();
+        (units["T.B.One"].HasBranches).ShouldBeTrue();
     }
 
     [Fact]
@@ -481,13 +482,13 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         var selection = _sut.SelectTests(changes);
         await _sut.MarkChangedAsync(changes);
 
-        Assert.Empty(selection.Tests);
-        Assert.Equal([File], selection.UnmappedFiles);
-        Assert.Empty(_sut.GetTestsExecuting(File));
-        var unit = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test));
-        Assert.True(unit.IsCurrent);
-        Assert.True(unit.HasBranches);
-        Assert.True(_sut.GetStats().BranchBytes > 0);
+        (selection.Tests).ShouldBeEmpty();
+        (selection.UnmappedFiles).ShouldBe([File]);
+        (_sut.GetTestsExecuting(File)).ShouldBeEmpty();
+        var unit = (_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem();
+        (unit.IsCurrent).ShouldBeTrue();
+        (unit.HasBranches).ShouldBeTrue();
+        (_sut.GetStats().BranchBytes > 0).ShouldBeTrue();
     }
 
     [Fact]
@@ -500,13 +501,13 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Test, "T.A", ["T.A"], [], edited, merge: true, branches: [new(3, 0, 2)]);
         await Record(ImpactGranularity.Test, "T.B", ["T.B"], [new(4, 4)], edited);
 
-        Assert.Contains(_sut.GetTestsExecuting(File), executor => executor.TestFqn == "T.A");
+        (_sut.GetTestsExecuting(File)).Any(executor => executor.TestFqn == "T.A").ShouldBeTrue();
         var changes = new[] { new ChangedFile(File, later) };
         var selection = _sut.SelectTests(changes);
-        Assert.Contains("T.A", selection.Tests.Keys);
-        Assert.Empty(selection.UnmappedFiles);
+        (selection.Tests.Keys).ShouldContain("T.A");
+        (selection.UnmappedFiles).ShouldBeEmpty();
         await _sut.MarkChangedAsync(changes);
-        Assert.False(_sut.GetUnits(Project, ImpactGranularity.Test).Single(unit => unit.UnitKey == "T.A").IsCurrent);
+        (_sut.GetUnits(Project, ImpactGranularity.Test).Single(unit => unit.UnitKey == "T.A").IsCurrent).ShouldBeFalse();
     }
 
     [Fact]
@@ -518,10 +519,10 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Test, "T.A", ["T.A"], [], edited, merge: true, branches: [new(1, 0, 2)]);
 
         var changes = new[] { new ChangedFile(File, edited.Replace("=> 2", "=> 3", StringComparison.Ordinal)) };
-        Assert.Empty(_sut.GetTestsExecuting(File));
-        Assert.Equal([File], _sut.SelectTests(changes).UnmappedFiles);
+        (_sut.GetTestsExecuting(File)).ShouldBeEmpty();
+        (_sut.SelectTests(changes).UnmappedFiles).ShouldBe([File]);
         await _sut.MarkChangedAsync(changes);
-        Assert.True(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test)).IsCurrent);
+        ((_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem().IsCurrent).ShouldBeTrue();
     }
 
     [Fact]
@@ -532,7 +533,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 20, "outside executed spans"))]);
 
-        Assert.Equal(["T.A.One"], selection.Tests.Keys);
+        (selection.Tests.Keys).ShouldBe(["T.A.One"]);
     }
 
     [Theory]
@@ -547,8 +548,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Run, "run", ["T.B"], [], formatted, merge: true, branches: [new(newLine, 0, 2)]);
 
         var changed = formatted.Replace("true", "false", StringComparison.Ordinal);
-        var reason = Assert.Single(_sut.SelectTests([new ChangedFile(File, changed)]).Tests["T.A"]);
-        Assert.Equal([new BranchLine(newLine, 1, 2)], reason.Branches);
+        var reason = (_sut.SelectTests([new ChangedFile(File, changed)]).Tests["T.A"]).ShouldHaveSingleItem();
+        (reason.Branches).ShouldBe([new BranchLine(newLine, 1, 2)]);
     }
 
     [Theory]
@@ -565,11 +566,11 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
             Project, ImpactGranularity.Test, "T.A", _sut.CreateRunId(), ["T.A"],
             [new ImpactFile(path, [new(branchLine, branchLine)], original, branches)], Merge: false));
 
-        var executor = Assert.Single(_sut.GetTestsExecuting(path));
+        var executor = (_sut.GetTestsExecuting(path)).ShouldHaveSingleItem();
 
-        Assert.True(executor.IsContentCurrent);
-        Assert.Empty(executor.Branches!);
-        Assert.Empty(BranchLine.RemapEquivalent(branches, original, formatted));
+        (executor.IsContentCurrent).ShouldBeTrue();
+        (executor.Branches!).ShouldBeEmpty();
+        (BranchLine.RemapEquivalent(branches, original, formatted)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -584,7 +585,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]);
 
-        Assert.Equal([new BranchLine(4, 1, 2)], Assert.Single(selection.Tests["T.A.One"]).Branches);
+        ((selection.Tests["T.A.One"]).ShouldHaveSingleItem().Branches).ShouldBe([new BranchLine(4, 1, 2)]);
     }
 
     [Fact]
@@ -596,7 +597,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Run, "run", ["T.B"], [new(25, 26)], shifted, merge: true);
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(shifted, 6, "changed"))]);
-        Assert.Equal([new BranchLine(6, 1, 2)], Assert.Single(selection.Tests["T.A"]).Branches);
+        ((selection.Tests["T.A"]).ShouldHaveSingleItem().Branches).ShouldBe([new BranchLine(6, 1, 2)]);
     }
 
     [Fact]
@@ -621,11 +622,9 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await _sut.InitializeAsync(_tempDir);
 
         var stats = _sut.GetStats();
-        Assert.Equal(0, stats.BranchBytes);
-        Assert.False(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Test)).HasBranches);
-        Assert.Equal(
-            ["T.A.One"],
-            _sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]).Tests.Keys);
+        (stats.BranchBytes).ShouldBe(0);
+        ((_sut.GetUnits(Project, ImpactGranularity.Test)).ShouldHaveSingleItem().HasBranches).ShouldBeFalse();
+        (_sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]).Tests.Keys).ShouldBe(["T.A.One"]);
     }
 
     [Fact]
@@ -651,11 +650,14 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_tempDir);
 
-        Assert.All(_sut.GetUnits(Project, ImpactGranularity.Test), unit => Assert.False(unit.IsCurrent));
-        Assert.True(Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Run)).IsCurrent);
+        foreach (var unit in _sut.GetUnits(Project, ImpactGranularity.Test))
+{
+    (unit.IsCurrent).ShouldBeFalse();
+};
+        ((_sut.GetUnits(Project, ImpactGranularity.Run)).ShouldHaveSingleItem().IsCurrent).ShouldBeTrue();
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 11, "changed"))]);
-        Assert.Equal(["T.A.One", "T.B.One"], selection.Tests.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(ImpactGranularity.Run, Assert.Single(selection.Tests["T.A.One"]).Granularity);
+        (selection.Tests.Keys.Order(StringComparer.Ordinal)).ShouldBe(["T.A.One", "T.B.One"]);
+        ((selection.Tests["T.A.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Run);
     }
 
     [Fact]
@@ -666,8 +668,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         await _sut.RemoveUnitsAsync(Project, ImpactGranularity.Class, ["T.A"]);
 
-        Assert.Equal("T.B", Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class)).UnitKey);
-        Assert.Equal(["T.B.One"], _sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]).Tests.Keys);
+        ((_sut.GetUnits(Project, ImpactGranularity.Class)).ShouldHaveSingleItem().UnitKey).ShouldBe("T.B");
+        (_sut.SelectTests([new ChangedFile(File, Edit(Original, 4, "changed"))]).Tests.Keys).ShouldBe(["T.B.One"]);
     }
 
     [Fact]
@@ -678,11 +680,14 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
 
         var executors = _sut.GetTestsExecuting(File);
 
-        Assert.Equal(["T.A.One", "T.B.One"], executors.Select(e => e.TestFqn));
-        Assert.Equal(ImpactGranularity.Class, executors[0].Granularity);
-        Assert.Equal([new LineSpan(3, 5)], executors[0].Spans);
-        Assert.Equal(ImpactGranularity.Run, executors[1].Granularity);
-        Assert.All(executors, e => Assert.True(e.IsUnitCurrent));
+        (executors.Select(e => e.TestFqn)).ShouldBe(["T.A.One", "T.B.One"]);
+        (executors[0].Granularity).ShouldBe(ImpactGranularity.Class);
+        (executors[0].Spans).ShouldBe([new LineSpan(3, 5)]);
+        (executors[1].Granularity).ShouldBe(ImpactGranularity.Run);
+        foreach (var e in executors)
+{
+    (e.IsUnitCurrent).ShouldBeTrue();
+};
     }
 
     [Fact]
@@ -692,10 +697,10 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         await Record(ImpactGranularity.Class, "T.A", ["T.A.One"], [new(3, 5)]);
         await _sut.MarkChangedAsync([new ChangedFile(File, Edit(Original, 11, "changed"))]);
 
-        var executor = Assert.Single(_sut.GetTestsExecuting(File));
+        var executor = (_sut.GetTestsExecuting(File)).ShouldHaveSingleItem();
 
-        Assert.Equal(ImpactGranularity.Run, executor.Granularity);
-        Assert.True(executor.IsUnitCurrent);
+        (executor.Granularity).ShouldBe(ImpactGranularity.Run);
+        (executor.IsUnitCurrent).ShouldBeTrue();
     }
 
     [Fact]
@@ -710,13 +715,13 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
             TestResultKeys = null,
         });
 
-        var classUnit = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class));
-        Assert.False(classUnit.IsCurrent);
-        Assert.Null(classUnit.TestResultKeys);
+        var classUnit = (_sut.GetUnits(Project, ImpactGranularity.Class)).ShouldHaveSingleItem();
+        (classUnit.IsCurrent).ShouldBeFalse();
+        (classUnit.TestResultKeys).ShouldBeNull();
 
         var selection = _sut.SelectTests([new ChangedFile(File, Edit(Original, 11, "changed"))]);
-        Assert.Equal(["T.A.One", "T.A.Two"], selection.Tests.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(ImpactGranularity.Run, Assert.Single(selection.Tests["T.A.One"]).Granularity);
+        (selection.Tests.Keys.Order(StringComparer.Ordinal)).ShouldBe(["T.A.One", "T.A.Two"]);
+        ((selection.Tests["T.A.One"]).ShouldHaveSingleItem().Granularity).ShouldBe(ImpactGranularity.Run);
 
         // Merging a partial update into an existing clean finer unit preserves its TestResultKeys.
         await Record(ImpactGranularity.Class, "T.B", ["T.B.One", "T.B.Two"], [new(3, 5)], testResultKeys: ["k1", "k2"]);
@@ -727,8 +732,8 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
             TestResultKeys = null,
         });
 
-        var mergedUnit = Assert.Single(_sut.GetUnits(Project, ImpactGranularity.Class), u => u.UnitKey == "T.B");
-        Assert.Equal(["k1", "k2"], mergedUnit.TestResultKeys);
+        var mergedUnit = (_sut.GetUnits(Project, ImpactGranularity.Class)).Where(u => u.UnitKey == "T.B").ShouldHaveSingleItem();
+        (mergedUnit.TestResultKeys).ShouldBe(["k1", "k2"]);
     }
 
     [Fact]
@@ -736,7 +741,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
     {
         await Record(ImpactGranularity.Run, "run", ["T.A"], [new(1, 30)]);
 
-        Assert.Empty(_sut.GetTestsExecuting("/repo/src/Lib/Other.cs"));
+        (_sut.GetTestsExecuting("/repo/src/Lib/Other.cs")).ShouldBeEmpty();
     }
 
     [Fact]
@@ -749,7 +754,7 @@ public sealed class ImpactMapStoreTests : IAsyncLifetime
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_tempDir);
 
-        Assert.Empty(_sut.GetUnits(Project, ImpactGranularity.Run));
-        Assert.Equal([File], _sut.SelectTests([new ChangedFile(File, "x")]).UnmappedFiles);
+        (_sut.GetUnits(Project, ImpactGranularity.Run)).ShouldBeEmpty();
+        (_sut.SelectTests([new ChangedFile(File, "x")]).UnmappedFiles).ShouldBe([File]);
     }
 }

@@ -16,7 +16,7 @@ public class QueueViewTests
     [InlineData(0, "Control")]
     [InlineData(null, "Waiting")]
     public void WorkerDistinguishesExpressControlAndSharedSlots(int? worker, string expected) =>
-        Assert.Equal(expected, QueueView.Worker(worker));
+        (QueueView.Worker(worker)).ShouldBe(expected);
 
     [Fact]
     public void ReadyItemsShowTheirDispatchPositionWithoutChangingOtherStatusSymbols()
@@ -24,21 +24,21 @@ public class QueueViewTests
         var item = new QueueItemDto(1, "TestProject", null, null, "Ready", 12, null, "Bulk",
             new QueueOriginDto(null, [], null), null, 0, null, DateTimeOffset.UtcNow, null, null, null, null, [], 0, null);
 
-        Assert.Equal("12", QueueView.Symbol(item));
-        Assert.Equal("Ready, queue position 12", QueueView.State(item));
-        Assert.Equal("○", QueueView.Symbol(item with { Position = 0 }));
-        Assert.Equal("◆", QueueView.Symbol(item with { State = "WaitingForResource" }));
-        Assert.Equal("Waiting for a resource", QueueView.State(item with { State = "WaitingForResource" }));
+        (QueueView.Symbol(item)).ShouldBe("12");
+        (QueueView.State(item)).ShouldBe("Ready, queue position 12");
+        (QueueView.Symbol(item with { Position = 0 })).ShouldBe("○");
+        (QueueView.Symbol(item with { State = "WaitingForResource" })).ShouldBe("◆");
+        (QueueView.State(item with { State = "WaitingForResource" })).ShouldBe("Waiting for a resource");
     }
 
     [Fact]
     public void InputStampDistinguishesMissingAndCapturedInputs()
     {
-        Assert.Equal("Not captured", QueueView.InputStamp(null));
-        Assert.Equal("Generation 9 · 0123456789ab", QueueView.InputStamp(
-            new QueueInputStampDto(new SourceFingerprintDto("test", "0123456789abcdef", 3), 9)));
-        Assert.Equal("Generation 2 · abc", QueueView.InputStamp(
-            new QueueInputStampDto(new SourceFingerprintDto("test", "abc", 1), 2)));
+        (QueueView.InputStamp(null)).ShouldBe("Not captured");
+        (QueueView.InputStamp(
+            new QueueInputStampDto(new SourceFingerprintDto("test", "0123456789abcdef", 3), 9))).ShouldBe("Generation 9 · 0123456789ab");
+        (QueueView.InputStamp(
+            new QueueInputStampDto(new SourceFingerprintDto("test", "abc", 1), 2))).ShouldBe("Generation 2 · abc");
     }
 
     [Theory]
@@ -48,7 +48,7 @@ public class QueueViewTests
     {
         var item = new QueueItemDto(1, "TestProject", project, null, "Ready", 1, null, "Bulk",
             new QueueOriginDto(null, [], null), null, 0, null, DateTimeOffset.UtcNow, null, null, null, null, [], 0, null);
-        Assert.Equal("Example.Tests", QueueView.Name(item));
+        (QueueView.Name(item)).ShouldBe("Example.Tests");
     }
 
     [Fact]
@@ -57,14 +57,14 @@ public class QueueViewTests
         var item = new QueueItemDto(1, "Plan", null, null, "Ready", 1, null, "Interactive",
             new QueueOriginDto("Targeted", [], null), null, 0, null, DateTimeOffset.UtcNow, null, null, null, null, [], 0, null);
 
-        Assert.Equal("Selected tests", QueueView.Name(item));
-        Assert.Equal("Affected tests", QueueView.Name(item with { Origin = item.Origin with { Trigger = "Affected" } }));
-        Assert.Equal("Verify", QueueView.Name(item with { Origin = item.Origin with { Trigger = "Verify" } }));
-        Assert.Equal("Run tests", QueueView.Name(item with { Origin = item.Origin with { Trigger = "Run tests" } }));
-        Assert.Equal("File changes", QueueView.Name(item with { Origin = item.Origin with { Trigger = "File change" } }));
-        Assert.Equal("Impact backfill", QueueView.Name(item with { Origin = item.Origin with { Trigger = "Backfill", RunId = "run-1" } }));
-        Assert.Equal("Retry failed tests", QueueView.Name(item with { Origin = item.Origin with { Trigger = "Retry failed tests", RunId = "run-1" } }));
-        Assert.Equal("Plan", QueueView.Name(item with { Origin = item.Origin with { RunId = "run-1" } }));
+        (QueueView.Name(item)).ShouldBe("Selected tests");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "Affected" } })).ShouldBe("Affected tests");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "Verify" } })).ShouldBe("Verify");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "Run tests" } })).ShouldBe("Run tests");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "File change" } })).ShouldBe("File changes");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "Backfill", RunId = "run-1" } })).ShouldBe("Impact backfill");
+        (QueueView.Name(item with { Origin = item.Origin with { Trigger = "Retry failed tests", RunId = "run-1" } })).ShouldBe("Retry failed tests");
+        (QueueView.Name(item with { Origin = item.Origin with { RunId = "run-1" } })).ShouldBe("Plan");
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public class QueueViewTests
         var item = new QueueItemDto(1, "MapCoverage", null, null, "Ready", 1, null, "Background",
             new QueueOriginDto(null, [], null), null, 0, null, DateTimeOffset.UtcNow, null, null, null, null, [], 0, null);
 
-        Assert.True(QueueView.IsBackgroundMapping(item));
-        Assert.False(QueueView.IsBackgroundMapping(item with { Lane = "Interactive" }));
-        Assert.False(QueueView.IsBackgroundMapping(item with { Kind = "TestProject" }));
+        (QueueView.IsBackgroundMapping(item)).ShouldBeTrue();
+        (QueueView.IsBackgroundMapping(item with { Lane = "Interactive" })).ShouldBeFalse();
+        (QueueView.IsBackgroundMapping(item with { Kind = "TestProject" })).ShouldBeFalse();
     }
 }

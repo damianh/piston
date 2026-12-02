@@ -31,14 +31,14 @@ public sealed class OrchestratorResourceWaitTests
         await runner.Completed.WaitAsync(TimeSpan.FromSeconds(30), _ct);
         await WaitForAsync(() => state.LastRun?.Projects.Count == 2);
 
-        Assert.Contains((ProjectRunStatus.WaitingForResources, true), observed);
-        Assert.Contains((ProjectRunStatus.Pending, false), observed);
-        Assert.Contains((ProjectRunStatus.Running, false), observed);
-        Assert.Empty(state.ProjectResourceWaits);
-        var outcome = Assert.Single(state.LastRun!.Projects, p => p.ProjectPath == "/w/a.csproj");
-        Assert.Equal(["port:5432"], outcome.Resources!.Needs.Keys);
-        Assert.Equal(TestResourceWaitState.Acquired, outcome.Resources.Wait!.State);
-        Assert.Null(Assert.Single(state.LastRun.Projects, p => p.ProjectPath == "/w/b.csproj").Resources);
+        (observed).ShouldContain((ProjectRunStatus.WaitingForResources, true));
+        (observed).ShouldContain((ProjectRunStatus.Pending, false));
+        (observed).ShouldContain((ProjectRunStatus.Running, false));
+        (state.ProjectResourceWaits).ShouldBeEmpty();
+        var outcome = (state.LastRun!.Projects).Where(p => p.ProjectPath == "/w/a.csproj").ShouldHaveSingleItem();
+        (outcome.Resources!.Needs.Keys).ShouldBe(["port:5432"]);
+        (outcome.Resources.Wait!.State).ShouldBe(TestResourceWaitState.Acquired);
+        ((state.LastRun.Projects).Where(p => p.ProjectPath == "/w/b.csproj").ShouldHaveSingleItem().Resources).ShouldBeNull();
     }
 
     [Theory]
@@ -67,21 +67,21 @@ public sealed class OrchestratorResourceWaitTests
         await orchestrator.StartAsync("/w/App.slnx");
         await WaitForAsync(() => state.LastRun is not null && state.CurrentRun is null);
 
-        Assert.Contains((ProjectRunStatus.WaitingForResources, true), observed);
-        Assert.Empty(state.ProjectResourceWaits);
-        Assert.Null(state.RetryStatus);
-        Assert.DoesNotContain(state.ProjectStatuses.Values, s => s == ProjectRunStatus.WaitingForResources);
+        (observed).ShouldContain((ProjectRunStatus.WaitingForResources, true));
+        (state.ProjectResourceWaits).ShouldBeEmpty();
+        (state.RetryStatus).ShouldBeNull();
+        (state.ProjectStatuses.Values).Any(s => s == ProjectRunStatus.WaitingForResources).ShouldBeFalse();
         if (cancelRetry)
         {
-            Assert.Equal(TestRunStatus.Cancelled, state.LastRun!.Status);
+            (state.LastRun!.Status).ShouldBe(TestRunStatus.Cancelled);
         }
         else
         {
-            Assert.Contains((ProjectRunStatus.Pending, false), observed);
-            Assert.Contains((ProjectRunStatus.Running, false), observed);
-            var test = Assert.Single(state.LastRun!.Suites.SelectMany(s => s.Tests));
-            Assert.Equal(TestStatus.Passed, test.Status);
-            _ = Assert.Single(test.Attempts);
+            (observed).ShouldContain((ProjectRunStatus.Pending, false));
+            (observed).ShouldContain((ProjectRunStatus.Running, false));
+            var test = (state.LastRun!.Suites.SelectMany(s => s.Tests)).ShouldHaveSingleItem();
+            (test.Status).ShouldBe(TestStatus.Passed);
+            _ = (test.Attempts).ShouldHaveSingleItem();
         }
     }
 
@@ -100,7 +100,7 @@ public sealed class OrchestratorResourceWaitTests
         using var secondary = new SecondaryResourceState(state);
         using var work = secondary.StartRun();
         work.Update("old", wait);
-        Assert.Equal(ProjectRunStatus.WaitingForResources, state.ProjectStatuses["old"]);
+        (state.ProjectStatuses["old"]).ShouldBe(ProjectRunStatus.WaitingForResources);
 
         state.Update(snapshot => snapshot with
         {
@@ -113,9 +113,9 @@ public sealed class OrchestratorResourceWaitTests
         work.Dispose();
         secondary.Dispose();
 
-        Assert.Equal(ProjectRunStatus.Running, Assert.Single(state.ProjectStatuses).Value);
-        Assert.Equal("new", Assert.Single(state.ProjectStatuses).Key);
-        Assert.Equal("new", Assert.Single(state.ProjectResourceWaits).Key);
+        ((state.ProjectStatuses).ShouldHaveSingleItem().Value).ShouldBe(ProjectRunStatus.Running);
+        ((state.ProjectStatuses).ShouldHaveSingleItem().Key).ShouldBe("new");
+        ((state.ProjectResourceWaits).ShouldHaveSingleItem().Key).ShouldBe("new");
     }
 
     private static TestRunRecord Run(string id, long sequence) => new()
@@ -132,7 +132,7 @@ public sealed class OrchestratorResourceWaitTests
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (!condition())
         {
-            Assert.True(DateTime.UtcNow < deadline, "timed out");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("timed out");
             await Task.Delay(20, _ct);
         }
     }

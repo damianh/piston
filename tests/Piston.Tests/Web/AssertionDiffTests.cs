@@ -13,7 +13,7 @@ public class AssertionDiffTests
     {
         var diff = AssertionDiff.Parse("Assert.AreEqual failed. Expected:<10>. Actual:<9>. Totals differ");
 
-        Assert.Equal(new AssertionDiff("10", "9", "Assert.AreEqual failed. Totals differ"), diff);
+        (diff).ShouldBe(new AssertionDiff("10", "9", "Assert.AreEqual failed. Totals differ"));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class AssertionDiffTests
 
         var diff = AssertionDiff.Parse(message);
 
-        Assert.Equal(new AssertionDiff("abc", "abd", "Assert.Equal() Failure: Strings differ"), diff);
+        (diff).ShouldBe(new AssertionDiff("abc", "abd", "Assert.Equal() Failure: Strings differ"));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class AssertionDiffTests
     {
         var diff = AssertionDiff.Parse("Assert.Equal() Failure: Values differ\nExpected: Faulted\nActual:   NotFullScope\nExpected: \nActual:   ");
 
-        Assert.Equal(new AssertionDiff("Faulted", "NotFullScope", "Assert.Equal() Failure: Values differ"), diff);
+        (diff).ShouldBe(new AssertionDiff("Faulted", "NotFullScope", "Assert.Equal() Failure: Values differ"));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class AssertionDiffTests
     {
         var diff = AssertionDiff.Parse("  Expected: 5\r\n  But was:  4\r\n  -----^\r\n");
 
-        Assert.Equal(new AssertionDiff("5", "4", ""), diff);
+        (diff).ShouldBe(new AssertionDiff("5", "4", ""));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class AssertionDiffTests
     {
         var diff = AssertionDiff.Parse("total\n    should be\n5\n    but was\n4");
 
-        Assert.Equal(new AssertionDiff("5", "4", "total"), diff);
+        (diff).ShouldBe(new AssertionDiff("5", "4", "total"));
     }
 
     [Theory]
@@ -62,7 +62,7 @@ public class AssertionDiffTests
     [InlineData("System.NullReferenceException: Object reference not set to an instance of an object.")]
     [InlineData("Expected: 5")]
     [InlineData("Build input is outside the source fingerprint.\nExpected: \nActual:   ")]
-    public void Parse_Unrecognised_ReturnsNull(string? message) => Assert.Null(AssertionDiff.Parse(message));
+    public void Parse_Unrecognised_ReturnsNull(string? message) => (AssertionDiff.Parse(message)).ShouldBeNull();
 
     [Theory]
     [InlineData("abcXdef", "abcYdef", "abc", "X", "Y", "def")]
@@ -75,8 +75,8 @@ public class AssertionDiffTests
     {
         var split = new AssertionDiff(expected, actual, "").Split();
 
-        Assert.Equal((prefix, expectedMiddle, actualMiddle, suffix), split);
-        Assert.Equal(expected, split.Prefix + split.ExpectedMiddle + split.Suffix);
-        Assert.Equal(actual, split.Prefix + split.ActualMiddle + split.Suffix);
+        (split).ShouldBe((prefix, expectedMiddle, actualMiddle, suffix));
+        (split.Prefix + split.ExpectedMiddle + split.Suffix).ShouldBe(expected);
+        (split.Prefix + split.ActualMiddle + split.Suffix).ShouldBe(actual);
     }
 }

@@ -18,8 +18,8 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(1, TimeSpan.FromSeconds(1));
 
-        Assert.Equal(BuildStatus.Failed, result.Status);
-        Assert.Equal(["/w/A.cs(3,5): error CS0103: The name 'x' does not exist [/w/A.csproj]"], result.Errors);
+        (result.Status).ShouldBe(BuildStatus.Failed);
+        (result.Errors).ShouldBe(["/w/A.cs(3,5): error CS0103: The name 'x' does not exist [/w/A.csproj]"]);
     }
 
     [Fact]
@@ -30,8 +30,8 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(1, TimeSpan.Zero);
 
-        Assert.Equal(BuildStatus.Failed, result.Status);
-        Assert.Equal(["/w/A.csproj : error : Something went wrong."], result.Errors);
+        (result.Status).ShouldBe(BuildStatus.Failed);
+        (result.Errors).ShouldBe(["/w/A.csproj : error : Something went wrong."]);
     }
 
     [Fact]
@@ -43,9 +43,9 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(0, TimeSpan.Zero);
 
-        Assert.Equal(BuildStatus.Succeeded, result.Status);
-        Assert.Empty(result.Errors);
-        Assert.Equal(2, result.Warnings.Count);
+        (result.Status).ShouldBe(BuildStatus.Succeeded);
+        (result.Errors).ShouldBeEmpty();
+        (result.Warnings.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -59,13 +59,13 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(137, TimeSpan.Zero);
 
-        Assert.Equal(BuildStatus.Failed, result.Status);
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("exited with code 137", error);
-        Assert.Contains("Last 3 line(s) of output:", error);
-        Assert.EndsWith("line 3\nThe process cannot access the file because it is being used.\nBuild FAILED.", error);
-        Assert.DoesNotContain("line 2", error);
-        Assert.InRange(error.Length, 1, RetentionLimits.MaxBuildDiagnosticLength);
+        (result.Status).ShouldBe(BuildStatus.Failed);
+        var error = (result.Errors).ShouldHaveSingleItem();
+        (error).ShouldContain("exited with code 137");
+        (error).ShouldContain("Last 3 line(s) of output:");
+        (error).ShouldEndsWith("line 3\nThe process cannot access the file because it is being used.\nBuild FAILED.");
+        (error).ShouldNotContain("line 2");
+        (error.Length).ShouldBeInRange(1, RetentionLimits.MaxBuildDiagnosticLength);
     }
 
     [Fact]
@@ -78,12 +78,12 @@ public sealed class BuildOutputCollectorTests
         }
         collector.AddOutputLine("Terminal failure: could not write the output file.");
 
-        var error = Assert.Single(collector.ToResult(137, TimeSpan.Zero).Errors);
+        var error = (collector.ToResult(137, TimeSpan.Zero).Errors).ShouldHaveSingleItem();
 
-        Assert.InRange(error.Length, 1, RetentionLimits.MaxBuildDiagnosticLength);
-        Assert.StartsWith("dotnet build exited with code 137", error, StringComparison.Ordinal);
-        Assert.Contains("characters truncated", error, StringComparison.Ordinal);
-        Assert.EndsWith("Terminal failure: could not write the output file.", error, StringComparison.Ordinal);
+        (error.Length).ShouldBeInRange(1, RetentionLimits.MaxBuildDiagnosticLength);
+        (error).StartsWith("dotnet build exited with code 137", StringComparison.Ordinal).ShouldBeTrue();
+        (error).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
+        (error).EndsWith("Terminal failure: could not write the output file.", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -91,9 +91,9 @@ public sealed class BuildOutputCollectorTests
     {
         var result = new BuildOutputCollector().ToResult(1, TimeSpan.Zero);
 
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("exited with code 1", error);
-        Assert.Contains("No output was captured.", error);
+        var error = (result.Errors).ShouldHaveSingleItem();
+        (error).ShouldContain("exited with code 1");
+        (error).ShouldContain("No output was captured.");
     }
 
     [Fact]
@@ -102,10 +102,10 @@ public sealed class BuildOutputCollectorTests
         var collector = new BuildOutputCollector();
         collector.AddOutputLine(new string('x', BuildOutputCollector.MaxTailLineLength * 3));
 
-        var error = Assert.Single(collector.ToResult(1, TimeSpan.Zero).Errors);
+        var error = (collector.ToResult(1, TimeSpan.Zero).Errors).ShouldHaveSingleItem();
 
-        Assert.DoesNotContain(new string('x', BuildOutputCollector.MaxTailLineLength + 1), error);
-        Assert.EndsWith("…", error);
+        (error).ShouldNotContain(new string('x', BuildOutputCollector.MaxTailLineLength + 1));
+        (error).ShouldEndsWith("…");
     }
 
     [Fact]
@@ -121,12 +121,15 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(1, TimeSpan.Zero);
 
-        Assert.Equal(RetentionLimits.MaxBuildDiagnostics, result.Errors.Count);
-        Assert.Equal(2, result.OmittedErrors);
-        Assert.Equal(RetentionLimits.MaxBuildDiagnostics, result.Warnings.Count);
-        Assert.Equal(1, result.OmittedWarnings);
-        Assert.All(result.Errors, e => Assert.InRange(e.Length, 1, RetentionLimits.MaxBuildDiagnosticLength));
-        Assert.Contains("characters truncated", result.Errors[0], StringComparison.Ordinal);
+        (result.Errors.Count).ShouldBe(RetentionLimits.MaxBuildDiagnostics);
+        (result.OmittedErrors).ShouldBe(2);
+        (result.Warnings.Count).ShouldBe(RetentionLimits.MaxBuildDiagnostics);
+        (result.OmittedWarnings).ShouldBe(1);
+        foreach (var e in result.Errors)
+{
+    (e.Length).ShouldBeInRange(1, RetentionLimits.MaxBuildDiagnosticLength);
+};
+        (result.Errors[0]).Contains("characters truncated", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -138,9 +141,9 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(0, TimeSpan.FromMilliseconds(5));
 
-        Assert.Equal(BuildStatus.Succeeded, result.Status);
-        Assert.Empty(result.Errors);
-        Assert.Equal(TimeSpan.FromMilliseconds(5), result.Duration);
+        (result.Status).ShouldBe(BuildStatus.Succeeded);
+        (result.Errors).ShouldBeEmpty();
+        (result.Duration).ShouldBe(TimeSpan.FromMilliseconds(5));
     }
 
     [Fact]
@@ -152,7 +155,7 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToResult(1, TimeSpan.Zero);
 
-        Assert.Equal(["Unhandled exception: boom"], result.Errors);
+        (result.Errors).ShouldBe(["Unhandled exception: boom"]);
     }
 
     [Fact]
@@ -163,8 +166,8 @@ public sealed class BuildOutputCollectorTests
 
         var result = collector.ToCancelledResult(TimeSpan.Zero);
 
-        Assert.Equal(BuildStatus.Failed, result.Status);
-        Assert.Empty(result.Errors);
+        (result.Status).ShouldBe(BuildStatus.Failed);
+        (result.Errors).ShouldBeEmpty();
     }
 
     [Theory]
@@ -173,8 +176,8 @@ public sealed class BuildOutputCollectorTests
     [InlineData("  My App.Tests -> /w/bin/My App.Tests.dll", "My App.Tests")]
     public void BuiltProjectLines_YieldProjectName(string line, string expected)
     {
-        Assert.True(BuildOutputCollector.TryParseBuiltProject(line, out var name));
-        Assert.Equal(expected, name);
+        (BuildOutputCollector.TryParseBuiltProject(line, out var name)).ShouldBeTrue();
+        (name).ShouldBe(expected);
     }
 
     [Theory]
@@ -187,5 +190,5 @@ public sealed class BuildOutputCollectorTests
     [InlineData("")]
     [InlineData(null)]
     public void OtherLines_AreNotBuiltProjects(string? line) =>
-        Assert.False(BuildOutputCollector.TryParseBuiltProject(line, out _));
+        (BuildOutputCollector.TryParseBuiltProject(line, out _)).ShouldBeFalse();
 }

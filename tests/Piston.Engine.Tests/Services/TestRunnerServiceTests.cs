@@ -68,10 +68,10 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
 
         var result = await sut.RunTestsAsync(_projectFile, filter: null, onProgress: null, CancellationToken.None);
 
-        Assert.NotEmpty(result.Suites);
+        (result.Suites).ShouldNotBeEmpty();
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
-        Assert.Contains(allTests, t => t.Status == TestStatus.Passed);
-        Assert.Contains(allTests, t => t.Status == TestStatus.Failed);
+        (allTests).Any(t => t.Status == TestStatus.Passed).ShouldBeTrue();
+        (allTests).Any(t => t.Status == TestStatus.Failed).ShouldBeTrue();
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
 
         var result = await sut.RunTestsAsync(_projectFile, filter: null, onProgress: null, cts.Token);
 
-        Assert.Empty(result.Suites);
+        (result.Suites).ShouldBeEmpty();
     }
 
     [Fact]
@@ -96,8 +96,10 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
         var result = await sut.RunTestsAsync(_projectFile, filter: null, onProgress: null, CancellationToken.None);
 
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
-        Assert.All(allTests, t =>
-            Assert.Contains("RunnerTest.Tests.", t.FullyQualifiedName));
+        foreach (var t in allTests)
+{
+    (t.FullyQualifiedName).ShouldContain("RunnerTest.Tests.");
+};
     }
 
     [Fact]
@@ -115,7 +117,7 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
             onProgress: null,
             CancellationToken.None);
 
-        Assert.NotEmpty(result.Suites);
+        (result.Suites).ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -132,10 +134,10 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
             onProgress: null,
             CancellationToken.None);
 
-        Assert.NotEmpty(result.Suites);
+        (result.Suites).ShouldNotBeEmpty();
         var allTests = result.Suites.SelectMany(s => s.Tests).ToList();
-        Assert.Contains(allTests, t => t.Status == TestStatus.Passed);
-        Assert.Contains(allTests, t => t.Status == TestStatus.Failed);
+        (allTests).Any(t => t.Status == TestStatus.Passed).ShouldBeTrue();
+        (allTests).Any(t => t.Status == TestStatus.Failed).ShouldBeTrue();
     }
 
     [Fact]
@@ -147,13 +149,13 @@ public sealed class TestRunnerServiceTests : IAsyncLifetime
         var result = await sut.RunTestsAsync(
             _projectFile, [_projectFile], filter: null, collectCoverage: true, onProgress: null, _ct);
 
-        var project = Assert.Single(result.Projects);
-        Assert.Null(project.RunnerError);
-        Assert.Empty(project.CoverageReportPaths);
-        Assert.Contains("no Cobertura coverage report", project.CoverageIssue, StringComparison.Ordinal);
+        var project = (result.Projects).ShouldHaveSingleItem();
+        (project.RunnerError).ShouldBeNull();
+        (project.CoverageReportPaths).ShouldBeEmpty();
+        (project.CoverageIssue).Contains("no Cobertura coverage report", StringComparison.Ordinal).ShouldBeTrue();
         var tests = project.Suites.SelectMany(suite => suite.Tests).ToList();
-        Assert.Contains(tests, test => test.Status == TestStatus.Passed);
-        Assert.Contains(tests, test => test.Status == TestStatus.Failed);
+        (tests).Any(test => test.Status == TestStatus.Passed).ShouldBeTrue();
+        (tests).Any(test => test.Status == TestStatus.Failed).ShouldBeTrue();
     }
 
     private ScheduledTestRunnerService CreateRunner(EngineScheduler scheduler)

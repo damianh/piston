@@ -76,21 +76,21 @@ public sealed class TestResourceSchedulingTests : IAsyncLifetime
 
         foreach (var result in results)
         {
-            var test = Assert.Single(result.Suites.SelectMany(s => s.Tests));
-            Assert.True(test.Status == TestStatus.Passed, $"{test.FullyQualifiedName}: {test.ErrorMessage}");
-            var project = Assert.Single(result.Projects);
-            Assert.Equal([$"port:{_port}"], project.Resources!.Needs.Keys);
-            Assert.Equal(TestResourceWaitState.Acquired, project.Resources.Wait!.State);
+            var test = (result.Suites.SelectMany(s => s.Tests)).ShouldHaveSingleItem();
+            (test.Status == TestStatus.Passed).ShouldBeTrue($"{test.FullyQualifiedName}: {test.ErrorMessage}");
+            var project = (result.Projects).ShouldHaveSingleItem();
+            (project.Resources!.Needs.Keys).ShouldBe([$"port:{_port}"]);
+            (project.Resources.Wait!.State).ShouldBe(TestResourceWaitState.Acquired);
         }
 
-        var (waiter, wait) = Assert.Single(waits.DistinctBy(w => w.Project));
-        var blocker = Assert.Single(wait.BlockedBy);
-        Assert.Equal($"port:{_port}", blocker.Resource);
-        Assert.True(blocker.Kind is TestResourceBlockerKind.Held or TestResourceBlockerKind.Queued);
-        Assert.NotEqual(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(waiter))), blocker.Worktree);
-        Assert.Contains(results, r => r.Projects[0].ProjectPath == waiter && r.Projects[0].Resources!.Wait!.Waited > TimeSpan.Zero);
-        Assert.Empty(Directory.GetFiles(coordination.ResourceLeasesDirectory));
-        Assert.Empty(Directory.GetFiles(coordination.ResourceQueueDirectory));
+        var (waiter, wait) = (waits.DistinctBy(w => w.Project)).ShouldHaveSingleItem();
+        var blocker = (wait.BlockedBy).ShouldHaveSingleItem();
+        (blocker.Resource).ShouldBe($"port:{_port}");
+        (blocker.Kind is TestResourceBlockerKind.Held or TestResourceBlockerKind.Queued).ShouldBeTrue();
+        (blocker.Worktree).ShouldNotBe(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(waiter))));
+        (results).Any(r => r.Projects[0].ProjectPath == waiter && r.Projects[0].Resources!.Wait!.Waited > TimeSpan.Zero).ShouldBeTrue();
+        (Directory.GetFiles(coordination.ResourceLeasesDirectory)).ShouldBeEmpty();
+        (Directory.GetFiles(coordination.ResourceQueueDirectory)).ShouldBeEmpty();
     }
 
     private static int FreePort()

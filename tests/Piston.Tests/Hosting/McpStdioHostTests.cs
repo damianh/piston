@@ -62,17 +62,17 @@ public sealed class McpStdioHostTests : IDisposable
         }, _ct);
         var client = await ConnectAsync();
         var endpoint = DashboardDiscovery.Inspect(solution, directory);
-        Assert.Equal("connected", endpoint.State);
+        (endpoint.State).ShouldBe("connected");
         {
-            Assert.StartsWith("http://127.0.0.1:", endpoint.Url);
+            (endpoint.Url).ShouldStartsWith("http://127.0.0.1:");
             using var http = new HttpClient();
             var json = await http.GetStringAsync($"{endpoint.Url}/api/dashboard", _ct);
-            Assert.Contains("\"worktreePath\"", json);
+            (json).ShouldContain("\"worktreePath\"");
             using var ws = new System.Net.WebSockets.ClientWebSocket();
             await ws.ConnectAsync(new Uri(endpoint.Url!.Replace("http:", "ws:") + "/ws"), _ct);
             var buffer = new byte[64 * 1024];
             var response = await ws.ReceiveAsync(buffer.AsMemory(), _ct);
-            Assert.Contains("engine/stateSnapshot", System.Text.Encoding.UTF8.GetString(buffer, 0, response.Count));
+            (System.Text.Encoding.UTF8.GetString(buffer, 0, response.Count)).ShouldContain("engine/stateSnapshot");
             await ws.SendAsync(
                 """{"jsonrpc":"2.0","id":"machine-overview","method":"machine/getOverview"}"""u8.ToArray().AsMemory(),
                 System.Net.WebSockets.WebSocketMessageType.Text, true, _ct);
@@ -84,7 +84,7 @@ public sealed class McpStdioHostTests : IDisposable
                 do
                 {
                     response = await ws.ReceiveAsync(buffer.AsMemory(), timeout.Token);
-                    Assert.Equal(System.Net.WebSockets.WebSocketMessageType.Text, response.MessageType);
+                    (response.MessageType).ShouldBe(System.Net.WebSockets.WebSocketMessageType.Text);
                     message.Write(buffer, 0, response.Count);
                 } while (!response.EndOfMessage);
                 using var document = System.Text.Json.JsonDocument.Parse(message.ToArray());
@@ -92,18 +92,17 @@ public sealed class McpStdioHostTests : IDisposable
                 {
                     continue;
                 }
-                Assert.False(document.RootElement.TryGetProperty("error", out _), document.RootElement.ToString());
-                Assert.Equal(System.Text.Json.JsonValueKind.Array,
-                    document.RootElement.GetProperty("result").GetProperty("worktrees").ValueKind);
+                (document.RootElement.TryGetProperty("error", out _)).ShouldBeFalse(document.RootElement.ToString());
+                (document.RootElement.GetProperty("result").GetProperty("worktrees").ValueKind).ShouldBe(System.Text.Json.JsonValueKind.Array);
                 break;
             }
         }
         await client.DisposeAsync();
         await _toServer.Writer.CompleteAsync();
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
-        Assert.Empty(WorktreeOwnership.ListOwners(directory));
+        (await run.WaitAsync(TimeSpan.FromSeconds(30), _ct)).ShouldBe(0);
+        (WorktreeOwnership.ListOwners(directory)).ShouldBeEmpty();
         using var httpAfterShutdown = new HttpClient();
-        _ = await Assert.ThrowsAsync<HttpRequestException>(() => httpAfterShutdown.GetAsync($"{endpoint.Url}/api/dashboard", _ct));
+        _ = await (() => httpAfterShutdown.GetAsync($"{endpoint.Url}/api/dashboard", _ct)).ShouldThrowExactlyAsync<HttpRequestException>();
     }
 
     [Fact]
@@ -130,22 +129,22 @@ public sealed class McpStdioHostTests : IDisposable
         try
         {
             var (isError, text) = await CallAsync(client, "verify");
-            Assert.True(isError);
-            Assert.Contains("not trusted for builds and tests", text);
-            Assert.Equal(EngineAvailabilityState.AwaitingTrust, host.Availability.State);
+            (isError).ShouldBeTrue();
+            (text).ShouldContain("not trusted for builds and tests");
+            (host.Availability.State).ShouldBe(EngineAvailabilityState.AwaitingTrust);
 
             var trustStore = new RepositoryTrustStore(trustPath);
             trustStore.Trust(CloneIdentity.FromWorktreePath(Path.GetDirectoryName(solution)!));
             await WaitForAvailabilityAsync(host, EngineAvailabilityState.Available);
 
             var (readError, _) = await CallAsync(client, "get_test_results");
-            Assert.False(readError);
+            (readError).ShouldBeFalse();
         }
         finally
         {
             await client.DisposeAsync();
             await _toServer.Writer.CompleteAsync();
-            Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
+            (await run.WaitAsync(TimeSpan.FromSeconds(30), _ct)).ShouldBe(0);
         }
     }
 
@@ -166,7 +165,7 @@ public sealed class McpStdioHostTests : IDisposable
             await Task.Delay(50);
         }
 
-        Assert.Equal(expected, host.Availability.State);
+        (host.Availability.State).ShouldBe(expected);
     }
 
     private string CreateWorktree(string name)
@@ -197,10 +196,10 @@ public sealed class McpStdioHostTests : IDisposable
             },
         }, cts.Token);
 
-        Assert.True(cts.IsCancellationRequested);
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
-        Assert.Equal(EngineAvailabilityState.Stopped, host.Availability.State);
-        Assert.Empty(WorktreeOwnership.ListOwners(new ExecutionCoordinationDirectory(coordination)));
+        (cts.IsCancellationRequested).ShouldBeTrue();
+        (await run.WaitAsync(TimeSpan.FromSeconds(30), _ct)).ShouldBe(0);
+        (host.Availability.State).ShouldBe(EngineAvailabilityState.Stopped);
+        (WorktreeOwnership.ListOwners(new ExecutionCoordinationDirectory(coordination))).ShouldBeEmpty();
     }
 
     [Fact]
@@ -210,17 +209,17 @@ public sealed class McpStdioHostTests : IDisposable
         var client = await ConnectAsync();
 
         var tools = await client.ListToolsAsync(cancellationToken: _ct);
-        var verify = Assert.Single(tools, t => t.Name == "verify");
-        Assert.Contains("explicit consent", verify.Description);
+        var verify = (tools).Where(t => t.Name == "verify").ShouldHaveSingleItem();
+        (verify.Description).ShouldContain("explicit consent");
 
         var (isError, text) = await CallAsync(client, "verify");
-        Assert.True(isError);
-        Assert.Contains("Piston could not start: No solution found in '/nowhere'.", text);
-        Assert.DoesNotContain("dotnet test", text);
+        (isError).ShouldBeTrue();
+        (text).ShouldContain("Piston could not start: No solution found in '/nowhere'.");
+        (text).ShouldNotContain("dotnet test");
 
         await client.DisposeAsync();
         await _toServer.Writer.CompleteAsync();
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15), _ct));
+        (await run.WaitAsync(TimeSpan.FromSeconds(15), _ct)).ShouldBe(0);
     }
 
     [Fact]
@@ -245,19 +244,19 @@ public sealed class McpStdioHostTests : IDisposable
                 ? new Dictionary<string, object?> { ["test"] = "Missing.Test" }
                 : null;
             var (isError, text) = await CallAsync(client, tool, args);
-            Assert.True(isError, tool);
-            Assert.Contains($"Piston owned by another process (PID {Environment.ProcessId}, daemon", text);
-            Assert.DoesNotContain("dotnet test", text);
+            (isError).ShouldBeTrue(tool);
+            (text).ShouldContain($"Piston owned by another process (PID {Environment.ProcessId}, daemon");
+            (text).ShouldNotContain("dotnet test");
         }
 
-        Assert.Equal(EngineAvailabilityState.OwnedElsewhere, host.Availability.State);
+        (host.Availability.State).ShouldBe(EngineAvailabilityState.OwnedElsewhere);
 
         await client.DisposeAsync();
         await _toServer.Writer.CompleteAsync();
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15), _ct));
+        (await run.WaitAsync(TimeSpan.FromSeconds(15), _ct)).ShouldBe(0);
 
         // The rejected server never took (or released) ownership: the original owner still holds it.
-        Assert.Equal(OwnershipLiveness.Live, Assert.Single(WorktreeOwnership.ListOwners(directory)).Liveness);
+        ((WorktreeOwnership.ListOwners(directory)).ShouldHaveSingleItem().Liveness).ShouldBe(OwnershipLiveness.Live);
     }
 
     [Fact]
@@ -283,15 +282,15 @@ public sealed class McpStdioHostTests : IDisposable
         }, _ct);
         var client = await ConnectAsync();
         var (isError, _) = await CallAsync(client, "verify");
-        Assert.True(isError);
-        Assert.Equal(EngineAvailabilityState.OwnedElsewhere, host.Availability.State);
+        (isError).ShouldBeTrue();
+        (host.Availability.State).ShouldBe(EngineAvailabilityState.OwnedElsewhere);
 
         await client.DisposeAsync();
         await _toServer.Writer.CompleteAsync();
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15), _ct));
+        (await run.WaitAsync(TimeSpan.FromSeconds(15), _ct)).ShouldBe(0);
 
-        Assert.Equal("owner log\n", File.ReadAllText(log));
-        Assert.Equal(before, Snapshot(worktree));
+        (File.ReadAllText(log)).ShouldBe("owner log\n");
+        (Snapshot(worktree)).ShouldBe(before);
 
         static string Snapshot(string root) => string.Join("\n", Directory
             .EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
@@ -321,7 +320,7 @@ public sealed class McpStdioHostTests : IDisposable
             DeletionGracePeriod = TimeSpan.FromSeconds(2),
         }, _ct);
         var client = await ConnectAsync();
-        Assert.Equal("mcp", Assert.Single(WorktreeOwnership.ListOwners(directory)).Owner!.Host);
+        ((WorktreeOwnership.ListOwners(directory)).ShouldHaveSingleItem().Owner!.Host).ShouldBe("mcp");
 
         await DeleteDirectoryWithRetryAsync(Path.GetDirectoryName(solution)!);
         var deadline = DateTime.UtcNow.AddSeconds(10);
@@ -331,11 +330,11 @@ public sealed class McpStdioHostTests : IDisposable
         }
 
         var (isError, text) = await CallAsync(client, "get_test_run");
-        Assert.True(isError);
-        Assert.Contains("no longer exists", text);
+        (isError).ShouldBeTrue();
+        (text).ShouldContain("no longer exists");
 
-        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
-        Assert.Empty(WorktreeOwnership.ListOwners(directory));
+        (await run.WaitAsync(TimeSpan.FromSeconds(30), _ct)).ShouldBe(0);
+        (WorktreeOwnership.ListOwners(directory)).ShouldBeEmpty();
         await client.DisposeAsync();
     }
 

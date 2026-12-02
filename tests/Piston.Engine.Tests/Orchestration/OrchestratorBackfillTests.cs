@@ -83,15 +83,20 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         var run = _state.LastRun!;
         var terminal = snapshots.Where(snapshot => snapshot.LastRun?.RunId == run.RunId).ToArray();
-        Assert.NotEmpty(terminal);
-        Assert.All(terminal, snapshot =>
-        {
-            Assert.Null(snapshot.CurrentRun);
-            Assert.Equal(PistonPhase.Watching, snapshot.Phase);
-            Assert.Equal(run.RunId, snapshot.ProjectCoverage[Project].RunId);
-            Assert.NotEmpty(snapshot.TestSuites);
-            Assert.All(snapshot.TestSuites, suite => Assert.Equal(run.RunId, suite.RunId));
-        });
+        (terminal).ShouldNotBeEmpty();
+        foreach (var snapshot in terminal)
+{
+    {
+            (snapshot.CurrentRun).ShouldBeNull();
+            (snapshot.Phase).ShouldBe(PistonPhase.Watching);
+            (snapshot.ProjectCoverage[Project].RunId).ShouldBe(run.RunId);
+            (snapshot.TestSuites).ShouldNotBeEmpty();
+            foreach (var suite in snapshot.TestSuites)
+{
+    (suite.RunId).ShouldBe(run.RunId);
+};
+        }
+};
     }
 
     [Fact]
@@ -132,8 +137,8 @@ public sealed class OrchestratorBackfillTests : IDisposable
         }
 
         await Task.WhenAll(writer, add!).WaitAsync(TimeSpan.FromSeconds(30), _ct);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(CoverageCollectionStatus.Unknown, _state.ProjectCoverage[other].Status);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[other].Status).ShouldBe(CoverageCollectionStatus.Unknown);
     }
 
     [Fact]
@@ -143,18 +148,24 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _processor.Recorded.Count == 2);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal([@"FullyQualifiedName~A.Tests.Bar.", @"FullyQualifiedName~A.Tests.Foo."], _runner.Filters.Where(f => f is not null));
-        Assert.All(_processor.Recorded, r => Assert.Equal(ImpactGranularity.Class, r.Granularity));
+        (_runner.Filters.Where(f => f is not null)).ShouldBe([@"FullyQualifiedName~A.Tests.Bar.", @"FullyQualifiedName~A.Tests.Foo."]);
+        foreach (var r in _processor.Recorded)
+{
+    (r.Granularity).ShouldBe(ImpactGranularity.Class);
+};
         var units = _processor.Recorded.SelectMany(r => r.Units).ToList();
-        Assert.Equal(["A.Tests.Bar", "A.Tests.Foo"], units.Select(u => u.UnitKey));
-        Assert.All(units, u => Assert.False(u.Merge));
-        Assert.Equal(["A.Tests.Foo.One", "A.Tests.Foo.Two"], units[1].TestFqns);
-        Assert.Null(_state.ImpactBackfill);
+        (units.Select(u => u.UnitKey)).ShouldBe(["A.Tests.Bar", "A.Tests.Foo"]);
+        foreach (var u in units)
+{
+    (u.Merge).ShouldBeFalse();
+};
+        (units[1].TestFqns).ShouldBe(["A.Tests.Foo.One", "A.Tests.Foo.Two"]);
+        (_state.ImpactBackfill).ShouldBeNull();
 
         // Measured units are current, so the next idle period measures nothing.
         _ = await _orchestrator.RequestRunAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.Equal(2, _processor.Recorded.Count);
+        (_processor.Recorded.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -164,9 +175,9 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.True(_processor.ImpactCommitAttempted);
-        Assert.Empty(_processor.Recorded);
-        Assert.Empty(_store.GetUnits(Project, ImpactGranularity.Class));
+        (_processor.ImpactCommitAttempted).ShouldBeTrue();
+        (_processor.Recorded).ShouldBeEmpty();
+        (_store.GetUnits(Project, ImpactGranularity.Class)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -180,13 +191,13 @@ public sealed class OrchestratorBackfillTests : IDisposable
             await StartAsync();
             await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.False(Directory.Exists(temporary));
-            Assert.Equal(["A.Tests.Foo"], _processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.UnitKey));
+            (Directory.Exists(temporary)).ShouldBeFalse();
+            (_processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.UnitKey)).ShouldBe(["A.Tests.Foo"]);
 
             _ = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await _orchestrator.AwaitPipelinesDrainedAsync(_ct);
             await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Contains(_processor.Recorded.SelectMany(record => record.Units), unit => unit.UnitKey == "A.Tests.Bar");
+            (_processor.Recorded.SelectMany(record => record.Units)).Any(unit => unit.UnitKey == "A.Tests.Bar").ShouldBeTrue();
         }
         finally
         {
@@ -204,9 +215,14 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
         var originalUnits = _store.GetUnits(Project, ImpactGranularity.Class);
-        Assert.Equal(2, originalUnits.Count);
-        Assert.All(originalUnits, unit => Assert.All(unit.TestResultKeys!,
-            key => Assert.EndsWith(" [net8.0]", key, StringComparison.Ordinal)));
+        (originalUnits.Count).ShouldBe(2);
+        foreach (var unit in originalUnits)
+{
+    foreach (var key in unit.TestResultKeys!)
+{
+    (key).EndsWith(" [net8.0]", StringComparison.Ordinal).ShouldBeTrue();
+};
+};
 
         _analyzer.TargetFrameworkCount = 2;
         _runner.MultiTargetTests = true;
@@ -220,11 +236,11 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => !ReferenceEquals(previousBackfill, _orchestrator.BackfillTask));
         await _runner.FilteredStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(0, unitsDuringCoverageProcessing);
-        Assert.Empty(_store.GetUnits(Project, ImpactGranularity.Class));
-        Assert.Equal(2, _processor.Recorded.Count);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (unitsDuringCoverageProcessing).ShouldBe(0);
+        (_store.GetUnits(Project, ImpactGranularity.Class)).ShouldBeEmpty();
+        (_processor.Recorded.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -232,7 +248,7 @@ public sealed class OrchestratorBackfillTests : IDisposable
     {
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.Equal(2, _store.GetUnits(Project, ImpactGranularity.Class).Count);
+        (_store.GetUnits(Project, ImpactGranularity.Class).Count).ShouldBe(2);
 
         _runner.SkippedTest = "A.Tests.Foo.Two";
         _orchestrator.BackfillDelay = TimeSpan.FromMinutes(1);
@@ -242,11 +258,11 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.Equal(TestStatus.Skipped, Assert.Single(run.Tests, test => test.FullyQualifiedName == _runner.SkippedTest).Status);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(["A.Tests.Bar"], unitsDuringCoverageProcessing);
-        Assert.Equal(["A.Tests.Bar"], _store.GetUnits(Project, ImpactGranularity.Class).Select(unit => unit.UnitKey));
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        ((run.Tests).Where(test => test.FullyQualifiedName == _runner.SkippedTest).ShouldHaveSingleItem().Status).ShouldBe(TestStatus.Skipped);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (unitsDuringCoverageProcessing).ShouldBe(["A.Tests.Bar"]);
+        (_store.GetUnits(Project, ImpactGranularity.Class).Select(unit => unit.UnitKey)).ShouldBe(["A.Tests.Bar"]);
     }
 
     [Fact]
@@ -255,13 +271,13 @@ public sealed class OrchestratorBackfillTests : IDisposable
         _runner.BlockFiltered = true;
         await StartAsync();
         await _runner.FilteredStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.NotNull(_state.ImpactBackfill);
+        (_state.ImpactBackfill).ShouldNotBeNull();
 
         var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, run!.Status);
-        Assert.True(_runner.FilteredCancelled);
-        Assert.Empty(_processor.Recorded);
+        (run!.Status).ShouldBe(TestRunStatus.Completed);
+        (_runner.FilteredCancelled).ShouldBeTrue();
+        (_processor.Recorded).ShouldBeEmpty();
     }
 
     [Theory]
@@ -285,10 +301,10 @@ public sealed class OrchestratorBackfillTests : IDisposable
         if (cancel)
         {
             await _runner.FilteredStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.True(_state.ProjectResourceWaits.ContainsKey(Project));
+            (_state.ProjectResourceWaits.ContainsKey(Project)).ShouldBeTrue();
             _orchestrator.BackfillGranularity = null;
             _ = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.True(_runner.FilteredCancelled);
+            (_runner.FilteredCancelled).ShouldBeTrue();
         }
         else
         {
@@ -296,14 +312,14 @@ public sealed class OrchestratorBackfillTests : IDisposable
         }
 
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.Contains((ProjectRunStatus.WaitingForResources, true), observed);
+        (observed).ShouldContain((ProjectRunStatus.WaitingForResources, true));
         if (!cancel)
         {
-            Assert.Contains((ProjectRunStatus.Pending, false), observed);
-            Assert.Contains((ProjectRunStatus.Running, false), observed);
+            (observed).ShouldContain((ProjectRunStatus.Pending, false));
+            (observed).ShouldContain((ProjectRunStatus.Running, false));
         }
-        Assert.Empty(_state.ProjectResourceWaits);
-        Assert.Equal(ProjectRunStatus.Completed, _state.ProjectStatuses[Project]);
+        (_state.ProjectResourceWaits).ShouldBeEmpty();
+        (_state.ProjectStatuses[Project]).ShouldBe(ProjectRunStatus.Completed);
     }
 
     [Fact]
@@ -313,7 +329,10 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.All(_runner.Filters, f => Assert.Null(f));
+        foreach (var f in _runner.Filters)
+{
+    (f).ShouldBeNull();
+};
     }
 
     [Theory]
@@ -337,30 +356,39 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
         var unavailable = _state.ProjectCoverage[Project];
-        Assert.Equal(CoverageCollectionStatus.Unavailable, unavailable.Status);
-        Assert.Equal("Collector missing.", unavailable.Message);
-        Assert.Equal(_state.LastRun!.RunId, unavailable.RunId);
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun.Status);
-        Assert.Equal(3, _state.LastRun.Tests.Count());
-        Assert.All(_state.LastRun.Tests, test => Assert.Equal(TestStatus.Passed, test.Status));
-        Assert.Empty(_processor.Recorded);
-        Assert.All(_runner.Filters, filter => Assert.Null(filter));
+        (unavailable.Status).ShouldBe(CoverageCollectionStatus.Unavailable);
+        (unavailable.Message).ShouldBe("Collector missing.");
+        (unavailable.RunId).ShouldBe(_state.LastRun!.RunId);
+        (_state.LastRun.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.LastRun.Tests.Count()).ShouldBe(3);
+        foreach (var test in _state.LastRun.Tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
+        (_processor.Recorded).ShouldBeEmpty();
+        foreach (var filter in _runner.Filters)
+{
+    (filter).ShouldBeNull();
+};
 
         _runner.ProduceCoverageReports = true;
         var recovered = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, recovered!.Status);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(recovered.RunId, _state.ProjectCoverage[Project].RunId);
-        Assert.Equal(expectedUnits, _processor.Recorded.Count);
+        (recovered!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(recovered.RunId);
+        (_processor.Recorded.Count).ShouldBe(expectedUnits);
         if (granularity is not null)
         {
-            Assert.All(_processor.Recorded, record => Assert.Equal(granularity, record.Granularity));
+            foreach (var record in _processor.Recorded)
+{
+    (record.Granularity).ShouldBe(granularity);
+};
         }
 
         var filters = _runner.Filters.OfType<string>().Order(StringComparer.Ordinal);
-        Assert.Equal(granularity switch
+        (filters).ShouldBe(granularity switch
         {
             ImpactGranularity.Test =>
             [
@@ -374,7 +402,7 @@ public sealed class OrchestratorBackfillTests : IDisposable
                 "FullyQualifiedName~A.Tests.Foo.",
             ],
             _ => Array.Empty<string>(),
-        }, filters);
+        });
     }
 
     [Fact]
@@ -385,20 +413,23 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun!.Status);
-        Assert.Equal(3, _state.LastRun.Tests.Count());
-        Assert.All(_state.LastRun.Tests, test => Assert.Equal(TestStatus.Passed, test.Status));
-        Assert.Equal(CoverageCollectionStatus.Failed, _state.ProjectCoverage[Project].Status);
-        Assert.Equal("Invalid coverage XML.", _state.ProjectCoverage[Project].Message);
-        Assert.Empty(_processor.Recorded);
+        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.LastRun.Tests.Count()).ShouldBe(3);
+        foreach (var test in _state.LastRun.Tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Failed);
+        (_state.ProjectCoverage[Project].Message).ShouldBe("Invalid coverage XML.");
+        (_processor.Recorded).ShouldBeEmpty();
 
         _processor.ReportError = null;
         var recovered = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(recovered!.RunId, _state.ProjectCoverage[Project].RunId);
-        Assert.Equal(2, _processor.Recorded.Count);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(recovered!.RunId);
+        (_processor.Recorded.Count).ShouldBe(2);
     }
 
     [Fact]
@@ -410,21 +441,24 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun!.Status);
-        Assert.Equal(CoverageCollectionStatus.Partial, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(issue, _state.ProjectCoverage[Project].Message);
-        Assert.False(Assert.Single(_processor.Processed).IsFull);
-        Assert.Empty(_processor.Recorded);
-        Assert.All(_runner.Filters, filter => Assert.Null(filter));
+        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Partial);
+        (_state.ProjectCoverage[Project].Message).ShouldBe(issue);
+        ((_processor.Processed).ShouldHaveSingleItem().IsFull).ShouldBeFalse();
+        (_processor.Recorded).ShouldBeEmpty();
+        foreach (var filter in _runner.Filters)
+{
+    (filter).ShouldBeNull();
+};
 
         _runner.ReportIssue = null;
         var recovered = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, recovered!.Status);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.True(_processor.Processed.Last().IsFull);
-        Assert.Equal(2, _processor.Recorded.Count);
+        (recovered!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_processor.Processed.Last().IsFull).ShouldBeTrue();
+        (_processor.Recorded.Count).ShouldBe(2);
     }
 
     [Theory]
@@ -439,19 +473,24 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun!.Status);
-        Assert.All(_state.LastRun.Tests, test =>
-        {
-            Assert.Equal(TestStatus.Passed, test.Status);
-            Assert.Equal("net8.0", test.TargetFramework);
-        });
-        Assert.Equal(3, _state.LastRun.Tests.Count());
-        Assert.Equal(CoverageCollectionStatus.Partial, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(expectedIssue, _state.ProjectCoverage[Project].Message);
-        Assert.False(Assert.Single(_processor.Processed).IsFull);
-        Assert.True(Assert.Single(_processor.Processed[0].Impact!.Units).Merge);
-        Assert.Empty(_processor.Recorded);
-        Assert.All(_runner.Filters, filter => Assert.Null(filter));
+        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Completed);
+        foreach (var test in _state.LastRun.Tests)
+{
+    {
+            (test.Status).ShouldBe(TestStatus.Passed);
+            (test.TargetFramework).ShouldBe("net8.0");
+        }
+};
+        (_state.LastRun.Tests.Count()).ShouldBe(3);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Partial);
+        (_state.ProjectCoverage[Project].Message).ShouldBe(expectedIssue);
+        ((_processor.Processed).ShouldHaveSingleItem().IsFull).ShouldBeFalse();
+        ((_processor.Processed[0].Impact!.Units).ShouldHaveSingleItem().Merge).ShouldBeTrue();
+        (_processor.Recorded).ShouldBeEmpty();
+        foreach (var filter in _runner.Filters)
+{
+    (filter).ShouldBeNull();
+};
     }
 
     [Theory]
@@ -466,11 +505,11 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.True(Assert.Single(_processor.Processed).IsFull);
-        Assert.Equal(2, _runner.Filters.Count(filter => filter is not null));
-        Assert.Empty(_processor.Recorded);
-        Assert.Empty(_store.GetUnits(Project, ImpactGranularity.Class));
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        ((_processor.Processed).ShouldHaveSingleItem().IsFull).ShouldBeTrue();
+        (_runner.Filters.Count(filter => filter is not null)).ShouldBe(2);
+        (_processor.Recorded).ShouldBeEmpty();
+        (_store.GetUnits(Project, ImpactGranularity.Class)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -484,20 +523,19 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
         var statuses = _state.LastRun!.Tests.ToDictionary(test => test.FullyQualifiedName, test => test.Status);
-        Assert.Equal(TestStatus.Skipped, statuses["A.Tests.Foo.Two"]);
-        Assert.Equal(TestStatus.Failed, statuses["A.Tests.Bar.One"]);
-        Assert.Equal(TestStatus.Passed, statuses["A.Tests.Foo.One"]);
-        var processed = Assert.Single(_processor.Processed);
-        Assert.Equal(["A.Tests.Bar.One", "A.Tests.Foo.One", "A.Tests.Foo.Two"],
-            processed.Tests.Order(StringComparer.Ordinal));
-        Assert.Equal(["A.Tests.Bar.One", "A.Tests.Foo.One", "A.Tests.Foo.Two"],
-            Assert.Single(processed.Impact!.Units).TestFqns.Order(StringComparer.Ordinal));
-        Assert.All(_processor.Recorded, record => Assert.Equal(ImpactGranularity.Test, record.Granularity));
-        Assert.Equal(["A.Tests.Bar.One", "A.Tests.Foo.One"],
-            _processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.UnitKey).Order(StringComparer.Ordinal));
-        Assert.Contains("FullyQualifiedName=A.Tests.Foo.Two", _runner.Filters);
-        Assert.DoesNotContain(_store.GetUnits(Project, ImpactGranularity.Test),
-            unit => unit.UnitKey == "A.Tests.Foo.Two");
+        (statuses["A.Tests.Foo.Two"]).ShouldBe(TestStatus.Skipped);
+        (statuses["A.Tests.Bar.One"]).ShouldBe(TestStatus.Failed);
+        (statuses["A.Tests.Foo.One"]).ShouldBe(TestStatus.Passed);
+        var processed = (_processor.Processed).ShouldHaveSingleItem();
+        (processed.Tests.Order(StringComparer.Ordinal)).ShouldBe(["A.Tests.Bar.One", "A.Tests.Foo.One", "A.Tests.Foo.Two"]);
+        ((processed.Impact!.Units).ShouldHaveSingleItem().TestFqns.Order(StringComparer.Ordinal)).ShouldBe(["A.Tests.Bar.One", "A.Tests.Foo.One", "A.Tests.Foo.Two"]);
+        foreach (var record in _processor.Recorded)
+{
+    (record.Granularity).ShouldBe(ImpactGranularity.Test);
+};
+        (_processor.Recorded.SelectMany(record => record.Units).Select(unit => unit.UnitKey).Order(StringComparer.Ordinal)).ShouldBe(["A.Tests.Bar.One", "A.Tests.Foo.One"]);
+        (_runner.Filters).ShouldContain("FullyQualifiedName=A.Tests.Foo.Two");
+        (_store.GetUnits(Project, ImpactGranularity.Test)).Any(unit => unit.UnitKey == "A.Tests.Foo.Two").ShouldBeFalse();
     }
 
     [Theory]
@@ -516,12 +554,15 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(6, _state.LastRun!.Tests.Count());
-        Assert.All(_state.LastRun.Tests, test => Assert.Equal(TestStatus.Passed, test.Status));
-        Assert.Equal(3, _runner.Filters.Count(filter => filter is not null));
-        Assert.Empty(_processor.Recorded);
-        Assert.Empty(_store.GetUnits(Project, ImpactGranularity.Test));
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.LastRun!.Tests.Count()).ShouldBe(6);
+        foreach (var test in _state.LastRun.Tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
+        (_runner.Filters.Count(filter => filter is not null)).ShouldBe(3);
+        (_processor.Recorded).ShouldBeEmpty();
+        (_store.GetUnits(Project, ImpactGranularity.Test)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -533,8 +574,8 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal([true, true], publishing);
-        Assert.False(_state.IsPublishingResults);
+        (publishing).ShouldBe([true, true]);
+        (_state.IsPublishingResults).ShouldBeFalse();
     }
 
     [Fact]
@@ -545,30 +586,31 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, _state.LastRun!.Status);
-        Assert.Equal(3, _state.LastRun.Tests.Count());
-        Assert.All(_state.LastRun.Tests, test => Assert.Equal(TestStatus.Passed, test.Status));
-        Assert.Contains("database locked", _state.CoverageError, StringComparison.Ordinal);
-        Assert.Equal(CoverageCollectionStatus.Failed, _state.ProjectCoverage[Project].Status);
-        Assert.Empty(_processor.Recorded);
-        Assert.Contains("database locked",
-            Assert.Throws<InvalidOperationException>(() => _orchestrator.GetCoverageReport()).Message,
-            StringComparison.Ordinal);
+        (_state.LastRun!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.LastRun.Tests.Count()).ShouldBe(3);
+        foreach (var test in _state.LastRun.Tests)
+{
+    (test.Status).ShouldBe(TestStatus.Passed);
+};
+        (_state.CoverageError).Contains("database locked", StringComparison.Ordinal).ShouldBeTrue();
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Failed);
+        (_processor.Recorded).ShouldBeEmpty();
+        ((() => _orchestrator.GetCoverageReport()).ShouldThrowExactly<InvalidOperationException>().Message).Contains("database locked", StringComparison.Ordinal).ShouldBeTrue();
 
         _orchestrator.ClearResults(_root);
-        Assert.Contains("database locked", _state.CoverageError, StringComparison.Ordinal);
-        Assert.Empty(_state.ProjectCoverage);
+        (_state.CoverageError).Contains("database locked", StringComparison.Ordinal).ShouldBeTrue();
+        (_state.ProjectCoverage).ShouldBeEmpty();
 
         _processor.ProcessingFailure = null;
         var next = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
         await _orchestrator.BackfillTask.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(TestRunStatus.Completed, next!.Status);
-        Assert.Contains("database locked", _state.CoverageError, StringComparison.Ordinal);
-        Assert.Equal(CoverageCollectionStatus.Failed, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(next.RunId, _state.ProjectCoverage[Project].RunId);
-        _ = Assert.Single(_processor.Processed);
-        Assert.Empty(_processor.Recorded);
+        (next!.Status).ShouldBe(TestRunStatus.Completed);
+        (_state.CoverageError).Contains("database locked", StringComparison.Ordinal).ShouldBeTrue();
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Failed);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(next.RunId);
+        _ = (_processor.Processed).ShouldHaveSingleItem();
+        (_processor.Recorded).ShouldBeEmpty();
     }
 
     [Fact]
@@ -579,20 +621,19 @@ public sealed class OrchestratorBackfillTests : IDisposable
         await StartAsync();
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
 
-        Assert.Equal(CoverageCollectionStatus.Partial, _state.ProjectCoverage[Project].Status);
-        Assert.Contains("unfiltered", _state.ProjectCoverage[Project].Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(["A.Tests.Foo.One", "A.Tests.Foo.Two"],
-            _state.LastRun!.Tests.Select(test => test.FullyQualifiedName));
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Partial);
+        (_state.ProjectCoverage[Project].Message).Contains("unfiltered", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+        (_state.LastRun!.Tests.Select(test => test.FullyQualifiedName)).ShouldBe(["A.Tests.Foo.One", "A.Tests.Foo.Two"]);
 
         _state.TestFilter = null;
         var full = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(full!.RunId, _state.ProjectCoverage[Project].RunId);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(full!.RunId);
         _state.TestFilter = "FullyQualifiedName~A.Tests.Foo.";
         var filtered = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(filtered!.RunId, _state.ProjectCoverage[Project].RunId);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(filtered!.RunId);
     }
 
     [Fact]
@@ -601,20 +642,20 @@ public sealed class OrchestratorBackfillTests : IDisposable
         _orchestrator.BackfillGranularity = null;
         await StartAsync();
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
         _runner.OnForegroundRun = () => File.WriteAllText(Path.Combine(_root, "Code.cs"), "class Code { int Value; }");
 
         var stale = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(ResultFreshness.Stale, stale!.Freshness);
-        Assert.Equal(TestRunStatus.Incomplete, stale.Status);
-        Assert.Equal(CoverageCollectionStatus.Unknown, _state.ProjectCoverage[Project].Status);
-        Assert.Contains("superseded", _state.ProjectCoverage[Project].Message, StringComparison.Ordinal);
+        (stale!.Freshness).ShouldBe(ResultFreshness.Stale);
+        (stale.Status).ShouldBe(TestRunStatus.Incomplete);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Unknown);
+        (_state.ProjectCoverage[Project].Message).Contains("superseded", StringComparison.Ordinal).ShouldBeTrue();
         _runner.OnForegroundRun = null;
         var fresh = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
-        Assert.Equal(ResultFreshness.Current, fresh!.Freshness);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(fresh.RunId, _state.ProjectCoverage[Project].RunId);
+        (fresh!.Freshness).ShouldBe(ResultFreshness.Current);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(fresh.RunId);
     }
 
     [Fact]
@@ -625,8 +666,8 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         await StartAsync();
 
-        Assert.Equal(ResultFreshness.Current, _state.LastRun!.Freshness);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
+        (_state.LastRun!.Freshness).ShouldBe(ResultFreshness.Current);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
     }
 
     [Fact]
@@ -639,9 +680,9 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(ResultFreshness.Current, run!.Freshness);
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
-        Assert.Equal(run.RunId, _state.ProjectCoverage[Project].RunId);
+        (run!.Freshness).ShouldBe(ResultFreshness.Current);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
+        (_state.ProjectCoverage[Project].RunId).ShouldBe(run.RunId);
     }
 
     [Fact]
@@ -664,10 +705,10 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-        Assert.Equal(run!.SourceBefore, run.SourceAfter);
-        Assert.Equal(CoverageCollectionStatus.Partial, _state.ProjectCoverage[Project].Status);
-        Assert.Contains("could not be verified", _state.ProjectCoverage[Project].Message, StringComparison.Ordinal);
-        Assert.Equal(processed, _processor.Processed.Count);
+        (run.SourceAfter).ShouldBe(run!.SourceBefore);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Partial);
+        (_state.ProjectCoverage[Project].Message).Contains("could not be verified", StringComparison.Ordinal).ShouldBeTrue();
+        (_processor.Processed.Count).ShouldBe(processed);
     }
 
     private string CreateProject()
@@ -684,12 +725,12 @@ public sealed class OrchestratorBackfillTests : IDisposable
         _orchestrator.BackfillGranularity = null;
         await StartAsync();
         await WaitForAsync(() => _state.ProjectCoverage.ContainsKey(Project));
-        Assert.Equal(CoverageCollectionStatus.Measured, _state.ProjectCoverage[Project].Status);
+        (_state.ProjectCoverage[Project].Status).ShouldBe(CoverageCollectionStatus.Measured);
 
         _orchestrator.ClearResults(_root);
 
-        Assert.Empty(_state.ProjectCoverage);
-        Assert.False(_state.HasCoverageData);
+        (_state.ProjectCoverage).ShouldBeEmpty();
+        (_state.HasCoverageData).ShouldBeFalse();
     }
 
     [Theory]
@@ -721,14 +762,12 @@ public sealed class OrchestratorBackfillTests : IDisposable
             _processor.OnProcess = () => sawReportDuringProcessing = File.Exists(reportPath);
             var run = await _orchestrator.RequestRunAsync().WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.Equal(hasReport, sawReportDuringProcessing);
-            Assert.False(Directory.Exists(results));
-            var attachment = Assert.Single(run!.Tests.SelectMany(test => test.Attachments));
-            Assert.True(attachment.Retained);
-            Assert.Equal("retained test attachment",
-                File.ReadAllText(_orchestrator.ArtifactStore.Resolve(attachment)!));
-            Assert.Equal(hasReport ? CoverageCollectionStatus.Measured : CoverageCollectionStatus.Unavailable,
-                _state.ProjectCoverage[Project].Status);
+            (sawReportDuringProcessing).ShouldBe(hasReport);
+            (Directory.Exists(results)).ShouldBeFalse();
+            var attachment = (run!.Tests.SelectMany(test => test.Attachments)).ShouldHaveSingleItem();
+            (attachment.Retained).ShouldBeTrue();
+            (File.ReadAllText(_orchestrator.ArtifactStore.Resolve(attachment)!)).ShouldBe("retained test attachment");
+            (_state.ProjectCoverage[Project].Status).ShouldBe(hasReport ? CoverageCollectionStatus.Measured : CoverageCollectionStatus.Unavailable);
         }
         finally
         {
@@ -754,11 +793,11 @@ public sealed class OrchestratorBackfillTests : IDisposable
             _runner.TemporaryDirectory = results;
             _runner.ThrowAfterProjectCompleted = true;
 
-            var error = await Assert.ThrowsAsync<IOException>(() => _orchestrator.RequestRunAsync());
+            var error = await (() => _orchestrator.RequestRunAsync()).ShouldThrowExactlyAsync<IOException>();
 
-            Assert.Contains("runner failed", error.Message, StringComparison.Ordinal);
-            Assert.False(Directory.Exists(results));
-            Assert.Equal(TestRunStatus.Faulted, _state.LastRun!.Status);
+            (error.Message).Contains("runner failed", StringComparison.Ordinal).ShouldBeTrue();
+            (Directory.Exists(results)).ShouldBeFalse();
+            (_state.LastRun!.Status).ShouldBe(TestRunStatus.Faulted);
         }
         finally
         {
@@ -778,12 +817,12 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         await StartAsync();
 
-        var duringProcessing = Assert.Single(observed);
-        Assert.True(duringProcessing.Publishing);
-        Assert.Equal(0, duringProcessing.Suites);
-        Assert.False(_state.IsPublishingResults);
-        Assert.Equal(duringProcessing.Version + 1, _state.ResultsVersion);
-        Assert.NotEmpty(_state.TestSuites);
+        var duringProcessing = (observed).ShouldHaveSingleItem();
+        (duringProcessing.Publishing).ShouldBeTrue();
+        (duringProcessing.Suites).ShouldBe(0);
+        (_state.IsPublishingResults).ShouldBeFalse();
+        (_state.ResultsVersion).ShouldBe(duringProcessing.Version + 1);
+        (_state.TestSuites).ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -800,11 +839,11 @@ public sealed class OrchestratorBackfillTests : IDisposable
 
         var tests = _orchestrator.GetCoveringTests(code)!;
 
-        Assert.Equal(["A.Tests.Bar.One", "A.Tests.Foo.One"], tests.Select(t => t.TestFqn));
-        Assert.Equal(("run", false), (tests[0].Granularity, tests[0].IsCurrent));
-        Assert.Equal(("class", true), (tests[1].Granularity, tests[1].IsCurrent));
-        Assert.Equal([new CoveredLineRange(1, 1)], tests[1].ExecutedLines);
-        Assert.Empty(_orchestrator.GetCoveringTests(Path.Combine(_root, "Other.cs"))!);
+        (tests.Select(t => t.TestFqn)).ShouldBe(["A.Tests.Bar.One", "A.Tests.Foo.One"]);
+        ((tests[0].Granularity, tests[0].IsCurrent)).ShouldBe(("run", false));
+        ((tests[1].Granularity, tests[1].IsCurrent)).ShouldBe(("class", true));
+        (tests[1].ExecutedLines).ShouldBe([new CoveredLineRange(1, 1)]);
+        (_orchestrator.GetCoveringTests(Path.Combine(_root, "Other.cs"))!).ShouldBeEmpty();
     }
 
     private sealed class ClassRunner : ITestRunnerService

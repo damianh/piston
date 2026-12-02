@@ -18,8 +18,8 @@ public sealed class CoveragePayloadTests
     public async Task ProbeRuntime_AttributesOverlappingAsyncTestsAndClassSetupAndRoundTripsBinary()
     {
         var runtimePath = CoveragePayloadReader.RuntimeAssemblyPath;
-        Assert.NotNull(runtimePath);
-        Assert.True(File.Exists(runtimePath));
+        (runtimePath).ShouldNotBeNull();
+        (File.Exists(runtimePath)).ShouldBeTrue();
 
         var alc = new AssemblyLoadContext("coverage-probe-test", isCollectible: true);
         try
@@ -40,7 +40,7 @@ public sealed class CoveragePayloadTests
             var slotA = (int)registerModule.Invoke(null, [mvidA.ToString("D"), 200, 4])!;
             var slotB = (int)registerModule.Invoke(null, [mvidB.ToString("D"), 8, 0])!;
             // Duplicate registration returns the same slot.
-            Assert.Equal(slotA, (int)registerModule.Invoke(null, [mvidA.ToString("D"), 200, 4])!);
+            ((int)registerModule.Invoke(null, [mvidA.ToString("D"), 200, 4])!).ShouldBe(slotA);
 
             // Unscoped module-init hit on point 0.
             var globalPtsA = (byte[])getPoints.Invoke(null, [slotA])!;
@@ -120,51 +120,51 @@ public sealed class CoveragePayloadTests
             buffer.Position = 0;
 
             var payload = CoveragePayloadReader.Read(buffer);
-            Assert.Equal(2, payload.Modules.Count);
-            Assert.Equal(mvidA, payload.Modules[0].Mvid);
-            Assert.Equal(mvidB, payload.Modules[1].Mvid);
+            (payload.Modules.Count).ShouldBe(2);
+            (payload.Modules[0].Mvid).ShouldBe(mvidA);
+            (payload.Modules[1].Mvid).ShouldBe(mvidB);
 
             // Global module A points union unscoped (0), class (1), First (10,11), and Second (20,21,50..179).
             var modA = payload.Modules[0];
-            Assert.True(modA.Points[0]);
-            Assert.True(modA.Points[1]);
-            Assert.True(modA.Points[10]);
-            Assert.True(modA.Points[11]);
-            Assert.True(modA.Points[20]);
-            Assert.True(modA.Points[21]);
-            Assert.True(modA.Points[120]);
-            Assert.False(modA.Points[2]);
-            Assert.True(modA.Branches[0]);
-            Assert.False(modA.Branches[1]);
-            Assert.True(modA.Branches[2]);
+            (modA.Points[0]).ShouldBeTrue();
+            (modA.Points[1]).ShouldBeTrue();
+            (modA.Points[10]).ShouldBeTrue();
+            (modA.Points[11]).ShouldBeTrue();
+            (modA.Points[20]).ShouldBeTrue();
+            (modA.Points[21]).ShouldBeTrue();
+            (modA.Points[120]).ShouldBeTrue();
+            (modA.Points[2]).ShouldBeFalse();
+            (modA.Branches[0]).ShouldBeTrue();
+            (modA.Branches[1]).ShouldBeFalse();
+            (modA.Branches[2]).ShouldBeTrue();
 
-            var classScope = Assert.Single(payload.Scopes, s => s.Kind == CoverageScopeKind.Class && s.UnitKey == "Sample.WidgetTests");
-            var classModA = Assert.Single(classScope.Modules, m => m.ModuleIndex == slotA);
-            Assert.True(classModA.Points[1]);
-            Assert.False(classModA.Points[10]);
+            var classScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Class && s.UnitKey == "Sample.WidgetTests").ShouldHaveSingleItem();
+            var classModA = (classScope.Modules).Where(m => m.ModuleIndex == slotA).ShouldHaveSingleItem();
+            (classModA.Points[1]).ShouldBeTrue();
+            (classModA.Points[10]).ShouldBeFalse();
             // Helper called inside First stayed in First's Test scope, not Class scope.
-            Assert.DoesNotContain(classScope.Modules, m => m.ModuleIndex == slotB);
+            (classScope.Modules).Any(m => m.ModuleIndex == slotB).ShouldBeFalse();
 
-            var firstScope = Assert.Single(payload.Scopes, s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Sample.WidgetTests.First");
-            var firstModA = Assert.Single(firstScope.Modules, m => m.ModuleIndex == slotA);
-            Assert.True(firstModA.Points[10]);
-            Assert.True(firstModA.Points[11]);
-            Assert.False(firstModA.Points[20]);
-            Assert.False(firstModA.Points[21]);
-            Assert.True(firstModA.Branches[0]);
-            Assert.False(firstModA.Branches[2]);
-            var firstModB = Assert.Single(firstScope.Modules, m => m.ModuleIndex == slotB);
-            Assert.True(firstModB.Points[3]);
+            var firstScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Sample.WidgetTests.First").ShouldHaveSingleItem();
+            var firstModA = (firstScope.Modules).Where(m => m.ModuleIndex == slotA).ShouldHaveSingleItem();
+            (firstModA.Points[10]).ShouldBeTrue();
+            (firstModA.Points[11]).ShouldBeTrue();
+            (firstModA.Points[20]).ShouldBeFalse();
+            (firstModA.Points[21]).ShouldBeFalse();
+            (firstModA.Branches[0]).ShouldBeTrue();
+            (firstModA.Branches[2]).ShouldBeFalse();
+            var firstModB = (firstScope.Modules).Where(m => m.ModuleIndex == slotB).ShouldHaveSingleItem();
+            (firstModB.Points[3]).ShouldBeTrue();
 
-            var secondScope = Assert.Single(payload.Scopes, s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Sample.WidgetTests.Second");
-            var secondModA = Assert.Single(secondScope.Modules, m => m.ModuleIndex == slotA);
-            Assert.True(secondModA.Points[20]);
-            Assert.True(secondModA.Points[21]);
-            Assert.True(secondModA.Points[120]);
-            Assert.False(secondModA.Points[10]);
-            Assert.False(secondModA.Points[11]);
-            Assert.True(secondModA.Branches[2]);
-            Assert.False(secondModA.Branches[0]);
+            var secondScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Sample.WidgetTests.Second").ShouldHaveSingleItem();
+            var secondModA = (secondScope.Modules).Where(m => m.ModuleIndex == slotA).ShouldHaveSingleItem();
+            (secondModA.Points[20]).ShouldBeTrue();
+            (secondModA.Points[21]).ShouldBeTrue();
+            (secondModA.Points[120]).ShouldBeTrue();
+            (secondModA.Points[10]).ShouldBeFalse();
+            (secondModA.Points[11]).ShouldBeFalse();
+            (secondModA.Branches[2]).ShouldBeTrue();
+            (secondModA.Branches[0]).ShouldBeFalse();
         }
         finally
         {
@@ -176,14 +176,14 @@ public sealed class CoveragePayloadTests
     public void Read_InvalidHeader_ThrowsInvalidDataException()
     {
         using var stream = new MemoryStream([1, 2, 3, 4]);
-        _ = Assert.Throws<InvalidDataException>(() => CoveragePayloadReader.Read(stream));
+        _ = (() => CoveragePayloadReader.Read(stream)).ShouldThrowExactly<InvalidDataException>();
     }
 
     [Fact]
     public async Task WriteSnapshot_ConcurrentMutatorOnLiveScopeBuffers_ProducesValidBinaryPayload()
     {
         var runtimePath = CoveragePayloadReader.RuntimeAssemblyPath;
-        Assert.NotNull(runtimePath);
+        (runtimePath).ShouldNotBeNull();
 
         var alc = new AssemblyLoadContext("coverage-probe-race-test", isCollectible: true);
         try
@@ -240,8 +240,8 @@ public sealed class CoveragePayloadTests
                     _ = writeSnapshot.Invoke(null, [buffer]);
                     buffer.Position = 0;
                     var payload = CoveragePayloadReader.Read(buffer);
-                    _ = Assert.Single(payload.Modules);
-                    Assert.Equal(buffer.Length, buffer.Position);
+                    _ = (payload.Modules).ShouldHaveSingleItem();
+                    (buffer.Position).ShouldBe(buffer.Length);
                 }
             }
             finally
@@ -296,10 +296,10 @@ public sealed class CoveragePayloadTests
                 IsFiltered = false,
                 ProjectRunComplete = true,
             };
-            var skippedRec = Assert.Single(ShadowCoverageBundle.BuildScopedRecordings(
-                1, withSkipped, ImpactGranularity.Class, bundles, tempDir, startedUtc, new(), new HashSet<string>()));
-            Assert.True(skippedRec.Merge);
-            Assert.Null(skippedRec.TestResultKeys);
+            var skippedRec = (ShadowCoverageBundle.BuildScopedRecordings(
+                1, withSkipped, ImpactGranularity.Class, bundles, tempDir, startedUtc, new(), new HashSet<string>())).ShouldHaveSingleItem();
+            (skippedRec.Merge).ShouldBeTrue();
+            (skippedRec.TestResultKeys).ShouldBeNull();
 
             // 2. Crashed / incomplete project run => even matching test unit is incomplete.
             var crashed = new CoverageRunUnit("Tests.csproj", "run", [bundlePath], [passed.FullyQualifiedName], Merge: false)
@@ -309,10 +309,10 @@ public sealed class CoveragePayloadTests
                 IsFiltered = false,
                 ProjectRunComplete = false,
             };
-            var crashedRec = Assert.Single(ShadowCoverageBundle.BuildScopedRecordings(
-                1, crashed, ImpactGranularity.Test, bundles, tempDir, startedUtc, new(), new HashSet<string>()));
-            Assert.True(crashedRec.Merge);
-            Assert.Null(crashedRec.TestResultKeys);
+            var crashedRec = (ShadowCoverageBundle.BuildScopedRecordings(
+                1, crashed, ImpactGranularity.Test, bundles, tempDir, startedUtc, new(), new HashSet<string>())).ShouldHaveSingleItem();
+            (crashedRec.Merge).ShouldBeTrue();
+            (crashedRec.TestResultKeys).ShouldBeNull();
 
             // 3. Cold filtered run (empty KnownProjectResults) => incomplete.
             var coldFiltered = new CoverageRunUnit("Tests.csproj", "run", [bundlePath], [passed.FullyQualifiedName], Merge: true)
@@ -322,10 +322,10 @@ public sealed class CoveragePayloadTests
                 IsFiltered = true,
                 ProjectRunComplete = true,
             };
-            var coldRec = Assert.Single(ShadowCoverageBundle.BuildScopedRecordings(
-                1, coldFiltered, ImpactGranularity.Class, bundles, tempDir, startedUtc, new(), new HashSet<string>()));
-            Assert.True(coldRec.Merge);
-            Assert.Null(coldRec.TestResultKeys);
+            var coldRec = (ShadowCoverageBundle.BuildScopedRecordings(
+                1, coldFiltered, ImpactGranularity.Class, bundles, tempDir, startedUtc, new(), new HashSet<string>())).ShouldHaveSingleItem();
+            (coldRec.Merge).ShouldBeTrue();
+            (coldRec.TestResultKeys).ShouldBeNull();
 
             // 4. Clean complete run => Merge = false, TestResultKeys populated.
             var clean = new CoverageRunUnit("Tests.csproj", "run", [bundlePath], [passed.FullyQualifiedName], Merge: false)
@@ -335,10 +335,10 @@ public sealed class CoveragePayloadTests
                 IsFiltered = false,
                 ProjectRunComplete = true,
             };
-            var cleanRec = Assert.Single(ShadowCoverageBundle.BuildScopedRecordings(
-                1, clean, ImpactGranularity.Test, bundles, tempDir, startedUtc, new(), new HashSet<string>()));
-            Assert.False(cleanRec.Merge);
-            Assert.Equal([passed.ResultKey], cleanRec.TestResultKeys);
+            var cleanRec = (ShadowCoverageBundle.BuildScopedRecordings(
+                1, clean, ImpactGranularity.Test, bundles, tempDir, startedUtc, new(), new HashSet<string>())).ShouldHaveSingleItem();
+            (cleanRec.Merge).ShouldBeFalse();
+            (cleanRec.TestResultKeys).ShouldBe([passed.ResultKey]);
         }
         finally
         {
@@ -402,25 +402,25 @@ public sealed class CoveragePayloadTests
                 1, unit, ImpactGranularity.Test, bundles, tempDir, startedUtc, new(), new HashSet<string>());
 
             // Unwrapped test must NOT emit a finer recording (retains conservative run-level selection).
-            Assert.Equal(2, testRecordings.Count);
-            Assert.DoesNotContain(testRecordings, r => r.UnitKey == "Tests.ExternalDerived.Inherited");
+            (testRecordings.Count).ShouldBe(2);
+            (testRecordings).Any(r => r.UnitKey == "Tests.ExternalDerived.Inherited").ShouldBeFalse();
 
             // Both wrapped tests inherit the unscoped SharedInit hit (line 4).
-            var recA = Assert.Single(testRecordings, r => r.UnitKey == "Tests.Suite.WrappedA");
-            var spansA = Assert.Single(recA.Files).Spans;
-            Assert.Contains(spansA, s => s.Start <= 4 && s.End >= 4);
-            Assert.Contains(spansA, s => s.Start <= 5 && s.End >= 5);
+            var recA = (testRecordings).Where(r => r.UnitKey == "Tests.Suite.WrappedA").ShouldHaveSingleItem();
+            var spansA = (recA.Files).ShouldHaveSingleItem().Spans;
+            (spansA).Any(s => s.Start <= 4 && s.End >= 4).ShouldBeTrue();
+            (spansA).Any(s => s.Start <= 5 && s.End >= 5).ShouldBeTrue();
 
-            var recZero = Assert.Single(testRecordings, r => r.UnitKey == "Tests.Suite.WrappedZeroHits");
-            var spansZero = Assert.Single(recZero.Files).Spans;
-            Assert.Contains(spansZero, s => s.Start <= 4 && s.End >= 4);
-            Assert.DoesNotContain(spansZero, s => s.Start <= 5 && s.End >= 5);
+            var recZero = (testRecordings).Where(r => r.UnitKey == "Tests.Suite.WrappedZeroHits").ShouldHaveSingleItem();
+            var spansZero = (recZero.Files).ShouldHaveSingleItem().Spans;
+            (spansZero).Any(s => s.Start <= 4 && s.End >= 4).ShouldBeTrue();
+            (spansZero).Any(s => s.Start <= 5 && s.End >= 5).ShouldBeFalse();
 
             // At class granularity, the class containing the unwrapped test is skipped while Tests.Suite is emitted.
             var classRecordings = ShadowCoverageBundle.BuildScopedRecordings(
                 1, unit, ImpactGranularity.Class, bundles, tempDir, startedUtc, new(), new HashSet<string>());
-            var suiteRec = Assert.Single(classRecordings);
-            Assert.Equal("Tests.Suite", suiteRec.UnitKey);
+            var suiteRec = (classRecordings).ShouldHaveSingleItem();
+            (suiteRec.UnitKey).ShouldBe("Tests.Suite");
         }
         finally
         {
@@ -432,7 +432,7 @@ public sealed class CoveragePayloadTests
     public void WriteSnapshot_EmitsUnscopedAndZeroHitEnteredScopes()
     {
         var runtimePath = CoveragePayloadReader.RuntimeAssemblyPath;
-        Assert.NotNull(runtimePath);
+        (runtimePath).ShouldNotBeNull();
 
         var alc = new AssemblyLoadContext("coverage-probe-unscoped-test", isCollectible: true);
         try
@@ -473,13 +473,13 @@ public sealed class CoveragePayloadTests
             buffer.Position = 0;
 
             var payload = CoveragePayloadReader.Read(buffer);
-            var unscoped = Assert.Single(payload.Scopes, s => s.Kind == CoverageScopeKind.Unscoped);
-            var unscopedMod = Assert.Single(unscoped.Modules, m => m.ModuleIndex == slot);
-            Assert.True(unscopedMod.Points[0]);
-            Assert.False(unscopedMod.Points[1]);
+            var unscoped = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Unscoped).ShouldHaveSingleItem();
+            var unscopedMod = (unscoped.Modules).Where(m => m.ModuleIndex == slot).ShouldHaveSingleItem();
+            (unscopedMod.Points[0]).ShouldBeTrue();
+            (unscopedMod.Points[1]).ShouldBeFalse();
 
-            var zeroScope = Assert.Single(payload.Scopes, s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Tests.Suite.ZeroHits");
-            Assert.Empty(zeroScope.Modules);
+            var zeroScope = (payload.Scopes).Where(s => s.Kind == CoverageScopeKind.Test && s.UnitKey == "Tests.Suite.ZeroHits").ShouldHaveSingleItem();
+            (zeroScope.Modules).ShouldBeEmpty();
         }
         finally
         {

@@ -22,7 +22,7 @@ public sealed class PipeSecurityHelperTests
 
         var result = PipeSecurityHelper.CreateCurrentUserOnly();
 
-        Assert.Null(result);
+        (result).ShouldBeNull();
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class PipeSecurityHelperTests
 
         var result = PipeSecurityHelper.CreateCurrentUserOnly();
 
-        Assert.NotNull(result);
+        (result).ShouldNotBeNull();
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class PipeSecurityHelperTests
         var currentUser = WindowsIdentity.GetCurrent().User!;
         var security = PipeSecurityHelper.CreateCurrentUserOnly();
 
-        Assert.NotNull(security);
+        (security).ShouldNotBeNull();
 
         var rules = security.GetAccessRules(includeExplicit: true, includeInherited: false, targetType: typeof(SecurityIdentifier));
         var userAllowRule = rules
@@ -61,7 +61,7 @@ public sealed class PipeSecurityHelperTests
                 r.AccessControlType == AccessControlType.Allow &&
                 r.PipeAccessRights.HasFlag(PipeAccessRights.FullControl));
 
-        Assert.NotNull(userAllowRule);
+        (userAllowRule).ShouldNotBeNull();
     }
 
     [Fact]
@@ -76,13 +76,13 @@ public sealed class PipeSecurityHelperTests
         var currentUser = WindowsIdentity.GetCurrent().User!;
         var security = PipeSecurityHelper.CreateCurrentUserOnly();
 
-        Assert.NotNull(security);
+        (security).ShouldNotBeNull();
 
         // Only the current user rule should be present — no other allow rules
         var rules = security.GetAccessRules(includeExplicit: true, includeInherited: false, targetType: typeof(SecurityIdentifier));
         var allowRules = rules.Cast<PipeAccessRule>().Where(r => r.AccessControlType == AccessControlType.Allow).ToList();
 
-        _ = Assert.Single(allowRules);
-        Assert.Equal(currentUser, allowRules[0].IdentityReference);
+        _ = (allowRules).ShouldHaveSingleItem();
+        (allowRules[0].IdentityReference).ShouldBe(currentUser);
     }
 }

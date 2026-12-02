@@ -36,7 +36,7 @@ public sealed class ExecutionConfigurationTests : IDisposable
         File.SetAttributes(path, FileAttributes.ReadOnly);
         try
         {
-            _ = Assert.Throws<UnauthorizedAccessException>(() => ExclusiveFileLock.TryAcquire(path, FileMode.Open));
+            _ = (() => ExclusiveFileLock.TryAcquire(path, FileMode.Open)).ShouldThrowExactly<UnauthorizedAccessException>();
         }
         finally
         {
@@ -64,12 +64,12 @@ public sealed class ExecutionConfigurationTests : IDisposable
 
         foreach (var path in paths)
         {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(path));
+            (File.GetUnixFileMode(path)).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 
     [Fact]
-    public void Directory_RelativePath_IsRejected() => _ = Assert.Throws<ExecutionCoordinationException>(() => new ExecutionCoordinationDirectory("relative/dir"));
+    public void Directory_RelativePath_IsRejected() => _ = (() => new ExecutionCoordinationDirectory("relative/dir")).ShouldThrowExactly<ExecutionCoordinationException>();
 
     [Fact]
     public void ResolveDefault_UsesAbsoluteEnvironmentOverride()
@@ -77,30 +77,29 @@ public sealed class ExecutionConfigurationTests : IDisposable
         var dir = ExecutionCoordinationDirectory.ResolveDefault(
             name => name == ExecutionCoordinationDirectory.EnvironmentVariable ? _root : null,
             () => throw new InvalidOperationException("must not be used"));
-        Assert.Equal(Path.GetFullPath(_root), dir.BaseDirectory);
+        (dir.BaseDirectory).ShouldBe(Path.GetFullPath(_root));
     }
 
     [Fact]
     public void ResolveDefault_RelativeEnvironmentOverride_IsExplicitError()
     {
-        var ex = Assert.Throws<ExecutionCoordinationException>(() => ExecutionCoordinationDirectory.ResolveDefault(
-            _ => "relative", () => _root));
-        Assert.Contains(ExecutionCoordinationDirectory.EnvironmentVariable, ex.Message, StringComparison.Ordinal);
+        var ex = (() => ExecutionCoordinationDirectory.ResolveDefault(
+            _ => "relative", () => _root)).ShouldThrowExactly<ExecutionCoordinationException>();
+        (ex.Message).Contains(ExecutionCoordinationDirectory.EnvironmentVariable, StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
     public void ResolveDefault_UsesPerUserLocalApplicationData()
     {
         var dir = ExecutionCoordinationDirectory.ResolveDefault(_ => null, () => _root);
-        Assert.Equal(Path.Combine(_root, "Piston", "execution"), dir.BaseDirectory);
+        (dir.BaseDirectory).ShouldBe(Path.Combine(_root, "Piston", "execution"));
     }
 
     [Fact]
     public void ResolveDefault_WithoutLocalApplicationData_IsExplicitError()
     {
-        var ex = Assert.Throws<ExecutionCoordinationException>(
-            () => ExecutionCoordinationDirectory.ResolveDefault(_ => null, () => ""));
-        Assert.Contains(ExecutionCoordinationDirectory.EnvironmentVariable, ex.Message, StringComparison.Ordinal);
+        var ex = (() => ExecutionCoordinationDirectory.ResolveDefault(_ => null, () => "")).ShouldThrowExactly<ExecutionCoordinationException>();
+        (ex.Message).Contains(ExecutionCoordinationDirectory.EnvironmentVariable, StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -110,15 +109,15 @@ public sealed class ExecutionConfigurationTests : IDisposable
         dir.EnsureReady();
         dir.EnsureReady();
 
-        Assert.True(Directory.Exists(dir.ResourceQueueDirectory));
-        Assert.True(Directory.Exists(dir.ResourceLeasesDirectory));
-        Assert.True(Directory.Exists(dir.OwnersDirectory));
-        Assert.Empty(Directory.GetFiles(dir.StateDirectory, "lock-probe-*"));
+        (Directory.Exists(dir.ResourceQueueDirectory)).ShouldBeTrue();
+        (Directory.Exists(dir.ResourceLeasesDirectory)).ShouldBeTrue();
+        (Directory.Exists(dir.OwnersDirectory)).ShouldBeTrue();
+        (Directory.GetFiles(dir.StateDirectory, "lock-probe-*")).ShouldBeEmpty();
         if (!OperatingSystem.IsWindows())
         {
             var expected = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
-            Assert.Equal(expected, File.GetUnixFileMode(dir.BaseDirectory));
-            Assert.Equal(expected, File.GetUnixFileMode(dir.ResourceQueueDirectory));
+            (File.GetUnixFileMode(dir.BaseDirectory)).ShouldBe(expected);
+            (File.GetUnixFileMode(dir.ResourceQueueDirectory)).ShouldBe(expected);
         }
     }
 
@@ -137,16 +136,16 @@ public sealed class ExecutionConfigurationTests : IDisposable
 
         var line = probe.WaitForLine("OK", "ERROR");
 
-        Assert.StartsWith("ERROR", line, StringComparison.Ordinal);
-        Assert.Contains("not enforced", line, StringComparison.Ordinal);
-        Assert.Equal(2, probe.WaitForExit());
+        (line).StartsWith("ERROR", StringComparison.Ordinal).ShouldBeTrue();
+        (line).Contains("not enforced", StringComparison.Ordinal).ShouldBeTrue();
+        (probe.WaitForExit()).ShouldBe(2);
     }
 
     [Fact]
     public void EnsureReady_SucceedsInAnotherProcess_WithLockingEnabled()
     {
         using var probe = LeaseHolderProcess.Start("probe", Path.Combine(_root, "coordination"));
-        Assert.Equal("OK", probe.WaitForLine("OK", "ERROR"));
-        Assert.Equal(0, probe.WaitForExit());
+        (probe.WaitForLine("OK", "ERROR")).ShouldBe("OK");
+        (probe.WaitForExit()).ShouldBe(0);
     }
 }

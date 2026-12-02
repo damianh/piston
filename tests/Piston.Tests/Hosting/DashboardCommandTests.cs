@@ -36,13 +36,13 @@ public sealed class DashboardCommandTests
             var output = process.StandardOutput.ReadToEndAsync(_ct);
             var error = process.StandardError.ReadToEndAsync(_ct);
             await process.WaitForExitAsync(_ct).WaitAsync(TimeSpan.FromSeconds(15), _ct);
-            Assert.Equal(0, process.ExitCode);
-            Assert.Empty(await error);
+            (process.ExitCode).ShouldBe(0);
+            (await error).ShouldBeEmpty();
             using var document = JsonDocument.Parse(await output);
-            Assert.Equal("disconnected", document.RootElement.GetProperty("state").GetString());
-            Assert.False(document.RootElement.TryGetProperty("url", out _));
-            Assert.False(Directory.Exists(Path.Combine(root, ".piston")));
-            Assert.False(Directory.Exists(Path.Combine(root, "coordination")));
+            (document.RootElement.GetProperty("state").GetString()).ShouldBe("disconnected");
+            (document.RootElement.TryGetProperty("url", out _)).ShouldBeFalse();
+            (Directory.Exists(Path.Combine(root, ".piston"))).ShouldBeFalse();
+            (Directory.Exists(Path.Combine(root, "coordination"))).ShouldBeFalse();
         }
         finally
         {
@@ -85,8 +85,8 @@ public sealed class DashboardCommandTests
                     process.StandardInput.BaseStream, process.StandardOutput.BaseStream), cancellationToken: _ct)
                     .WaitAsync(TimeSpan.FromSeconds(30), _ct);
                 var endpoint = DashboardDiscovery.Inspect(root, new ExecutionCoordinationDirectory(coordination));
-                Assert.Equal("connected", endpoint.State);
-                Assert.StartsWith("http://127.0.0.1:", endpoint.Url);
+                (endpoint.State).ShouldBe("connected");
+                (endpoint.Url).ShouldStartsWith("http://127.0.0.1:");
             }
             finally
             {
@@ -104,12 +104,12 @@ public sealed class DashboardCommandTests
                     }
                 }
             }
-            Assert.Equal(0, process.ExitCode);
+            (process.ExitCode).ShouldBe(0);
             var stderr = await error;
             if (!configured)
             {
-                Assert.Contains("dashboard: false", stderr);
-                Assert.Contains("always enabled", stderr);
+                (stderr).ShouldContain("dashboard: false");
+                (stderr).ShouldContain("always enabled");
             }
         }
         finally

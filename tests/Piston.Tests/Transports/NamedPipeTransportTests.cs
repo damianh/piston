@@ -13,7 +13,7 @@ public sealed class NamedPipeTransportTests
 
     [Fact]
     public void UnixServerOptionsRequireCurrentUser() =>
-        Assert.True(NamedPipeServerTransport.UnixPipeOptions.HasFlag(System.IO.Pipes.PipeOptions.CurrentUserOnly));
+        (NamedPipeServerTransport.UnixPipeOptions.HasFlag(System.IO.Pipes.PipeOptions.CurrentUserOnly)).ShouldBeTrue();
 
     private static string UniquePipeName() =>
         $"piston-test-{Guid.NewGuid():N}";
@@ -32,7 +32,7 @@ public sealed class NamedPipeTransportTests
         await client.ConnectAsync(cts.Token);
         var serverStream = await acceptTask;
 
-        Assert.NotNull(serverStream);
+        (serverStream).ShouldNotBeNull();
 
         serverStream.Dispose();
         await client.DisposeAsync();
@@ -62,8 +62,8 @@ public sealed class NamedPipeTransportTests
 
         var received = await receiveTask;
 
-        _ = Assert.NotNull(received);
-        Assert.Equal(message, received!.Value.ToArray());
+        _ = (received).ShouldNotBeNull();
+        (received!.Value.ToArray()).ShouldBe(message);
 
         serverStream.Dispose();
         await client.DisposeAsync();
@@ -92,7 +92,7 @@ public sealed class NamedPipeTransportTests
         await Task.WhenAll(writeTask, receiveTask);
 
         var received = await receiveTask;
-        Assert.Equal(message, received.ToArray());
+        (received.ToArray()).ShouldBe(message);
 
         serverStream.Dispose();
         await client.DisposeAsync();
@@ -116,16 +116,16 @@ public sealed class NamedPipeTransportTests
         var write = stream.WriteAsync(frames, cts.Token).AsTask();
         var read = client.ReceiveAsync(cts.Token);
         await Task.WhenAll(write, read);
-        Assert.Equal(first, System.Text.Encoding.UTF8.GetString((await read).Span));
+        (System.Text.Encoding.UTF8.GetString((await read).Span)).ShouldBe(first);
 
         var ack = System.Text.Encoding.UTF8.GetBytes("{\"ack\":1}");
         var send = client.SendAsync(ack, cts.Token);
         var receive = MessageFramer.ReadMessageAsync(stream, cts.Token);
         await Task.WhenAll(send, receive);
-        Assert.Equal(ack, (await receive)!.Value.ToArray());
+        ((await receive)!.Value.ToArray()).ShouldBe(ack);
 
-        Assert.Equal("{\"seq\":2}", System.Text.Encoding.UTF8.GetString((await client.ReceiveAsync(cts.Token)).Span));
-        Assert.Equal("{\"seq\":3}", System.Text.Encoding.UTF8.GetString((await client.ReceiveAsync(cts.Token)).Span));
+        (System.Text.Encoding.UTF8.GetString((await client.ReceiveAsync(cts.Token)).Span)).ShouldBe("{\"seq\":2}");
+        (System.Text.Encoding.UTF8.GetString((await client.ReceiveAsync(cts.Token)).Span)).ShouldBe("{\"seq\":3}");
     }
 
     // ── Client disconnects — server read returns null ─────────────────────────
@@ -146,7 +146,7 @@ public sealed class NamedPipeTransportTests
             var receive = client.ReceiveAsync(cts.Token);
 
             stream.Dispose();
-            _ = await Assert.ThrowsAsync<IOException>(() => receive);
+            _ = await (() => receive).ShouldThrowExactlyAsync<IOException>();
             await client.DisposeAsync();
             await client.DisposeAsync();
         }
@@ -160,7 +160,7 @@ public sealed class NamedPipeTransportTests
         var read = client.ReceiveAsync(cts.Token);
         await Task.WhenAll(write, read);
 
-        Assert.Equal(message, (await read).ToArray());
+        ((await read).ToArray()).ShouldBe(message);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class NamedPipeTransportTests
         await client.DisposeAsync();
 
         var result = await MessageFramer.ReadMessageAsync(serverStream, cts.Token);
-        Assert.Null(result);
+        (result).ShouldBeNull();
 
         serverStream.Dispose();
         await server.DisposeAsync();
@@ -193,8 +193,7 @@ public sealed class NamedPipeTransportTests
         var client = new NamedPipeClientTransport("piston-nonexistent-pipe-xyz");
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(
-            () => client.ConnectAsync(cts.Token));
+        _ = await (() => client.ConnectAsync(cts.Token)).ShouldThrowAsync<Exception>();
 
         await client.DisposeAsync();
     }
@@ -232,8 +231,8 @@ public sealed class NamedPipeTransportTests
 
         await acceptTask;
 
-        Assert.Equal(2, streams.Count);
-        Assert.NotSame(streams[0], streams[1]);
+        (streams.Count).ShouldBe(2);
+        (streams[1]).ShouldNotBeSameAs(streams[0]);
 
         foreach (var s in streams)
         {
@@ -253,9 +252,9 @@ public sealed class NamedPipeTransportTests
         var name1 = NamedPipeListener.GeneratePipeName("/repo/my-solution.slnx");
         var name2 = NamedPipeListener.GeneratePipeName("/repo/my-solution.slnx");
 
-        Assert.Equal(name1, name2);
-        Assert.StartsWith("piston-", name1);
-        Assert.Equal(15, name1.Length); // "piston-" + 8 hex chars
+        (name2).ShouldBe(name1);
+        (name1).ShouldStartsWith("piston-");
+        (name1.Length).ShouldBe(15); // "piston-" + 8 hex chars
     }
 
     [Fact]
@@ -264,7 +263,7 @@ public sealed class NamedPipeTransportTests
         var name1 = NamedPipeListener.GeneratePipeName("/repo/solution-a.slnx");
         var name2 = NamedPipeListener.GeneratePipeName("/repo/solution-b.slnx");
 
-        Assert.NotEqual(name1, name2);
+        (name2).ShouldNotBe(name1);
     }
 
     // ── ACL-hardened pipe: same user can connect ──────────────────────────────
@@ -292,7 +291,7 @@ public sealed class NamedPipeTransportTests
         await client.ConnectAsync(cts.Token);
         var serverStream = await acceptTask;
 
-        Assert.NotNull(serverStream);
+        (serverStream).ShouldNotBeNull();
 
         serverStream.Dispose();
         await client.DisposeAsync();

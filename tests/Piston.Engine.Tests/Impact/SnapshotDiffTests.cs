@@ -12,15 +12,15 @@ public sealed class SnapshotDiffTests
 
     [Fact]
     public void Compute_IdenticalContent_ReturnsNull() =>
-        Assert.Null(SnapshotDiff.Compute(Lines("a\nb\nc"), Lines("a\nb\nc")));
+        (SnapshotDiff.Compute(Lines("a\nb\nc"), Lines("a\nb\nc"))).ShouldBeNull();
 
     [Fact]
     public void Compute_ReplacedLine_ReportsItsRange()
     {
         var diff = SnapshotDiff.Compute(Lines("a\nb\nc\nd"), Lines("a\nB\nC\nd"))!.Value;
 
-        Assert.Equal(new SnapshotDiff(1, 2, 2), diff);
-        Assert.Equal(new LineSpan(2, 3), diff.OldRange);
+        (diff).ShouldBe(new SnapshotDiff(1, 2, 2));
+        (diff.OldRange).ShouldBe(new LineSpan(2, 3));
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public sealed class SnapshotDiffTests
     {
         var diff = SnapshotDiff.Compute(Lines("a\nb\nc"), Lines("a\nb\nx\ny\nc"))!.Value;
 
-        Assert.Equal(new SnapshotDiff(2, 0, 2), diff);
-        Assert.Equal(new LineSpan(2, 3), diff.OldRange);
+        (diff).ShouldBe(new SnapshotDiff(2, 0, 2));
+        (diff.OldRange).ShouldBe(new LineSpan(2, 3));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class SnapshotDiffTests
     {
         var diff = SnapshotDiff.Compute(Lines("a\nb"), Lines("x\na\nb"))!.Value;
 
-        Assert.Equal(new LineSpan(1, 1), diff.OldRange);
+        (diff.OldRange).ShouldBe(new LineSpan(1, 1));
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class SnapshotDiffTests
     {
         var diff = SnapshotDiff.Compute(Lines("a\nb\nc\nd"), Lines("a\nd"))!.Value;
 
-        Assert.Equal(new SnapshotDiff(1, 2, 0), diff);
-        Assert.Equal(new LineSpan(2, 3), diff.OldRange);
+        (diff).ShouldBe(new SnapshotDiff(1, 2, 0));
+        (diff.OldRange).ShouldBe(new LineSpan(2, 3));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class SnapshotDiffTests
     {
         var diff = SnapshotDiff.Compute(Lines("a\na"), Lines("a\na\na"))!.Value;
 
-        Assert.Equal(new SnapshotDiff(2, 0, 1), diff);
+        (diff).ShouldBe(new SnapshotDiff(2, 0, 1));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class SnapshotDiffTests
         const string original = "class C\n{\n    void M() { int x = 1; }\n}";
         const string edited = "class C\n{\n    // a comment\n\n    void M(){int x=1;}\n}";
 
-        Assert.Null(SnapshotDiff.ComputeCodeRange(original, edited));
+        (SnapshotDiff.ComputeCodeRange(original, edited)).ShouldBeNull();
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SnapshotDiffTests
         const string original = "class C\n{\n    void M() { int x = 1; }\n}";
         const string edited = "class C\n{\n    void M() { int x = 2; }\n}";
 
-        Assert.Equal(new LineSpan(3, 3), SnapshotDiff.ComputeCodeRange(original, edited));
+        (SnapshotDiff.ComputeCodeRange(original, edited)).ShouldBe(new LineSpan(3, 3));
     }
 
     [Fact]
@@ -81,12 +81,12 @@ public sealed class SnapshotDiffTests
         const string original = "#if DEBUG\nclass C {}\n#endif";
         const string edited = "#if RELEASE\nclass C {}\n#endif";
 
-        Assert.True(SnapshotDiff.ComputeCodeRange(original, edited) is not null);
+        (SnapshotDiff.ComputeCodeRange(original, edited) is not null).ShouldBeTrue();
     }
 
     [Fact]
     public void ComputeCodeRange_SkippedInvalidTokensRemainSignificant() =>
-        _ = Assert.NotNull(SnapshotDiff.ComputeCodeRange("class C { int x = 1 2; }", "class C { int x = 1 3; }"));
+        _ = (SnapshotDiff.ComputeCodeRange("class C { int x = 1 2; }", "class C { int x = 1 3; }")).ShouldNotBeNull();
 
     [Fact]
     public void Remap_KeepsSpansBeforeAndShiftsSpansAfterTheChange()
@@ -95,7 +95,7 @@ public sealed class SnapshotDiffTests
 
         var spans = diff.Remap([new(1, 5), new(20, 25)]);
 
-        Assert.Equal([new(1, 5), new(23, 28)], spans);
+        (spans).ShouldBe([new(1, 5), new(23, 28)]);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class SnapshotDiffTests
 
         var spans = diff.Remap([new(8, 14)]);
 
-        Assert.Equal([new(8, 17)], spans);
+        (spans).ShouldBe([new(8, 17)]);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class SnapshotDiffTests
 
         var spans = diff.Remap([new(3, 7)]);
 
-        Assert.Equal([new(3, 10)], spans);
+        (spans).ShouldBe([new(3, 10)]);
     }
 
     [Fact]
@@ -125,6 +125,6 @@ public sealed class SnapshotDiffTests
 
         var spans = diff.Remap([new(5, 7), new(10, 12)]);
 
-        Assert.Equal([new(5, 5), new(7, 9)], spans);
+        (spans).ShouldBe([new(5, 5), new(7, 9)]);
     }
 }

@@ -17,27 +17,26 @@ public sealed class TestRetriesTests
     [Fact]
     public void DescribesHowARetriedTestEnded()
     {
-        Assert.Null(TestRetries.Describe(Result(TestStatusDto.Passed)));
-        Assert.Equal("Passed on attempt 2 after 1 failure", TestRetries.Describe(Result(TestStatusDto.Passed, Attempt(TestStatusDto.Failed))));
-        Assert.Equal("Passed on attempt 3 after 2 failures",
-            TestRetries.Describe(Result(TestStatusDto.Passed, Attempt(TestStatusDto.Failed), Attempt(TestStatusDto.Failed))));
-        Assert.Equal("Failed all 2 attempts", TestRetries.Describe(Result(TestStatusDto.Failed, Attempt(TestStatusDto.Failed))));
+        (TestRetries.Describe(Result(TestStatusDto.Passed))).ShouldBeNull();
+        (TestRetries.Describe(Result(TestStatusDto.Passed, Attempt(TestStatusDto.Failed)))).ShouldBe("Passed on attempt 2 after 1 failure");
+        (TestRetries.Describe(Result(TestStatusDto.Passed, Attempt(TestStatusDto.Failed), Attempt(TestStatusDto.Failed)))).ShouldBe("Passed on attempt 3 after 2 failures");
+        (TestRetries.Describe(Result(TestStatusDto.Failed, Attempt(TestStatusDto.Failed)))).ShouldBe("Failed all 2 attempts");
     }
 
     [Fact]
     public void DescribesStoredRetries()
     {
-        Assert.Null(TestRetries.Describe(new StoredTestResultDto("P", "A.B", "Passed", 1, null, null)));
-        Assert.Equal("Passed on attempt 2 after 1 failure", TestRetries.Describe(
-            new StoredTestResultDto("P", "A.B", "Passed", 1, null, null, [new StoredAttemptDto("Failed", 1, "boom")])));
+        (TestRetries.Describe(new StoredTestResultDto("P", "A.B", "Passed", 1, null, null))).ShouldBeNull();
+        (TestRetries.Describe(
+            new StoredTestResultDto("P", "A.B", "Passed", 1, null, null, [new StoredAttemptDto("Failed", 1, "boom")]))).ShouldBe("Passed on attempt 2 after 1 failure");
     }
 
     [Fact]
     public void FirstLineFallsBackToStatus()
     {
-        Assert.Equal("boom", TestRetries.FirstLine("boom\r\nat X()", "Failed"));
-        Assert.Equal("Failed", TestRetries.FirstLine(null, "Failed"));
-        Assert.Equal("Failed", TestRetries.FirstLine("  ", "Failed"));
+        (TestRetries.FirstLine("boom\r\nat X()", "Failed")).ShouldBe("boom");
+        (TestRetries.FirstLine(null, "Failed")).ShouldBe("Failed");
+        (TestRetries.FirstLine("  ", "Failed")).ShouldBe("Failed");
     }
 
     [Fact]
@@ -50,10 +49,10 @@ public sealed class TestRetriesTests
             new("r9", at, "Failed", 0, "feature-x"),
         ]);
 
-        Assert.Equal("Flaky: Passed 1 and failed 1 time(s) on source abc.", TestRetries.FlakyTitle(evidence));
-        Assert.Equal("Flaky: passed and failed on the same source", TestRetries.FlakyTitle(null));
+        (TestRetries.FlakyTitle(evidence)).ShouldBe("Flaky: Passed 1 and failed 1 time(s) on source abc.");
+        (TestRetries.FlakyTitle(null)).ShouldBe("Flaky: passed and failed on the same source");
         var lines = TestRetries.DescribeOutcomes(evidence).Split(Environment.NewLine);
-        Assert.EndsWith("Passed run r2 retry 1", lines[0]);
-        Assert.EndsWith("Failed run r9 in worktree feature-x", lines[1]);
+        (lines[0]).ShouldEndsWith("Passed run r2 retry 1");
+        (lines[1]).ShouldEndsWith("Failed run r9 in worktree feature-x");
     }
 }

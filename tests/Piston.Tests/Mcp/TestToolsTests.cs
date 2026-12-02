@@ -24,7 +24,7 @@ public sealed class TestToolsTests
         var method = typeof(TestTools).GetMethod(nameof(TestTools.RunTestsAsync))!;
         var tool = McpServerTool.Create(method, tools);
 
-        Assert.Equal("run_tests", tool.ProtocolTool.Name);
+        (tool.ProtocolTool.Name).ShouldBe("run_tests");
     }
 
     [Fact]
@@ -39,17 +39,18 @@ public sealed class TestToolsTests
             .ToHashSet();
 
         _ = tools.GetTestResults();
-        _ = Assert.ThrowsAny<Exception>(() => tools.GetTestRun("missing"));
-        _ = Assert.ThrowsAny<Exception>(() => tools.GetTestResult("missing"));
+        _ = (() => tools.GetTestRun("missing")).ShouldThrow<Exception>();
+        _ = (() => tools.GetTestResult("missing")).ShouldThrow<Exception>();
         _ = tools.SetTestFilter("");
         _ = tools.ClearResults();
         _ = tools.StopTest();
         _ = await tools.RunTestsAsync(ct: CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), _ct);
 
-        Assert.Equal(
-            ["get_test_results", "get_test_run", "get_test_result", "set_test_filter", "clear_results", "stop_test", "run_tests"],
-            recorder.ToolNames);
-        Assert.All(recorder.ToolNames, name => Assert.Contains(name, advertised));
+        (recorder.ToolNames).ShouldBe(["get_test_results", "get_test_run", "get_test_result", "set_test_filter", "clear_results", "stop_test", "run_tests"]);
+        foreach (var name in recorder.ToolNames)
+{
+    (advertised).ShouldContain(name);
+};
     }
 
     [Fact]
@@ -62,8 +63,8 @@ public sealed class TestToolsTests
         var result = tools.StopTest(Path.Combine("tests", "Hangs.Tests.csproj"));
 
         var expected = Path.Combine(Path.GetTempPath(), "w", "tests", "Hangs.Tests.csproj");
-        Assert.Equal(expected, engine.LastStopTestProject);
-        Assert.Contains($"Stopped {expected} (running Ns.Hangs)", result);
+        (engine.LastStopTestProject).ShouldBe(expected);
+        (result).ShouldContain($"Stopped {expected} (running Ns.Hangs)");
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public sealed class TestToolsTests
     {
         var tools = new TestTools(new StubEngine(), new CapturingRecorder());
 
-        Assert.Equal("No test project is running.", tools.StopTest());
+        (tools.StopTest()).ShouldBe("No test project is running.");
     }
 
     private sealed class CapturingRecorder : IMcpCallRecorder
@@ -103,10 +104,10 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = await tools.RunTestsAsync(ct: CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), _ct);
 
-        Assert.True(engine.ForceRunCalled);
-        Assert.Contains($"Phase: {completedPhase}", result);
-        Assert.Contains("Passed: 2", result);
-        Assert.Contains("Suites: 1", result);
+        (engine.ForceRunCalled).ShouldBeTrue();
+        (result).ShouldContain($"Phase: {completedPhase}");
+        (result).ShouldContain("Passed: 2");
+        (result).ShouldContain("Suites: 1");
     }
 
     [Fact]
@@ -121,9 +122,8 @@ public sealed class TestToolsTests
 
         try
         {
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => run.WaitAsync(TimeSpan.FromSeconds(2), _ct));
-            Assert.True(engine.ForceRunCalled);
+            _ = await (() => run.WaitAsync(TimeSpan.FromSeconds(2), _ct)).ShouldThrowAsync<OperationCanceledException>();
+            (engine.ForceRunCalled).ShouldBeTrue();
         }
         finally
         {
@@ -149,11 +149,11 @@ public sealed class TestToolsTests
 
         var text = new TestTools(engine, NullRecorder).GetTestHistory("A.Tests.One", " tests/A.Tests/A.Tests.csproj ");
 
-        Assert.Equal("tests/A.Tests/A.Tests.csproj", engine.LastHistoryProject);
-        Assert.StartsWith("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.One [net10.0]", text, StringComparison.Ordinal);
+        (engine.LastHistoryProject).ShouldBe("tests/A.Tests/A.Tests.csproj");
+        (text).StartsWith("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.One [net10.0]", StringComparison.Ordinal).ShouldBeTrue();
         var passed = text.IndexOf("2025-03-04 05:06:07Z Passed        12ms run run-1 (abcdef012345)", StringComparison.Ordinal);
         var failed = text.IndexOf("2025-03-04 05:07:07Z Failed         3ms run run-2 (unknown source)", StringComparison.Ordinal);
-        Assert.True(failed > 0 && passed > failed, text);
+        (failed > 0 && passed > failed).ShouldBeTrue(text);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class TestToolsTests
 
         var text = new TestTools(engine, NullRecorder).GetTestHistory();
 
-        Assert.Equal("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.Wobbly (flaky)\n  Evidence: Passed 1 and failed 1 time(s) on source abc.", text.ReplaceLineEndings("\n"));
+        (text.ReplaceLineEndings("\n")).ShouldBe("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.Wobbly (flaky)\n  Evidence: Passed 1 and failed 1 time(s) on source abc.");
     }
 
     [Fact]
@@ -198,20 +198,20 @@ public sealed class TestToolsTests
 
         var text = new TestTools(engine, NullRecorder).GetTestHistory("A.Tests.One");
 
-        Assert.Contains("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.One (flaky)", text);
-        Assert.Contains("  Evidence: Passed 2 and failed 1 time(s) on source abcdef012345 (1 from in-run retries; other worktrees: feature-x).", text);
-        Assert.Contains("  2025-03-04 05:06:07Z Passed  run run-9 in worktree feature-x", text);
-        Assert.Contains("  2025-03-04 05:07:07Z Passed         4ms run run-2 retry 1 (abcdef012345)", text);
-        Assert.Contains("  2025-03-04 05:07:07Z Failed         3ms run run-2 (abcdef012345)", text);
+        (text).ShouldContain("A.Tests [tests/A.Tests/A.Tests.csproj] :: A.Tests.One (flaky)");
+        (text).ShouldContain("  Evidence: Passed 2 and failed 1 time(s) on source abcdef012345 (1 from in-run retries; other worktrees: feature-x).");
+        (text).ShouldContain("  2025-03-04 05:06:07Z Passed  run run-9 in worktree feature-x");
+        (text).ShouldContain("  2025-03-04 05:07:07Z Passed         4ms run run-2 retry 1 (abcdef012345)");
+        (text).ShouldContain("  2025-03-04 05:07:07Z Failed         3ms run run-2 (abcdef012345)");
     }
 
     [Fact]
     public void GetTestHistoryExplainsWhenHistoryIsOffOrEmpty()
     {
-        Assert.Contains("history is off", new TestTools(new StubEngine(), NullRecorder).GetTestHistory("A.B"), StringComparison.OrdinalIgnoreCase);
+        (new TestTools(new StubEngine(), NullRecorder).GetTestHistory("A.B")).Contains("history is off", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
         var engine = new StubEngine { Histories = [] };
-        Assert.Equal("No history is recorded for 'A.B'.", new TestTools(engine, NullRecorder).GetTestHistory("A.B"));
-        Assert.Equal("No flaky tests are recorded.", new TestTools(engine, NullRecorder).GetTestHistory(""));
+        (new TestTools(engine, NullRecorder).GetTestHistory("A.B")).ShouldBe("No history is recorded for 'A.B'.");
+        (new TestTools(engine, NullRecorder).GetTestHistory("")).ShouldBe("No flaky tests are recorded.");
     }
 
     [Fact]
@@ -234,16 +234,16 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = tools.GetTestResults();
 
-        Assert.Contains("Phase: Idle", result);
-        Assert.Contains("Passed: 1", result);
-        Assert.Contains("Failed: 1", result);
-        Assert.Contains("Skipped: 1", result);
-        Assert.Contains("Suite: Suite1", result);
-        Assert.Contains("[Passed] Test1", result);
-        Assert.Contains("[Failed] Test2", result);
-        Assert.Contains("Assert failed", result);
-        Assert.Contains("[Skipped] Test3", result);
-        Assert.Contains("50ms", result);
+        (result).ShouldContain("Phase: Idle");
+        (result).ShouldContain("Passed: 1");
+        (result).ShouldContain("Failed: 1");
+        (result).ShouldContain("Skipped: 1");
+        (result).ShouldContain("Suite: Suite1");
+        (result).ShouldContain("[Passed] Test1");
+        (result).ShouldContain("[Failed] Test2");
+        (result).ShouldContain("Assert failed");
+        (result).ShouldContain("[Skipped] Test3");
+        (result).ShouldContain("50ms");
     }
 
     [Fact]
@@ -255,8 +255,8 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = tools.GetTestResults();
 
-        Assert.Contains("Phase: Idle", result);
-        Assert.Contains("Tests: 0/0", result);
+        (result).ShouldContain("Phase: Idle");
+        (result).ShouldContain("Tests: 0/0");
     }
 
     [Fact]
@@ -267,8 +267,8 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = tools.SetTestFilter("MyTest");
 
-        Assert.Equal("MyTest", engine.LastFilter);
-        Assert.Contains("MyTest", result);
+        (engine.LastFilter).ShouldBe("MyTest");
+        (result).ShouldContain("MyTest");
     }
 
     [Fact]
@@ -279,8 +279,8 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = tools.SetTestFilter("");
 
-        Assert.Null(engine.LastFilter);
-        Assert.Contains("(none)", result);
+        (engine.LastFilter).ShouldBeNull();
+        (result).ShouldContain("(none)");
     }
 
     [Fact]
@@ -291,10 +291,10 @@ public sealed class TestToolsTests
         var tools = new TestTools(engine, NullRecorder);
         var result = tools.ClearResults();
 
-        Assert.True(engine.ClearResultsCalled);
-        Assert.Contains("Results cleared", result);
+        (engine.ClearResultsCalled).ShouldBeTrue();
+        (result).ShouldContain("Results cleared");
         var description = typeof(TestTools).GetMethod(nameof(TestTools.ClearResults))!
             .GetCustomAttribute<DescriptionAttribute>()!.Description;
-        Assert.Contains("persisted coverage in the current solution directory", description);
+        (description).ShouldContain("persisted coverage in the current solution directory");
     }
 }

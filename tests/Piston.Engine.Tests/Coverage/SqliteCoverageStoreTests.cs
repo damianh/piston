@@ -64,32 +64,32 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             MakeMap(test, file, line));
 
         var first = _sut.CreateRunId();
-        Assert.True(await _sut.StorePublicationAsync(Publication(first, "Tests.Old", 1)));
+        (await _sut.StorePublicationAsync(Publication(first, "Tests.Old", 1))).ShouldBeTrue();
         var second = _sut.CreateRunId();
         if (throwDuringCommit)
         {
-            _ = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _ = await (() =>
                 _sut.StorePublicationAsync(Publication(second, "Tests.New", 2),
-                    _ => throw new InvalidOperationException("commit failed")));
+                    _ => throw new InvalidOperationException("commit failed"))).ShouldThrowExactlyAsync<InvalidOperationException>();
         }
         else
         {
-            Assert.False(await _sut.StorePublicationAsync(Publication(second, "Tests.New", 2), _ => false));
+            (await _sut.StorePublicationAsync(Publication(second, "Tests.New", 2), _ => false)).ShouldBeFalse();
         }
 
-        Assert.Equal(first, _sut.GetReportFile(file)!.RunId);
-        Assert.Equal(1, Assert.Single(_sut.GetReportLines(file)).LineNumber);
-        Assert.Equal(["Tests.Old"], _sut.GetTestsCoveringFile(file));
-        Assert.Equal(first, Assert.Single(_sut.GetUnits(project, ImpactGranularity.Run)).RunId);
+        (_sut.GetReportFile(file)!.RunId).ShouldBe(first);
+        ((_sut.GetReportLines(file)).ShouldHaveSingleItem().LineNumber).ShouldBe(1);
+        (_sut.GetTestsCoveringFile(file)).ShouldBe(["Tests.Old"]);
+        ((_sut.GetUnits(project, ImpactGranularity.Run)).ShouldHaveSingleItem().RunId).ShouldBe(first);
 
-        Assert.True(await _sut.StorePublicationAsync(Publication(second, "Tests.New", 2), commit =>
+        (await _sut.StorePublicationAsync(Publication(second, "Tests.New", 2), commit =>
         {
             commit();
             return true;
-        }));
-        Assert.Equal(second, _sut.GetReportFile(file)!.RunId);
-        Assert.Equal(["Tests.New"], _sut.GetTestsCoveringFile(file));
-        Assert.Equal(second, Assert.Single(_sut.GetUnits(project, ImpactGranularity.Run)).RunId);
+        })).ShouldBeTrue();
+        (_sut.GetReportFile(file)!.RunId).ShouldBe(second);
+        (_sut.GetTestsCoveringFile(file)).ShouldBe(["Tests.New"]);
+        ((_sut.GetUnits(project, ImpactGranularity.Run)).ShouldHaveSingleItem().RunId).ShouldBe(second);
     }
 
     [Fact]
@@ -105,9 +105,9 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         SqliteCoverageStore.Clear(_dbDir);
         SqliteCoverageStore.Clear(_dbDir);
 
-        Assert.False(_sut.HasCoverageData(freshFile));
-        Assert.Empty(_sut.GetTestsCoveringFile(freshFile));
-        Assert.Empty(_sut.GetTestsCoveringLines(staleFile, 1, 10));
+        (_sut.HasCoverageData(freshFile)).ShouldBeFalse();
+        (_sut.GetTestsCoveringFile(freshFile)).ShouldBeEmpty();
+        (_sut.GetTestsCoveringLines(staleFile, 1, 10)).ShouldBeEmpty();
         using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = Path.Combine(_dbDir, ".piston", "piston.db"),
@@ -117,15 +117,15 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             await connection.OpenAsync(_ct);
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT (SELECT COUNT(*) FROM coverage_set_lines) + (SELECT COUNT(*) FROM coverage_set_tests) + (SELECT COUNT(*) FROM coverage_sets) + (SELECT COUNT(*) FROM coverage_summary);";
-            Assert.Equal(0L, await command.ExecuteScalarAsync(_ct));
+            (await command.ExecuteScalarAsync(_ct)).ShouldBe(0L);
         }
 
         _sut.Dispose();
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_dbDir);
-        Assert.False(_sut.HasCoverageData(freshFile));
+        (_sut.HasCoverageData(freshFile)).ShouldBeFalse();
         await _sut.StoreCoverageAsync(_sut.CreateRunId(), MakeMap("Tests.New", freshFile, 5));
-        Assert.Equal(["Tests.New"], _sut.GetTestsCoveringFile(freshFile));
+        (_sut.GetTestsCoveringFile(freshFile)).ShouldBe(["Tests.New"]);
     }
 
     [Fact]
@@ -138,11 +138,11 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var dbPath = Path.Combine(_dbDir, ".piston", "piston.db");
         using (var file = File.Open(dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.True(file.Length > 0);
+            (file.Length > 0).ShouldBeTrue();
         }
 
         Directory.Delete(Path.Combine(_dbDir, ".piston"), recursive: true);
-        Assert.False(File.Exists(dbPath));
+        (File.Exists(dbPath)).ShouldBeFalse();
     }
 
     [Theory]
@@ -154,15 +154,15 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         if (afterWrite)
         {
             await _sut.StoreCoverageAsync(_sut.CreateRunId(), MakeMap("Tests.Pass", file, 1));
-            Assert.Equal(["Tests.Pass"], _sut.GetTestsCoveringFile(file));
+            (_sut.GetTestsCoveringFile(file)).ShouldBe(["Tests.Pass"]);
         }
 
         var pistonDir = Path.Combine(_dbDir, ".piston");
         Directory.Delete(pistonDir, recursive: true);
 
-        Assert.False(Directory.Exists(pistonDir));
-        _ = Assert.Throws<SqliteException>(() => _sut.GetTestsCoveringFile(file));
-        Assert.False(Directory.Exists(pistonDir));
+        (Directory.Exists(pistonDir)).ShouldBeFalse();
+        _ = (() => _sut.GetTestsCoveringFile(file)).ShouldThrowExactly<SqliteException>();
+        (Directory.Exists(pistonDir)).ShouldBeFalse();
     }
 
     [Fact]
@@ -171,10 +171,10 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var dbPath = Path.Combine(_dbDir, ".piston", "piston.db");
         File.Delete(dbPath);
 
-        _ = Assert.Throws<SqliteException>(() => _sut.GetReportFiles());
+        _ = (() => _sut.GetReportFiles()).ShouldThrowExactly<SqliteException>();
         var retry = Task.Run(() => _sut.GetReportFiles(), _ct);
-        _ = await Assert.ThrowsAsync<SqliteException>(() => retry.WaitAsync(TimeSpan.FromSeconds(5), _ct));
-        Assert.False(File.Exists(dbPath));
+        _ = await (() => retry.WaitAsync(TimeSpan.FromSeconds(5), _ct)).ShouldThrowExactlyAsync<SqliteException>();
+        (File.Exists(dbPath)).ShouldBeFalse();
     }
 
     [Fact]
@@ -185,13 +185,13 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             var file = $"/repo/Code{index}.cs";
             var test = $"Tests.Case{index}";
             await _sut.StoreCoverageAsync(_sut.CreateRunId(), MakeMap(test, file, index + 1));
-            Assert.Equal([test], _sut.GetTestsCoveringFile(file));
+            (_sut.GetTestsCoveringFile(file)).ShouldBe([test]);
         }, _ct));
 
         await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10), _ct);
         for (var index = 0; index < 12; index++)
         {
-            Assert.Equal([$"Tests.Case{index}"], _sut.GetTestsCoveringFile($"/repo/Code{index}.cs"));
+            (_sut.GetTestsCoveringFile($"/repo/Code{index}.cs")).ShouldBe([$"Tests.Case{index}"]);
         }
     }
 
@@ -207,15 +207,15 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         SqliteCoverageStore.Clear(_dbDir);
 
-        Assert.False(_sut.HasCoverageData(file));
-        Assert.Equal(["Tests.Other"], other.GetTestsCoveringFile(file));
+        (_sut.HasCoverageData(file)).ShouldBeFalse();
+        (other.GetTestsCoveringFile(file)).ShouldBe(["Tests.Other"]);
     }
 
     [Fact]
     public void InitializeAsync_CreatesDatabaseFile()
     {
         var dbPath = Path.Combine(_dbDir, ".piston", "piston.db");
-        Assert.True(File.Exists(dbPath));
+        (File.Exists(dbPath)).ShouldBeTrue();
     }
 
     [Fact]
@@ -225,8 +225,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var id2 = _sut.CreateRunId();
         var id3 = _sut.CreateRunId();
 
-        Assert.True(id1 < id2);
-        Assert.True(id2 < id3);
+        (id1 < id2).ShouldBeTrue();
+        (id2 < id3).ShouldBeTrue();
     }
 
     [Fact]
@@ -240,8 +240,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         var tests = _sut.GetTestsCoveringFile(filePath);
 
-        _ = Assert.Single(tests);
-        Assert.Equal("Lib.Tests.LibTests.Method1", tests[0]);
+        _ = (tests).ShouldHaveSingleItem();
+        (tests[0]).ShouldBe("Lib.Tests.LibTests.Method1");
     }
 
     [Fact]
@@ -255,8 +255,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         var tests = _sut.GetTestsCoveringLines(filePath, 5, 6);
 
-        _ = Assert.Single(tests);
-        Assert.Equal("Lib.Tests.LibTests.Method1", tests[0]);
+        _ = (tests).ShouldHaveSingleItem();
+        (tests[0]).ShouldBe("Lib.Tests.LibTests.Method1");
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         var tests = _sut.GetTestsCoveringLines(filePath, 100, 200);
 
-        Assert.Empty(tests);
+        (tests).ShouldBeEmpty();
     }
 
     [Fact]
@@ -282,11 +282,11 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         await _sut.StoreCoverageAsync(runId, map);
 
-        Assert.True(_sut.HasCoverageData(filePath));
+        (_sut.HasCoverageData(filePath)).ShouldBeTrue();
     }
 
     [Fact]
-    public void HasCoverageData_WhenNoCoverageExists_ReturnsFalse() => Assert.False(_sut.HasCoverageData("/repo/src/NoSuchFile.cs"));
+    public void HasCoverageData_WhenNoCoverageExists_ReturnsFalse() => (_sut.HasCoverageData("/repo/src/NoSuchFile.cs")).ShouldBeFalse();
 
     [Fact]
     public async Task MarkFileStale_ExcludesFromQueryResults()
@@ -301,8 +301,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var tests = _sut.GetTestsCoveringFile(filePath);
         var hasData = _sut.HasCoverageData(filePath);
 
-        Assert.Empty(tests);
-        Assert.False(hasData);
+        (tests).ShouldBeEmpty();
+        (hasData).ShouldBeFalse();
     }
 
     [Fact]
@@ -317,15 +317,15 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         // Mark stale (simulates file change)
         await _sut.MarkFileStaleAsync(filePath);
-        Assert.Empty(_sut.GetTestsCoveringFile(filePath));
+        (_sut.GetTestsCoveringFile(filePath)).ShouldBeEmpty();
 
         // Second run — should restore fresh data
         var run2 = _sut.CreateRunId();
         await _sut.StoreCoverageAsync(run2, MakeMap(testFqn, filePath, 5, 6));
 
         var tests = _sut.GetTestsCoveringFile(filePath);
-        _ = Assert.Single(tests);
-        Assert.Equal(testFqn, tests[0]);
+        _ = (tests).ShouldHaveSingleItem();
+        (tests[0]).ShouldBe(testFqn);
     }
 
     [Fact]
@@ -345,10 +345,10 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         var tests = _sut.GetTestsCoveringFile(filePath);
 
-        Assert.Equal(3, tests.Count);
-        Assert.Contains("Lib.Tests.LibTests.Test1", tests);
-        Assert.Contains("Lib.Tests.LibTests.Test2", tests);
-        Assert.Contains("Lib.Tests.LibTests.Test3", tests);
+        (tests.Count).ShouldBe(3);
+        (tests).ShouldContain("Lib.Tests.LibTests.Test1");
+        (tests).ShouldContain("Lib.Tests.LibTests.Test2");
+        (tests).ShouldContain("Lib.Tests.LibTests.Test3");
     }
 
     [Fact]
@@ -369,25 +369,25 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var file1Tests = _sut.GetTestsCoveringFile(file1);
         var file2Tests = _sut.GetTestsCoveringFile(file2);
 
-        _ = Assert.Single(file1Tests);
-        Assert.Equal("Lib.Tests.Test1", file1Tests[0]);
+        _ = (file1Tests).ShouldHaveSingleItem();
+        (file1Tests[0]).ShouldBe("Lib.Tests.Test1");
 
-        _ = Assert.Single(file2Tests);
-        Assert.Equal("Lib.Tests.Test2", file2Tests[0]);
+        _ = (file2Tests).ShouldHaveSingleItem();
+        (file2Tests[0]).ShouldBe("Lib.Tests.Test2");
     }
 
     [Fact]
     public void EmptyStore_GetTestsCoveringFile_ReturnsEmpty()
     {
         var tests = _sut.GetTestsCoveringFile("/some/file.cs");
-        Assert.Empty(tests);
+        (tests).ShouldBeEmpty();
     }
 
     [Fact]
     public void EmptyStore_GetTestsCoveringLines_ReturnsEmpty()
     {
         var tests = _sut.GetTestsCoveringLines("/some/file.cs", 1, 10);
-        Assert.Empty(tests);
+        (tests).ShouldBeEmpty();
     }
 
     [Fact]
@@ -407,8 +407,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         var linesRange = _sut.GetTestsCoveringLines(filePath, 5, 6);
         var line10Tests = _sut.GetTestsCoveringLines(filePath, 10, 10);
 
-        Assert.Empty(linesRange);
-        _ = Assert.Single(line10Tests);
+        (linesRange).ShouldBeEmpty();
+        _ = (line10Tests).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -429,7 +429,7 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             var run2 = sut2.CreateRunId();
 
             // run2 must be > run1
-            Assert.True(run2 > run1);
+            (run2 > run1).ShouldBeTrue();
         }
         finally
         {
@@ -460,16 +460,16 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             ReportFileWithContent(path, content, new LineCoverage(1, 3, 1, 2), new LineCoverage(2, 0), new LineCoverage(5, 1)),
         ], isFullRun: true);
 
-        var file = Assert.Single(_sut.GetReportFiles());
-        Assert.Equal(path, file.FilePath);
-        Assert.Equal("Lib", file.Module);
-        Assert.Equal((3, 2, 2, 1), (file.LinesTotal, file.LinesCovered, file.BranchesTotal, file.BranchesCovered));
-        Assert.False(file.IsStale);
-        Assert.False(file.IsPartial);
-        Assert.Equal(ImpactContent.Hash(content), file.ContentHash);
-        Assert.Equal(run, file.RunId);
-        Assert.Equal(new LineCoverage(1, 3, 1, 2), _sut.GetReportLines(path)[0]);
-        Assert.Null(_sut.GetReportFile("/repo/Old.cs"));
+        var file = (_sut.GetReportFiles()).ShouldHaveSingleItem();
+        (file.FilePath).ShouldBe(path);
+        (file.Module).ShouldBe("Lib");
+        ((file.LinesTotal, file.LinesCovered, file.BranchesTotal, file.BranchesCovered)).ShouldBe((3, 2, 2, 1));
+        (file.IsStale).ShouldBeFalse();
+        (file.IsPartial).ShouldBeFalse();
+        (file.ContentHash).ShouldBe(ImpactContent.Hash(content));
+        (file.RunId).ShouldBe(run);
+        (_sut.GetReportLines(path)[0]).ShouldBe(new LineCoverage(1, 3, 1, 2));
+        (_sut.GetReportFile("/repo/Old.cs")).ShouldBeNull();
     }
 
     [Fact]
@@ -483,9 +483,9 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         File.WriteAllText(path, updated);
 
-        Assert.Equal([new LineCoverage(7, 1)], _sut.GetReportLines(path));
-        Assert.Empty(_sut.GetReportStaleLines(path));
-        Assert.False(Assert.Single(_sut.GetReportFiles()).IsStale);
+        (_sut.GetReportLines(path)).ShouldBe([new LineCoverage(7, 1)]);
+        (_sut.GetReportStaleLines(path)).ShouldBeEmpty();
+        ((_sut.GetReportFiles()).ShouldHaveSingleItem().IsStale).ShouldBeFalse();
     }
 
     [Fact]
@@ -499,9 +499,9 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         File.WriteAllText(path, updated);
 
-        Assert.Empty(_sut.GetReportLines(path));
-        Assert.Equal([new LineSpan(3, 6)], _sut.GetReportStaleLines(path));
-        Assert.True(Assert.Single(_sut.GetReportFiles()).IsStale);
+        (_sut.GetReportLines(path)).ShouldBeEmpty();
+        (_sut.GetReportStaleLines(path)).ShouldBe([new LineSpan(3, 6)]);
+        ((_sut.GetReportFiles()).ShouldHaveSingleItem().IsStale).ShouldBeTrue();
     }
 
     [Fact]
@@ -515,13 +515,13 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             [ReportFileWithContent(path, original, new LineCoverage(4, 5, 1, 2))], isFullRun: true);
         File.WriteAllText(path, updated);
 
-        Assert.Empty(_sut.GetReportLines(path));
-        Assert.True(_sut.GetReportFile(path)!.IsStale);
+        (_sut.GetReportLines(path)).ShouldBeEmpty();
+        (_sut.GetReportFile(path)!.IsStale).ShouldBeTrue();
         await _sut.StoreReportAsync(_sut.CreateRunId(),
             [ReportFileWithContent(path, updated, new LineCoverage(4, 0, 0, 2))], isFullRun: false);
 
-        Assert.Equal([new LineCoverage(4, 0, 0, 2)], _sut.GetReportLines(path));
-        Assert.True(_sut.GetReportFile(path)!.IsPartial);
+        (_sut.GetReportLines(path)).ShouldBe([new LineCoverage(4, 0, 0, 2)]);
+        (_sut.GetReportFile(path)!.IsPartial).ShouldBeTrue();
     }
 
     [Theory]
@@ -539,9 +539,9 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             [ReportFileWithContent(path, original, new LineCoverage(reverse ? 5 : 3, 1, 1, 2))], isFullRun: true);
         File.WriteAllText(path, updated);
 
-        Assert.Empty(_sut.GetReportLines(path));
-        Assert.True(_sut.GetReportFile(path)!.IsStale);
-        Assert.Equal([reverse ? new LineSpan(3, 3) : new LineSpan(3, 7)], _sut.GetReportStaleLines(path));
+        (_sut.GetReportLines(path)).ShouldBeEmpty();
+        (_sut.GetReportFile(path)!.IsStale).ShouldBeTrue();
+        (_sut.GetReportStaleLines(path)).ShouldBe([reverse ? new LineSpan(3, 3) : new LineSpan(3, 7)]);
     }
 
     [Fact]
@@ -555,10 +555,10 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             [ReportFileWithContent(path, original, new LineCoverage(1, 1))], isFullRun: true);
         File.WriteAllText(path, updated);
 
-        Assert.Empty(_sut.GetReportLines(path));
-        Assert.True(_sut.GetReportFile(path)!.IsStale);
-        Assert.True(Assert.Single(_sut.GetReportFiles()).IsStale);
-        Assert.Equal([new LineSpan(1, 2)], _sut.GetReportStaleLines(path));
+        (_sut.GetReportLines(path)).ShouldBeEmpty();
+        (_sut.GetReportFile(path)!.IsStale).ShouldBeTrue();
+        ((_sut.GetReportFiles()).ShouldHaveSingleItem().IsStale).ShouldBeTrue();
+        (_sut.GetReportStaleLines(path)).ShouldBe([new LineSpan(1, 2)]);
     }
 
     [Fact]
@@ -572,8 +572,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             [ReportFileWithContent(path, original, new LineCoverage(3, 1))], isFullRun: true);
         File.WriteAllText(path, updated);
 
-        Assert.Empty(_sut.GetReportLines(path));
-        Assert.Equal([new LineSpan(3, 4)], _sut.GetReportStaleLines(path));
+        (_sut.GetReportLines(path)).ShouldBeEmpty();
+        (_sut.GetReportStaleLines(path)).ShouldBe([new LineSpan(3, 4)]);
     }
 
     [Fact]
@@ -591,11 +591,11 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             ReportFileWithContent(path, content, new LineCoverage(1, 1), new LineCoverage(2, 2, 1, 2)),
         ], isFullRun: false);
 
-        Assert.Equal([new LineCoverage(1, 5), new LineCoverage(2, 2, 1, 2)], _sut.GetReportLines(path));
+        (_sut.GetReportLines(path)).ShouldBe([new LineCoverage(1, 5), new LineCoverage(2, 2, 1, 2)]);
         var a = _sut.GetReportFile(path)!;
-        Assert.Equal((2, 2, 1), (a.LinesCovered, a.BranchesTotal, a.BranchesCovered));
-        Assert.False(a.IsPartial);
-        Assert.NotNull(_sut.GetReportFile("/repo/B.cs"));
+        ((a.LinesCovered, a.BranchesTotal, a.BranchesCovered)).ShouldBe((2, 2, 1));
+        (a.IsPartial).ShouldBeFalse();
+        (_sut.GetReportFile("/repo/B.cs")).ShouldNotBeNull();
     }
 
     [Fact]
@@ -610,17 +610,17 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         ], isFullRun: true);
         File.WriteAllText(path, edited);
         await _sut.MarkFileStaleAsync(path);
-        Assert.True(_sut.GetReportFile(path)!.IsStale);
+        (_sut.GetReportFile(path)!.IsStale).ShouldBeTrue();
 
         await _sut.StoreReportAsync(_sut.CreateRunId(), [
             ReportFileWithContent(path, edited, new LineCoverage(1, 1)),
         ], isFullRun: false);
 
-        Assert.Equal([new LineCoverage(1, 1)], _sut.GetReportLines(path));
+        (_sut.GetReportLines(path)).ShouldBe([new LineCoverage(1, 1)]);
         var a = _sut.GetReportFile(path)!;
-        Assert.False(a.IsStale);
-        Assert.True(a.IsPartial);
-        Assert.Equal(ImpactContent.Hash(edited), a.ContentHash);
+        (a.IsStale).ShouldBeFalse();
+        (a.IsPartial).ShouldBeTrue();
+        (a.ContentHash).ShouldBe(ImpactContent.Hash(edited));
     }
 
     [Fact]
@@ -630,8 +630,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         SqliteCoverageStore.Clear(_dbDir);
 
-        Assert.Empty(_sut.GetReportFiles());
-        Assert.Empty(_sut.GetReportLines("/repo/A.cs"));
+        (_sut.GetReportFiles()).ShouldBeEmpty();
+        (_sut.GetReportLines("/repo/A.cs")).ShouldBeEmpty();
     }
 
     [Fact]
@@ -657,14 +657,14 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_dbDir);
 
-        Assert.Equal(8, _sut.CreateRunId());
-        Assert.Empty(_sut.GetReportFiles());
+        (_sut.CreateRunId()).ShouldBe(8);
+        (_sut.GetReportFiles()).ShouldBeEmpty();
         using (var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
         {
             await connection.OpenAsync(_ct);
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(1) FROM sqlite_master WHERE name = 'coverage_map';";
-            Assert.Equal(0L, await command.ExecuteScalarAsync(_ct));
+            (await command.ExecuteScalarAsync(_ct)).ShouldBe(0L);
         }
     }
 
@@ -692,8 +692,8 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
         _sut = new SqliteCoverageStore();
         await _sut.InitializeAsync(_dbDir);
 
-        Assert.Equal(1, _sut.CreateRunId());
-        Assert.Empty(_sut.GetReportFiles());
+        (_sut.CreateRunId()).ShouldBe(1);
+        (_sut.GetReportFiles()).ShouldBeEmpty();
     }
 
     [Fact]
@@ -705,12 +705,12 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         await _sut.StoreCoverageAsync(_sut.CreateRunId(), map);
 
-        Assert.Equal(100, _sut.GetTestsCoveringLines(file, 10, 10).Count);
+        (_sut.GetTestsCoveringLines(file, 10, 10).Count).ShouldBe(100);
         using var connection = new SqliteConnection($"Data Source={Path.Combine(_dbDir, ".piston", "piston.db")};Pooling=False");
         await connection.OpenAsync(_ct);
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM coverage_set_lines;";
-        Assert.Equal(50L, await command.ExecuteScalarAsync(_ct));
+        (await command.ExecuteScalarAsync(_ct)).ShouldBe(50L);
     }
 
     [Fact]
@@ -723,13 +723,13 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
 
         await _sut.StoreCoverageAsync(_sut.CreateRunId(), MakeMap("Tests.New", a, 2));
 
-        Assert.Equal(["Tests.New"], _sut.GetTestsCoveringFile(a));
-        Assert.Equal(["Tests.Other"], _sut.GetTestsCoveringFile(b));
+        (_sut.GetTestsCoveringFile(a)).ShouldBe(["Tests.New"]);
+        (_sut.GetTestsCoveringFile(b)).ShouldBe(["Tests.Other"]);
         using var connection = new SqliteConnection($"Data Source={Path.Combine(_dbDir, ".piston", "piston.db")};Pooling=False");
         await connection.OpenAsync(_ct);
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM coverage_sets;";
-        Assert.Equal(2L, await command.ExecuteScalarAsync(_ct));
+        (await command.ExecuteScalarAsync(_ct)).ShouldBe(2L);
     }
 
     [Fact]
@@ -751,7 +751,7 @@ public sealed class SqliteCoverageStoreTests : IAsyncLifetime
             ["Tests.NewLower"] = [new TestLineCoverage(lower, 2, 1)],
         });
 
-        Assert.Equal(["Tests.NewUpper"], _sut.GetTestsCoveringFile(upper));
-        Assert.Equal(["Tests.NewLower"], _sut.GetTestsCoveringFile(lower));
+        (_sut.GetTestsCoveringFile(upper)).ShouldBe(["Tests.NewUpper"]);
+        (_sut.GetTestsCoveringFile(lower)).ShouldBe(["Tests.NewLower"]);
     }
 }

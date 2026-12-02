@@ -60,18 +60,18 @@ public sealed class TestRunToolTests
 
         using var mcp = JsonDocument.Parse(tools.GetTestRun(run.RunId));
         var fixedTests = mcp.RootElement.GetProperty("fixedTests");
-        Assert.Equal(2, fixedTests.GetArrayLength());
-        Assert.Equal("A.Tests", fixedTests[0].GetProperty("project").GetString());
-        Assert.Equal("B.Tests", fixedTests[1].GetProperty("project").GetString());
-        Assert.Equal("Shared.Test", fixedTests[1].GetProperty("key").GetString());
-        Assert.Equal("C.Tests", mcp.RootElement.GetProperty("newlyFailingTests")[0].GetProperty("project").GetString());
+        (fixedTests.GetArrayLength()).ShouldBe(2);
+        (fixedTests[0].GetProperty("project").GetString()).ShouldBe("A.Tests");
+        (fixedTests[1].GetProperty("project").GetString()).ShouldBe("B.Tests");
+        (fixedTests[1].GetProperty("key").GetString()).ShouldBe("Shared.Test");
+        (mcp.RootElement.GetProperty("newlyFailingTests")[0].GetProperty("project").GetString()).ShouldBe("C.Tests");
 
         var dto = run.ToDto();
-        Assert.Equal("T/T.csproj", Assert.Single(dto.Projects!).ProjectId);
+        ((dto.Projects!).ShouldHaveSingleItem().ProjectId).ShouldBe("T/T.csproj");
         var json = JsonSerializer.Serialize(dto, PistonJsonContext.Default.TestRunDto);
         var restored = JsonSerializer.Deserialize(json, PistonJsonContext.Default.TestRunDto)!;
-        Assert.Equal([new("A.Tests", "Shared.Test"), new("B.Tests", "Shared.Test")], restored.FixedTests!);
-        Assert.Equal([new("C.Tests", "Shared.Test")], restored.NewlyFailingTests!);
+        (restored.FixedTests!).ShouldBe([new("A.Tests", "Shared.Test"), new("B.Tests", "Shared.Test")]);
+        (restored.NewlyFailingTests!).ShouldBe([new("C.Tests", "Shared.Test")]);
     }
 
     [Fact]
@@ -96,26 +96,26 @@ public sealed class TestRunToolTests
 
         using var mcp = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance).GetTestRun(run.RunId));
         var root = mcp.RootElement;
-        Assert.Equal(2, root.GetProperty("retryLimit").GetInt32());
-        Assert.Equal("skipped for a reason", root.GetProperty("retriesSkippedReason").GetString());
-        Assert.Equal(1, root.GetProperty("summary").GetProperty("passedOnRetry").GetInt32());
+        (root.GetProperty("retryLimit").GetInt32()).ShouldBe(2);
+        (root.GetProperty("retriesSkippedReason").GetString()).ShouldBe("skipped for a reason");
+        (root.GetProperty("summary").GetProperty("passedOnRetry").GetInt32()).ShouldBe(1);
         var third = root.GetProperty("tests").EnumerateArray().Single(t => t.GetProperty("fullyQualifiedName").GetString() == "Ns.C.Third");
-        var attempt = Assert.Single(third.GetProperty("attempts").EnumerateArray());
-        Assert.Equal("Failed", attempt.GetProperty("status").GetString());
-        Assert.Equal("first", attempt.GetProperty("errorMessage").GetString());
+        var attempt = (third.GetProperty("attempts").EnumerateArray()).ShouldHaveSingleItem();
+        (attempt.GetProperty("status").GetString()).ShouldBe("Failed");
+        (attempt.GetProperty("errorMessage").GetString()).ShouldBe("first");
         var flakiness = root.GetProperty("failureClassifications")[0].GetProperty("flakiness");
-        Assert.Equal(Source.Value, flakiness.GetProperty("source").GetString());
-        Assert.Equal(1, flakiness.GetProperty("retryOutcomes").GetInt32());
-        Assert.Equal("feature-x", flakiness.GetProperty("otherWorktrees")[0].GetString());
-        Assert.Equal("feature-x", flakiness.GetProperty("outcomes")[1].GetProperty("worktree").GetString());
+        (flakiness.GetProperty("source").GetString()).ShouldBe(Source.Value);
+        (flakiness.GetProperty("retryOutcomes").GetInt32()).ShouldBe(1);
+        (flakiness.GetProperty("otherWorktrees")[0].GetString()).ShouldBe("feature-x");
+        (flakiness.GetProperty("outcomes")[1].GetProperty("worktree").GetString()).ShouldBe("feature-x");
 
         var restored = JsonSerializer.Deserialize(JsonSerializer.Serialize(run.ToDto(), PistonJsonContext.Default.TestRunDto), PistonJsonContext.Default.TestRunDto)!;
-        Assert.Equal(2, restored.RetryLimit);
-        Assert.Equal("skipped for a reason", restored.RetriesSkippedReason);
-        Assert.Equal(1, restored.PassedOnRetry);
-        var resultDto = Assert.Single(retried.ToDto().Attempts!);
-        Assert.Equal(new TestAttemptDto(TestStatusDto.Failed, 5, "first", "at Third()"), resultDto);
-        Assert.Null(baseRun.Suites[0].Tests[0].ToDto().Attempts);
+        (restored.RetryLimit).ShouldBe(2);
+        (restored.RetriesSkippedReason).ShouldBe("skipped for a reason");
+        (restored.PassedOnRetry).ShouldBe(1);
+        var resultDto = (retried.ToDto().Attempts!).ShouldHaveSingleItem();
+        (resultDto).ShouldBe(new TestAttemptDto(TestStatusDto.Failed, 5, "first", "at Third()"));
+        (baseRun.Suites[0].Tests[0].ToDto().Attempts).ShouldBeNull();
     }
 
     [Fact]
@@ -126,10 +126,10 @@ public sealed class TestRunToolTests
 
         var result = await tools.RunTestsAsync(ct: CancellationToken.None);
 
-        Assert.Contains("Run: run-1 | Status: Completed | Scope: Full | Filtered: no | Freshness: Current", result);
-        Assert.Contains($"Source: piston-source-v2:{Source.Value}", result);
-        Assert.Contains("Run tests: 2 (Passed: 1, Failed: 1, Skipped: 0)", result);
-        Assert.Contains("GetTestRun(\"run-1\")", result);
+        (result).ShouldContain("Run: run-1 | Status: Completed | Scope: Full | Filtered: no | Freshness: Current");
+        (result).ShouldContain($"Source: piston-source-v2:{Source.Value}");
+        (result).ShouldContain("Run tests: 2 (Passed: 1, Failed: 1, Skipped: 0)");
+        (result).ShouldContain("GetTestRun(\"run-1\")");
     }
 
     [Fact]
@@ -145,26 +145,26 @@ public sealed class TestRunToolTests
         using var doc = JsonDocument.Parse(tools.GetTestRun("run-1"));
         var root = doc.RootElement;
 
-        Assert.Equal("piston.test-run/v1", root.GetProperty("schema").GetString());
-        Assert.Equal("run-1", root.GetProperty("runId").GetString());
-        Assert.Equal("Completed", root.GetProperty("status").GetString());
-        Assert.Equal("Full", root.GetProperty("scope").GetString());
-        Assert.True(root.GetProperty("isCurrentFullResult").GetBoolean());
-        Assert.False(root.GetProperty("restored").GetBoolean());
-        Assert.Equal(Source.Value, root.GetProperty("sourceAfter").GetProperty("value").GetString());
-        Assert.Equal("10.0.401", root.GetProperty("context").GetProperty("sdkVersion").GetString());
-        Assert.Equal("/daemon", root.GetProperty("context").GetProperty("workingDirectory").GetString());
-        Assert.Equal("/w", root.GetProperty("context").GetProperty("testWorkingDirectories")
-            .GetProperty("/w/T/T.csproj").GetString());
-        Assert.Equal("T/T.csproj", root.GetProperty("projects")[0].GetProperty("projectId").GetString());
+        (root.GetProperty("schema").GetString()).ShouldBe("piston.test-run/v1");
+        (root.GetProperty("runId").GetString()).ShouldBe("run-1");
+        (root.GetProperty("status").GetString()).ShouldBe("Completed");
+        (root.GetProperty("scope").GetString()).ShouldBe("Full");
+        (root.GetProperty("isCurrentFullResult").GetBoolean()).ShouldBeTrue();
+        (root.GetProperty("restored").GetBoolean()).ShouldBeFalse();
+        (root.GetProperty("sourceAfter").GetProperty("value").GetString()).ShouldBe(Source.Value);
+        (root.GetProperty("context").GetProperty("sdkVersion").GetString()).ShouldBe("10.0.401");
+        (root.GetProperty("context").GetProperty("workingDirectory").GetString()).ShouldBe("/daemon");
+        (root.GetProperty("context").GetProperty("testWorkingDirectories")
+            .GetProperty("/w/T/T.csproj").GetString()).ShouldBe("/w");
+        (root.GetProperty("projects")[0].GetProperty("projectId").GetString()).ShouldBe("T/T.csproj");
         var tests = root.GetProperty("tests").EnumerateArray()
             .Select(t => (t.GetProperty("projectId").GetString(), t.GetProperty("fullyQualifiedName").GetString(), t.GetProperty("status").GetString()))
             .ToList();
-        Assert.Equal([("T/T.csproj", "Ns.A.First", "Passed"), ("T/T.csproj", "Ns.B.Second", "Failed")], tests);
+        (tests).ShouldBe([("T/T.csproj", "Ns.A.First", "Passed"), ("T/T.csproj", "Ns.B.Second", "Failed")]);
 
         using var latestDoc = JsonDocument.Parse(tools.GetTestRun(""));
-        Assert.Equal("run-2", latestDoc.RootElement.GetProperty("runId").GetString());
-        Assert.False(latestDoc.RootElement.GetProperty("isCurrentFullResult").GetBoolean());
+        (latestDoc.RootElement.GetProperty("runId").GetString()).ShouldBe("run-2");
+        (latestDoc.RootElement.GetProperty("isCurrentFullResult").GetBoolean()).ShouldBeFalse();
     }
 
     [Fact]
@@ -185,16 +185,16 @@ public sealed class TestRunToolTests
         engine.State.RecentRuns = [run];
         using var mcp = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance).GetTestRun(run.RunId));
         var project = mcp.RootElement.GetProperty("projects")[0];
-        Assert.Equal("Current", project.GetProperty("freshness").GetString());
-        Assert.Equal(closure.Algorithm, project.GetProperty("sourceBefore").GetProperty("algorithm").GetString());
-        Assert.Equal(closure.Value, project.GetProperty("sourceAfter").GetProperty("value").GetString());
+        (project.GetProperty("freshness").GetString()).ShouldBe("Current");
+        (project.GetProperty("sourceBefore").GetProperty("algorithm").GetString()).ShouldBe(closure.Algorithm);
+        (project.GetProperty("sourceAfter").GetProperty("value").GetString()).ShouldBe(closure.Value);
 
         var json = JsonSerializer.Serialize(run.ToDto(), PistonJsonContext.Default.TestRunDto);
         var restored = JsonSerializer.Deserialize(json, PistonJsonContext.Default.TestRunDto)!;
-        var dto = Assert.Single(restored.Projects!);
-        Assert.Equal("Current", dto.Freshness);
-        Assert.Equal(closure.Value, dto.SourceBefore!.Value);
-        Assert.Equal(closure.Value, dto.SourceAfter!.Value);
+        var dto = (restored.Projects!).ShouldHaveSingleItem();
+        (dto.Freshness).ShouldBe("Current");
+        (dto.SourceBefore!.Value).ShouldBe(closure.Value);
+        (dto.SourceAfter!.Value).ShouldBe(closure.Value);
     }
 
     [Fact]
@@ -236,17 +236,17 @@ public sealed class TestRunToolTests
 
         using var doc = JsonDocument.Parse(tools.GetTestResult("Ns.A.First"));
         var root = doc.RootElement;
-        var match = Assert.Single(root.GetProperty("matches").EnumerateArray());
+        var match = (root.GetProperty("matches").EnumerateArray()).ShouldHaveSingleItem();
 
-        Assert.Equal("piston.test-result/v1", root.GetProperty("schema").GetString());
-        Assert.Equal("run-latest", root.GetProperty("run").GetProperty("runId").GetString());
-        Assert.Equal("stdout", match.GetProperty("standardOutput").GetString());
-        Assert.Equal("stderr", match.GetProperty("standardError").GetString());
-        Assert.Equal("error", match.GetProperty("errorMessage").GetString());
-        var attachment = Assert.Single(match.GetProperty("attachments").EnumerateArray());
-        Assert.Equal(3, attachment.GetProperty("index").GetInt32());
-        Assert.Equal("report.txt", attachment.GetProperty("fileName").GetString());
-        Assert.True(attachment.GetProperty("retained").GetBoolean());
+        (root.GetProperty("schema").GetString()).ShouldBe("piston.test-result/v1");
+        (root.GetProperty("run").GetProperty("runId").GetString()).ShouldBe("run-latest");
+        (match.GetProperty("standardOutput").GetString()).ShouldBe("stdout");
+        (match.GetProperty("standardError").GetString()).ShouldBe("stderr");
+        (match.GetProperty("errorMessage").GetString()).ShouldBe("error");
+        var attachment = (match.GetProperty("attachments").EnumerateArray()).ShouldHaveSingleItem();
+        (attachment.GetProperty("index").GetInt32()).ShouldBe(3);
+        (attachment.GetProperty("fileName").GetString()).ShouldBe("report.txt");
+        (attachment.GetProperty("retained").GetBoolean()).ShouldBeTrue();
     }
 
     [Fact]
@@ -270,9 +270,9 @@ public sealed class TestRunToolTests
         using var doc = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance)
             .GetTestResult("Ns.Cases.Add", "active", "Second/Tests.csproj"));
 
-        var match = Assert.Single(doc.RootElement.GetProperty("matches").EnumerateArray());
-        Assert.Equal("Second/Tests.csproj", match.GetProperty("projectId").GetString());
-        Assert.Equal("Ns.Cases.Add(2,3)", match.GetProperty("fullyQualifiedName").GetString());
+        var match = (doc.RootElement.GetProperty("matches").EnumerateArray()).ShouldHaveSingleItem();
+        (match.GetProperty("projectId").GetString()).ShouldBe("Second/Tests.csproj");
+        (match.GetProperty("fullyQualifiedName").GetString()).ShouldBe("Ns.Cases.Add(2,3)");
     }
 
     [Fact]
@@ -294,8 +294,8 @@ public sealed class TestRunToolTests
         using var doc = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance)
             .GetTestResult("Ns.C.M(x: 1) [net8.0]", run.RunId));
 
-        var match = Assert.Single(doc.RootElement.GetProperty("matches").EnumerateArray());
-        Assert.Equal("net8.0", match.GetProperty("targetFramework").GetString());
+        var match = (doc.RootElement.GetProperty("matches").EnumerateArray()).ShouldHaveSingleItem();
+        (match.GetProperty("targetFramework").GetString()).ShouldBe("net8.0");
     }
 
     [Theory]
@@ -334,8 +334,8 @@ public sealed class TestRunToolTests
         using var doc = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance)
             .GetTestResult("Shared.Test", run.RunId, secondProject));
 
-        var match = Assert.Single(doc.RootElement.GetProperty("matches").EnumerateArray());
-        Assert.Equal("New", match.GetProperty("failureClassification").GetString());
+        var match = (doc.RootElement.GetProperty("matches").EnumerateArray()).ShouldHaveSingleItem();
+        (match.GetProperty("failureClassification").GetString()).ShouldBe("New");
     }
 
     [Fact]
@@ -360,13 +360,13 @@ public sealed class TestRunToolTests
         };
 
         var dto = result.ToDto();
-        var attachment = Assert.Single(dto.Attachments);
+        var attachment = (dto.Attachments).ShouldHaveSingleItem();
 
-        Assert.Equal("stdout", dto.Output);
-        Assert.Equal("stderr", dto.ErrorOutput);
-        Assert.Equal("report.txt", attachment.FileName);
-        Assert.Equal("/artifacts/0123456789abcdef0123456789abcdef/2", attachment.Url);
-        Assert.True(attachment.Retained);
+        (dto.Output).ShouldBe("stdout");
+        (dto.ErrorOutput).ShouldBe("stderr");
+        (attachment.FileName).ShouldBe("report.txt");
+        (attachment.Url).ShouldBe("/artifacts/0123456789abcdef0123456789abcdef/2");
+        (attachment.Retained).ShouldBeTrue();
     }
 
     [Fact]
@@ -387,8 +387,8 @@ public sealed class TestRunToolTests
 
         using var doc = JsonDocument.Parse(new TestTools(engine, NullMcpCallRecorder.Instance).GetTestRun(run.RunId));
 
-        Assert.Equal(["One", "Two"], doc.RootElement.GetProperty("tests").EnumerateArray()
-            .Select(t => t.GetProperty("projectId").GetString()));
+        (doc.RootElement.GetProperty("tests").EnumerateArray()
+            .Select(t => t.GetProperty("projectId").GetString())).ShouldBe(["One", "Two"]);
     }
 
     [Fact]
@@ -410,10 +410,13 @@ public sealed class TestRunToolTests
 
         using var doc = JsonDocument.Parse(tools.GetTestRun(run.RunId));
         var tests = doc.RootElement.GetProperty("tests").EnumerateArray().ToArray();
-        Assert.Equal(2, tests.Length);
-        Assert.Equal("One/Tests.csproj", tests[0].GetProperty("projectId").GetString());
-        Assert.Equal("Two/Tests.csproj", tests[1].GetProperty("projectId").GetString());
-        Assert.All(tests, test => Assert.Equal("Shared.Test", test.GetProperty("fullyQualifiedName").GetString()));
+        (tests.Length).ShouldBe(2);
+        (tests[0].GetProperty("projectId").GetString()).ShouldBe("One/Tests.csproj");
+        (tests[1].GetProperty("projectId").GetString()).ShouldBe("Two/Tests.csproj");
+        foreach (var test in tests)
+{
+    (test.GetProperty("fullyQualifiedName").GetString()).ShouldBe("Shared.Test");
+};
     }
 
     [Fact]
@@ -428,13 +431,13 @@ public sealed class TestRunToolTests
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
 
         using var filtered = JsonDocument.Parse(tools.GetTestRun("filtered"));
-        Assert.True(filtered.RootElement.GetProperty("isFiltered").GetBoolean());
-        Assert.False(filtered.RootElement.GetProperty("isFullScope").GetBoolean());
-        Assert.False(filtered.RootElement.GetProperty("isCurrentFullResult").GetBoolean());
+        (filtered.RootElement.GetProperty("isFiltered").GetBoolean()).ShouldBeTrue();
+        (filtered.RootElement.GetProperty("isFullScope").GetBoolean()).ShouldBeFalse();
+        (filtered.RootElement.GetProperty("isCurrentFullResult").GetBoolean()).ShouldBeFalse();
 
         using var stale = JsonDocument.Parse(tools.GetTestRun("stale"));
-        Assert.Equal("Stale", stale.RootElement.GetProperty("freshness").GetString());
-        Assert.False(stale.RootElement.GetProperty("isCurrentFullResult").GetBoolean());
+        (stale.RootElement.GetProperty("freshness").GetString()).ShouldBe("Stale");
+        (stale.RootElement.GetProperty("isCurrentFullResult").GetBoolean()).ShouldBeFalse();
     }
 
     [Fact]
@@ -446,8 +449,8 @@ public sealed class TestRunToolTests
 
         using var doc = JsonDocument.Parse(tools.GetTestRun("active"));
 
-        Assert.Equal("Running", doc.RootElement.GetProperty("status").GetString());
-        Assert.False(doc.RootElement.GetProperty("isTerminal").GetBoolean());
+        (doc.RootElement.GetProperty("status").GetString()).ShouldBe("Running");
+        (doc.RootElement.GetProperty("isTerminal").GetBoolean()).ShouldBeFalse();
     }
 
     [Theory]
@@ -467,8 +470,8 @@ public sealed class TestRunToolTests
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
 
         using var doc = JsonDocument.Parse(tools.GetTestRun(status == TestRunStatus.Queued ? "active" : run.RunId));
-        Assert.Equal("/w/App.slnx", doc.RootElement.GetProperty("solutionPath").GetString());
-        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("context").ValueKind);
+        (doc.RootElement.GetProperty("solutionPath").GetString()).ShouldBe("/w/App.slnx");
+        (doc.RootElement.GetProperty("context").ValueKind).ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]
@@ -491,24 +494,24 @@ public sealed class TestRunToolTests
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
         using var doc = JsonDocument.Parse(tools.GetTestRun(failed.RunId));
         var root = doc.RootElement;
-        Assert.Equal("BuildFailed", root.GetProperty("status").GetString());
-        Assert.Equal("Current", root.GetProperty("freshness").GetString());
-        Assert.False(root.GetProperty("isCurrentFullResult").GetBoolean());
-        Assert.Equal(0, root.GetProperty("tests").GetArrayLength());
-        Assert.Equal("Failed", root.GetProperty("build").GetProperty("status").GetString());
-        Assert.Equal(diagnostic, root.GetProperty("build").GetProperty("errors")[0].GetString());
-        Assert.Equal(2, root.GetProperty("build").GetProperty("omittedErrors").GetInt32());
-        Assert.Equal(3, root.GetProperty("build").GetProperty("omittedWarnings").GetInt32());
+        (root.GetProperty("status").GetString()).ShouldBe("BuildFailed");
+        (root.GetProperty("freshness").GetString()).ShouldBe("Current");
+        (root.GetProperty("isCurrentFullResult").GetBoolean()).ShouldBeFalse();
+        (root.GetProperty("tests").GetArrayLength()).ShouldBe(0);
+        (root.GetProperty("build").GetProperty("status").GetString()).ShouldBe("Failed");
+        (root.GetProperty("build").GetProperty("errors")[0].GetString()).ShouldBe(diagnostic);
+        (root.GetProperty("build").GetProperty("omittedErrors").GetInt32()).ShouldBe(2);
+        (root.GetProperty("build").GetProperty("omittedWarnings").GetInt32()).ShouldBe(3);
 
         var json = JsonSerializer.Serialize(failed.ToDto(), JsonRpcSerializer.Options);
         var dto = JsonSerializer.Deserialize<TestRunDto>(json, JsonRpcSerializer.Options)!;
-        Assert.Equal(failed.RunId, dto.RunId);
-        Assert.Equal(BuildStatusDto.Failed, dto.Build!.Status);
-        Assert.Equal([diagnostic], dto.Build.Errors);
-        Assert.Equal(2, dto.Build.OmittedErrors);
-        Assert.Equal(3, dto.Build.OmittedWarnings);
-        Assert.Equal(12, dto.Build.DurationMs);
-        Assert.Null(Run("no-build", 3).ToDto().Build);
+        (dto.RunId).ShouldBe(failed.RunId);
+        (dto.Build!.Status).ShouldBe(BuildStatusDto.Failed);
+        (dto.Build.Errors).ShouldBe([diagnostic]);
+        (dto.Build.OmittedErrors).ShouldBe(2);
+        (dto.Build.OmittedWarnings).ShouldBe(3);
+        (dto.Build.DurationMs).ShouldBe(12);
+        (Run("no-build", 3).ToDto().Build).ShouldBeNull();
     }
 
     [Fact]
@@ -528,34 +531,34 @@ public sealed class TestRunToolTests
         var json = JsonSerializer.Serialize(run.ToDto(), JsonRpcSerializer.Options);
         var dto = JsonSerializer.Deserialize<TestRunDto>(json, JsonRpcSerializer.Options)!;
 
-        Assert.Equal("Selected by changed lines.", dto.SelectionExplanation);
-        var mapped = Assert.Single(Assert.Single(dto.SelectionReasons!).Value);
-        Assert.Equal(("/w/src/A.cs", "4", "3-5", "class"), (mapped.FilePath, mapped.ChangedLines, mapped.ExecutedLines, mapped.Granularity));
-        Assert.Equal([new BranchLineDto(4, 1, 2)], mapped.Branches);
-        Assert.Null(Run("full", 5).ToDto().SelectionReasons);
+        (dto.SelectionExplanation).ShouldBe("Selected by changed lines.");
+        var mapped = ((dto.SelectionReasons!).ShouldHaveSingleItem().Value).ShouldHaveSingleItem();
+        ((mapped.FilePath, mapped.ChangedLines, mapped.ExecutedLines, mapped.Granularity)).ShouldBe(("/w/src/A.cs", "4", "3-5", "class"));
+        (mapped.Branches).ShouldBe([new BranchLineDto(4, 1, 2)]);
+        (Run("full", 5).ToDto().SelectionReasons).ShouldBeNull();
 
         var engine = new StubEngine();
         engine.State.RecentRuns = [run, Run("full", 5)];
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
         using var document = JsonDocument.Parse(tools.GetTestRun("selective"));
         var context = document.RootElement.GetProperty("context");
-        Assert.Equal("Selected by changed lines.", context.GetProperty("selectionExplanation").GetString());
+        (context.GetProperty("selectionExplanation").GetString()).ShouldBe("Selected by changed lines.");
         var reasons = context.GetProperty("selectionReasons").GetProperty("Ns.A.First");
-        Assert.Equal(1, reasons.GetArrayLength());
-        Assert.Equal(reason.FilePath, reasons[0].GetProperty("filePath").GetString());
-        Assert.Equal(reason.ChangedLines, reasons[0].GetProperty("changedLines").GetString());
-        Assert.Equal(reason.ExecutedLines, reasons[0].GetProperty("executedLines").GetString());
-        Assert.Equal(reason.Granularity, reasons[0].GetProperty("granularity").GetString());
-        Assert.Equal(reason.ProjectPath, reasons[0].GetProperty("projectPath").GetString());
-        Assert.Equal((4, 1, 2), (
+        (reasons.GetArrayLength()).ShouldBe(1);
+        (reasons[0].GetProperty("filePath").GetString()).ShouldBe(reason.FilePath);
+        (reasons[0].GetProperty("changedLines").GetString()).ShouldBe(reason.ChangedLines);
+        (reasons[0].GetProperty("executedLines").GetString()).ShouldBe(reason.ExecutedLines);
+        (reasons[0].GetProperty("granularity").GetString()).ShouldBe(reason.Granularity);
+        (reasons[0].GetProperty("projectPath").GetString()).ShouldBe(reason.ProjectPath);
+        ((
             reasons[0].GetProperty("branches")[0].GetProperty("line").GetInt32(),
             reasons[0].GetProperty("branches")[0].GetProperty("taken").GetInt32(),
-            reasons[0].GetProperty("branches")[0].GetProperty("total").GetInt32()));
+            reasons[0].GetProperty("branches")[0].GetProperty("total").GetInt32())).ShouldBe((4, 1, 2));
 
         using var fullDocument = JsonDocument.Parse(tools.GetTestRun("full"));
         var fullContext = fullDocument.RootElement.GetProperty("context");
-        Assert.Equal(JsonValueKind.Null, fullContext.GetProperty("selectionExplanation").ValueKind);
-        Assert.Equal(JsonValueKind.Null, fullContext.GetProperty("selectionReasons").ValueKind);
+        (fullContext.GetProperty("selectionExplanation").ValueKind).ShouldBe(JsonValueKind.Null);
+        (fullContext.GetProperty("selectionReasons").ValueKind).ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]
@@ -563,9 +566,9 @@ public sealed class TestRunToolTests
     {
         var tools = new TestTools(new StubEngine(), NullMcpCallRecorder.Instance);
 
-        var ex = Assert.Throws<McpException>(() => tools.GetTestRun("missing"));
-        Assert.Contains("missing", ex.Message);
-        _ = Assert.Throws<McpException>(() => tools.GetTestRun(""));
+        var ex = (() => tools.GetTestRun("missing")).ShouldThrowExactly<McpException>();
+        (ex.Message).ShouldContain("missing");
+        _ = (() => tools.GetTestRun("")).ShouldThrowExactly<McpException>();
     }
 
     [Fact]
@@ -584,10 +587,10 @@ public sealed class TestRunToolTests
 
         var result = tools.GetTestResults();
 
-        Assert.Contains("Latest Run: run-9 | Status: Completed", result);
-        Assert.Contains("Restored: Restored from the previous Piston session; not re-verified since restart.", result);
-        Assert.Contains("Suite: T [T/T.csproj] (run run-9) (restored; not re-verified)", result);
-        Assert.Contains("may combine several runs", result);
+        (result).ShouldContain("Latest Run: run-9 | Status: Completed");
+        (result).ShouldContain("Restored: Restored from the previous Piston session; not re-verified since restart.");
+        (result).ShouldContain("Suite: T [T/T.csproj] (run run-9) (restored; not re-verified)");
+        (result).ShouldContain("may combine several runs");
     }
     [Fact]
     public void GetTestRunAndResultsReportLocallyQueuedRunWithoutAdmission()
@@ -599,11 +602,11 @@ public sealed class TestRunToolTests
         var tools = new TestTools(engine, NullMcpCallRecorder.Instance);
 
         using var doc = JsonDocument.Parse(tools.GetTestRun("active"));
-        Assert.Equal("Queued", doc.RootElement.GetProperty("status").GetString());
-        Assert.False(doc.RootElement.TryGetProperty("admission", out _));
+        (doc.RootElement.GetProperty("status").GetString()).ShouldBe("Queued");
+        (doc.RootElement.TryGetProperty("admission", out _)).ShouldBeFalse();
 
         var results = tools.GetTestResults();
-        Assert.Contains("Active Run: queued-run | Status: Queued", results);
-        Assert.DoesNotContain("Admission:", results);
+        (results).ShouldContain("Active Run: queued-run | Status: Queued");
+        (results).ShouldNotContain("Admission:");
     }
 }

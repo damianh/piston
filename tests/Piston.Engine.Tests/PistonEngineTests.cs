@@ -18,7 +18,7 @@ public sealed class PistonEngineTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("piston-clear-test-").FullName;
 
     [Fact]
-    public void OwnershipHandle_IsNotExposedToLibraryConsumers() => Assert.Null(typeof(PistonEngine).GetProperty("Ownership"));
+    public void OwnershipHandle_IsNotExposedToLibraryConsumers() => (typeof(PistonEngine).GetProperty("Ownership")).ShouldBeNull();
 
     [Fact]
     public async Task RequiredTrust_DefersRepositoryAccessAndRunsUntilApproved()
@@ -47,27 +47,27 @@ public sealed class PistonEngineTests : IDisposable
         {
             await engine.StartAsync(solution, () =>
             {
-                Assert.Equal(PistonPhase.AwaitingTrust, engine.State.Phase);
-                Assert.Equal("Test.slnx", engine.State.SolutionDisplayPath);
-                Assert.Equal(solution, engine.State.SolutionPath);
+                (engine.State.Phase).ShouldBe(PistonPhase.AwaitingTrust);
+                (engine.State.SolutionDisplayPath).ShouldBe("Test.slnx");
+                (engine.State.SolutionPath).ShouldBe(solution);
                 return Task.CompletedTask;
             });
 
-            Assert.Equal(PistonPhase.AwaitingTrust, engine.State.Phase);
-            Assert.Equal(WorktreeIdentity.CanonicalizePath(Path.Combine(worktree, ".git")), engine.State.RepositoryTrustPath);
-            Assert.False(buildService.Started.Task.IsCompleted);
-            Assert.False(Directory.Exists(Path.Combine(worktree, ".piston")));
-            _ = await Assert.ThrowsAsync<RepositoryNotTrustedException>(() => engine.RequestRunAsync());
-            _ = Assert.Throws<RepositoryNotTrustedException>(() => engine.Pause());
-            _ = Assert.Throws<RepositoryNotTrustedException>(() => engine.Resume());
+            (engine.State.Phase).ShouldBe(PistonPhase.AwaitingTrust);
+            (engine.State.RepositoryTrustPath).ShouldBe(WorktreeIdentity.CanonicalizePath(Path.Combine(worktree, ".git")));
+            (buildService.Started.Task.IsCompleted).ShouldBeFalse();
+            (Directory.Exists(Path.Combine(worktree, ".piston"))).ShouldBeFalse();
+            _ = await (() => engine.RequestRunAsync()).ShouldThrowExactlyAsync<RepositoryNotTrustedException>();
+            _ = (() => engine.Pause()).ShouldThrowExactly<RepositoryNotTrustedException>();
+            _ = (() => engine.Resume()).ShouldThrowExactly<RepositoryNotTrustedException>();
 
             engine.Stop();
-            Assert.Equal(PistonPhase.AwaitingTrust, engine.State.Phase);
+            (engine.State.Phase).ShouldBe(PistonPhase.AwaitingTrust);
             await engine.GrantTrustAsync();
             await buildService.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), _ct);
-            Assert.True(new RepositoryTrustStore(Path.Combine(_root, "trust", "repositories.json"))
-                .IsTrusted(CloneIdentity.FromWorktreePath(worktree)));
-            Assert.NotEqual(PistonPhase.AwaitingTrust, engine.State.Phase);
+            (new RepositoryTrustStore(Path.Combine(_root, "trust", "repositories.json"))
+                .IsTrusted(CloneIdentity.FromWorktreePath(worktree))).ShouldBeTrue();
+            (engine.State.Phase).ShouldNotBe(PistonPhase.AwaitingTrust);
         }
         finally
         {
@@ -118,10 +118,10 @@ public sealed class PistonEngineTests : IDisposable
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30), _ct);
             disposing = engine.DisposeAsync().AsTask();
 
-            Assert.False(disposing.IsCompleted);
-            _ = Assert.Throws<WorktreeOwnershipConflictException>(() => WorktreeOwnership.Acquire(directory, solution));
-            _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.GrantTrustAsync());
-            _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.RefreshTrustAsync());
+            (disposing.IsCompleted).ShouldBeFalse();
+            _ = (() => WorktreeOwnership.Acquire(directory, solution)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
+            _ = await (() => engine.GrantTrustAsync()).ShouldThrowExactlyAsync<ObjectDisposedException>();
+            _ = await (() => engine.RefreshTrustAsync()).ShouldThrowExactlyAsync<ObjectDisposedException>();
 
             release.SetResult();
             buildService.Release();
@@ -163,8 +163,8 @@ public sealed class PistonEngineTests : IDisposable
         {
             await buildService.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), _ct);
             disposing = engine.DisposeAsync().AsTask();
-            Assert.False(disposing.IsCompleted);
-            _ = Assert.Throws<WorktreeOwnershipConflictException>(() => WorktreeOwnership.Acquire(directory, solution));
+            (disposing.IsCompleted).ShouldBeFalse();
+            _ = (() => WorktreeOwnership.Acquire(directory, solution)).ShouldThrowExactly<WorktreeOwnershipConflictException>();
 
             buildService.Release();
             await starting.WaitAsync(TimeSpan.FromSeconds(30), _ct);
@@ -193,7 +193,7 @@ public sealed class PistonEngineTests : IDisposable
         File.WriteAllText(oldTicket, "legacy ticket");
         File.WriteAllText(oldLease, "legacy lease");
         using var heldLease = ExclusiveFileLock.TryAcquire(oldLease, FileMode.Open);
-        Assert.NotNull(heldLease);
+        (heldLease).ShouldNotBeNull();
 
         var gates = new List<GatedBuildService>();
         var engines = new List<PistonEngine>();
@@ -224,9 +224,12 @@ public sealed class PistonEngineTests : IDisposable
             }
 
             await Task.WhenAll(gates.Select(gate => gate.Started.Task)).WaitAsync(TimeSpan.FromSeconds(30), _ct);
-            Assert.All(engines, engine => Assert.NotNull(engine.Ownership));
-            Assert.Equal("legacy ticket", File.ReadAllText(oldTicket));
-            Assert.True(File.Exists(oldLease));
+            foreach (var engine in engines)
+{
+    (engine.Ownership).ShouldNotBeNull();
+};
+            (File.ReadAllText(oldTicket)).ShouldBe("legacy ticket");
+            (File.Exists(oldLease)).ShouldBeTrue();
         }
         finally
         {
@@ -287,19 +290,19 @@ public sealed class PistonEngineTests : IDisposable
         engine.State.StateChanged += () =>
         {
             notified = true;
-            Assert.Empty(engine.State.TestSuites);
-            Assert.Null(engine.State.LastRunTime);
-            Assert.False(engine.State.HasCoverageData);
-            Assert.Null(engine.State.CoverageImpactDetail);
-            Assert.False(store.HasCoverageData(filePath));
+            (engine.State.TestSuites).ShouldBeEmpty();
+            (engine.State.LastRunTime).ShouldBeNull();
+            (engine.State.HasCoverageData).ShouldBeFalse();
+            (engine.State.CoverageImpactDetail).ShouldBeNull();
+            (store.HasCoverageData(filePath)).ShouldBeFalse();
         };
 
         engine.ClearResults();
 
-        Assert.True(notified);
-        Assert.Equal("KeepFilter", engine.State.TestFilter);
-        Assert.Equal(coverageEnabled, engine.State.CoverageEnabled);
-        Assert.Empty(store.GetTestsCoveringFile(filePath));
+        (notified).ShouldBeTrue();
+        (engine.State.TestFilter).ShouldBe("KeepFilter");
+        (engine.State.CoverageEnabled).ShouldBe(coverageEnabled);
+        (store.GetTestsCoveringFile(filePath)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -313,7 +316,7 @@ public sealed class PistonEngineTests : IDisposable
         engine.ClearResults();
         engine.ClearResults();
 
-        Assert.False(File.Exists(Path.Combine(_root, ".piston", "piston.db")));
+        (File.Exists(Path.Combine(_root, ".piston", "piston.db"))).ShouldBeFalse();
     }
 
     [Theory]
@@ -366,10 +369,10 @@ public sealed class PistonEngineTests : IDisposable
 
         var path = engine.GetTestArtifact(runId, 0);
 
-        Assert.NotNull(path);
-        Assert.Equal("test artifact", File.ReadAllText(path));
-        Assert.Null(engine.GetTestArtifact(runId, 1));
-        Assert.Null(engine.GetTestArtifact("fedcba9876543210fedcba9876543210", 0));
+        (path).ShouldNotBeNull();
+        (File.ReadAllText(path)).ShouldBe("test artifact");
+        (engine.GetTestArtifact(runId, 1)).ShouldBeNull();
+        (engine.GetTestArtifact("fedcba9876543210fedcba9876543210", 0)).ShouldBeNull();
     }
 
     [Fact]
@@ -387,11 +390,11 @@ public sealed class PistonEngineTests : IDisposable
             ExecutionCoordinationDirectory = coordination,
         });
 
-        var ex = await Assert.ThrowsAsync<WorktreeOwnershipConflictException>(() => engine.StartAsync(solution));
+        var ex = await (() => engine.StartAsync(solution)).ShouldThrowExactlyAsync<WorktreeOwnershipConflictException>();
 
-        Assert.Equal(Environment.ProcessId, ex.Owner?.ProcessId);
-        Assert.Null(engine.Ownership);
-        Assert.Equal(PistonPhase.Idle, engine.State.Phase);
+        (ex.Owner?.ProcessId).ShouldBe(Environment.ProcessId);
+        (engine.Ownership).ShouldBeNull();
+        (engine.State.Phase).ShouldBe(PistonPhase.Idle);
     }
 
     [Fact]
@@ -411,18 +414,18 @@ public sealed class PistonEngineTests : IDisposable
         engine.State.StateChanged += () => phases.Add(engine.State.Phase);
         var heldOwnershipDuringCallback = false;
 
-        var ex = await Assert.ThrowsAsync<IOException>(() => engine.StartAsync(solution, () =>
+        var ex = await (() => engine.StartAsync(solution, () =>
         {
             heldOwnershipDuringCallback = engine.Ownership is not null;
             throw new IOException("Address already in use");
-        }));
+        })).ShouldThrowExactlyAsync<IOException>();
 
-        Assert.Equal("Address already in use", ex.Message);
-        Assert.True(heldOwnershipDuringCallback);
-        Assert.Empty(phases);
-        Assert.Null(engine.State.CurrentRun);
-        Assert.Null(engine.State.LastRun);
-        Assert.Null(engine.Ownership);
+        (ex.Message).ShouldBe("Address already in use");
+        (heldOwnershipDuringCallback).ShouldBeTrue();
+        (phases).ShouldBeEmpty();
+        (engine.State.CurrentRun).ShouldBeNull();
+        (engine.State.LastRun).ShouldBeNull();
+        (engine.Ownership).ShouldBeNull();
         using var free = WorktreeOwnership.Acquire(directory, solution);
     }
 
@@ -450,12 +453,12 @@ public sealed class PistonEngineTests : IDisposable
             ImpactAnalyzer: new StubImpactAnalyzer([]),
             SdkVersionProvider: _ => null));
 
-        var ex = await Assert.ThrowsAsync<ExecutionCoordinationException>(() => engine.StartAsync(solution));
+        var ex = await (() => engine.StartAsync(solution)).ShouldThrowExactlyAsync<ExecutionCoordinationException>();
 
-        Assert.Contains(coordination.LegacyBudgetPath, ex.Message, StringComparison.Ordinal);
-        Assert.Contains("Remove", ex.Message, StringComparison.Ordinal);
-        Assert.Equal(budget, File.ReadAllText(coordination.LegacyBudgetPath));
-        Assert.Null(engine.Ownership);
+        (ex.Message).Contains(coordination.LegacyBudgetPath, StringComparison.Ordinal).ShouldBeTrue();
+        (ex.Message).Contains("Remove", StringComparison.Ordinal).ShouldBeTrue();
+        (File.ReadAllText(coordination.LegacyBudgetPath)).ShouldBe(budget);
+        (engine.Ownership).ShouldBeNull();
         using (WorktreeOwnership.Acquire(coordination, solution))
         {
         }
@@ -465,7 +468,7 @@ public sealed class PistonEngineTests : IDisposable
         {
             await engine.StartAsync(solution);
             await buildService.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), _ct);
-            Assert.NotNull(engine.Ownership);
+            (engine.Ownership).ShouldNotBeNull();
         }
         finally
         {

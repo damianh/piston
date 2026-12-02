@@ -25,12 +25,12 @@ public sealed class WatchStripTests
                 new BuildResultDto(BuildStatusDto.Succeeded, [], [], 4200), elapsedMs: 6000),
             "/repo");
 
-        Assert.Equal("Calc.cs +1 saved", summary.Trigger);
-        Assert.Equal($"src/Calc.cs{Environment.NewLine}src/Other.cs", summary.TriggerDetail);
-        Assert.Equal("build 4.2s", summary.Build);
-        Assert.False(summary.BuildFailed);
-        Assert.Equal("1 project", summary.Scope);
-        Assert.Equal("6.0s", summary.Duration);
+        (summary.Trigger).ShouldBe("Calc.cs +1 saved");
+        (summary.TriggerDetail).ShouldBe($"src/Calc.cs{Environment.NewLine}src/Other.cs");
+        (summary.Build).ShouldBe("build 4.2s");
+        (summary.BuildFailed).ShouldBeFalse();
+        (summary.Scope).ShouldBe("1 project");
+        (summary.Duration).ShouldBe("6.0s");
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class WatchStripTests
     {
         var summary = WatchStrip.Summarize(Run("FileChange", ["/repo/src/sed3xYoqV", "/repo/src/Calc.cs"]), "/repo");
 
-        Assert.Equal("Calc.cs +1 saved", summary.Trigger);
+        (summary.Trigger).ShouldBe("Calc.cs +1 saved");
     }
 
     [Theory]
@@ -49,11 +49,11 @@ public sealed class WatchStripTests
     {
         var summary = WatchStrip.Summarize(Run(trigger, fullScope: true), "/repo");
 
-        Assert.Equal(label, summary.Trigger);
-        Assert.Null(summary.TriggerDetail);
-        Assert.Equal("every test", summary.Scope);
-        Assert.Null(summary.Build);
-        Assert.Null(summary.Duration);
+        (summary.Trigger).ShouldBe(label);
+        (summary.TriggerDetail).ShouldBeNull();
+        (summary.Scope).ShouldBe("every test");
+        (summary.Build).ShouldBeNull();
+        (summary.Duration).ShouldBeNull();
     }
 
     [Fact]
@@ -62,14 +62,14 @@ public sealed class WatchStripTests
         var failed = WatchStrip.Summarize(Run("Forced", build: new BuildResultDto(BuildStatusDto.Failed, ["e"], [], 1500)), null);
         var skipped = WatchStrip.Summarize(Run("Forced", build: new BuildResultDto(BuildStatusDto.Skipped, [], [], 0)), null);
 
-        Assert.Equal("build failed after 1.5s", failed.Build);
-        Assert.True(failed.BuildFailed);
-        Assert.Equal("build skipped", skipped.Build);
+        (failed.Build).ShouldBe("build failed after 1.5s");
+        (failed.BuildFailed).ShouldBeTrue();
+        (skipped.Build).ShouldBe("build skipped");
     }
 
     [Fact]
     public void ShortTestName_KeepsTheMethodAndArguments() =>
-        Assert.Equal("Adds(a: \"x.y\")", WatchStrip.ShortTestName("App.Tests.CalcTests.Adds(a: \"x.y\")"));
+        (WatchStrip.ShortTestName("App.Tests.CalcTests.Adds(a: \"x.y\")")).ShouldBe("Adds(a: \"x.y\")");
 
     [Theory]
     [InlineData(1, 0, "passed")]
@@ -81,7 +81,7 @@ public sealed class WatchStripTests
     {
         var run = Run("Forced") with { TotalTests = passed + skipped, Passed = passed, Skipped = skipped };
 
-        Assert.Equal(expected, WatchStrip.PassedSkippedLabel(run));
+        (WatchStrip.PassedSkippedLabel(run)).ShouldBe(expected);
     }
 
     [Theory]
@@ -93,7 +93,7 @@ public sealed class WatchStripTests
     {
         var run = Run("Forced") with { Status = status, FixedTests = [new("Tests", "Fixed")], NewlyFailingTests = [new("Tests", "Broke")] };
 
-        Assert.Equal(expected, WatchStrip.ShowOutcomeSummary(run));
-        Assert.True(WatchStrip.ShowOutcomeSummary(run with { FixedTests = [], NewlyFailingTests = [] }));
+        (WatchStrip.ShowOutcomeSummary(run)).ShouldBe(expected);
+        (WatchStrip.ShowOutcomeSummary(run with { FixedTests = [], NewlyFailingTests = [] })).ShouldBeTrue();
     }
 }

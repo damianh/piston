@@ -51,13 +51,13 @@ public sealed class OrchestratorRetryTests : IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (_state.LastRun is not { Trigger: TestRunTrigger.Startup })
         {
-            Assert.True(DateTime.UtcNow < deadline, "The startup run did not finish.");
+            (DateTime.UtcNow < deadline).ShouldBeTrue("The startup run did not finish.");
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 
     private static TestResult Test(TestRunRecord run, string name) =>
-        Assert.Single(run.Suites.SelectMany(s => s.Tests), t => t.FullyQualifiedName == name);
+        (run.Suites.SelectMany(s => s.Tests)).Where(t => t.FullyQualifiedName == name).ShouldHaveSingleItem();
 
     [Fact]
     public async Task Failed_tests_are_not_retried_by_default()
@@ -67,9 +67,9 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        _ = Assert.Single(_runner.Calls);
-        Assert.Equal(0, run.RetryLimit);
-        Assert.Empty(Test(run, "B.Tests.Test1").Attempts);
+        _ = (_runner.Calls).ShouldHaveSingleItem();
+        (run.RetryLimit).ShouldBe(0);
+        (Test(run, "B.Tests.Test1").Attempts).ShouldBeEmpty();
     }
 
     [Fact]
@@ -83,16 +83,16 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal(TestStatus.Passed, test.Status);
-        var attempt = Assert.Single(test.Attempts);
-        Assert.Equal((TestStatus.Failed, "boom"), (attempt.Status, attempt.ErrorMessage));
-        Assert.Equal(2, run.RetryLimit);
-        Assert.Null(run.RetriesSkippedReason);
-        Assert.Equal(2, _runner.Calls.Count);
-        Assert.Equal("FullyQualifiedName=B.Tests.Test1", _runner.Calls[1].Filter);
-        Assert.False(_runner.Calls[1].Coverage);
-        Assert.Null(_state.RetryStatus);
-        Assert.Contains(_state.TestSuites.SelectMany(s => s.Tests), t => t.FullyQualifiedName == "B.Tests.Test1" && t.Status == TestStatus.Passed);
+        (test.Status).ShouldBe(TestStatus.Passed);
+        var attempt = (test.Attempts).ShouldHaveSingleItem();
+        ((attempt.Status, attempt.ErrorMessage)).ShouldBe((TestStatus.Failed, "boom"));
+        (run.RetryLimit).ShouldBe(2);
+        (run.RetriesSkippedReason).ShouldBeNull();
+        (_runner.Calls.Count).ShouldBe(2);
+        (_runner.Calls[1].Filter).ShouldBe("FullyQualifiedName=B.Tests.Test1");
+        (_runner.Calls[1].Coverage).ShouldBeFalse();
+        (_state.RetryStatus).ShouldBeNull();
+        (_state.TestSuites.SelectMany(s => s.Tests)).Any(t => t.FullyQualifiedName == "B.Tests.Test1" && t.Status == TestStatus.Passed).ShouldBeTrue();
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        Assert.Equal(TestRunStatus.Cancelled, run.Status);
-        Assert.Contains("retrying", run.StatusReason, StringComparison.OrdinalIgnoreCase);
+        (run.Status).ShouldBe(TestRunStatus.Cancelled);
+        (run.StatusReason).Contains("retrying", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
 
     [Fact]
@@ -131,10 +131,10 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        Assert.Equal(TestRunStatus.Completed, run.Status);
-        Assert.Equal(TestStatus.Failed, Test(run, "B.Tests.Test1").Status);
-        Assert.Contains("retry runner failed", run.RetriesSkippedReason, StringComparison.Ordinal);
-        Assert.Null(_state.RetryStatus);
+        (run.Status).ShouldBe(TestRunStatus.Completed);
+        (Test(run, "B.Tests.Test1").Status).ShouldBe(TestStatus.Failed);
+        (run.RetriesSkippedReason).Contains("retry runner failed", StringComparison.Ordinal).ShouldBeTrue();
+        (_state.RetryStatus).ShouldBeNull();
     }
 
     [Fact]
@@ -149,10 +149,10 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal((TestStatus.Failed, "B.Tests.Test1 [net10.0]"), (test.Status, test.ResultKey));
-        Assert.Empty(test.Attempts);
-        Assert.Equal(2, _runner.Calls.Count);
-        Assert.Contains("unambiguously", run.RetriesSkippedReason, StringComparison.Ordinal);
+        ((test.Status, test.ResultKey)).ShouldBe((TestStatus.Failed, "B.Tests.Test1 [net10.0]"));
+        (test.Attempts).ShouldBeEmpty();
+        (_runner.Calls.Count).ShouldBe(2);
+        (run.RetriesSkippedReason).Contains("unambiguously", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -167,9 +167,9 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal(TestStatus.Failed, test.Status);
-        Assert.Empty(test.Attempts);
-        Assert.Contains("unambiguously", run.RetriesSkippedReason, StringComparison.Ordinal);
+        (test.Status).ShouldBe(TestStatus.Failed);
+        (test.Attempts).ShouldBeEmpty();
+        (run.RetriesSkippedReason).Contains("unambiguously", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -184,10 +184,10 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal(TestStatus.Failed, test.Status);
-        Assert.Empty(test.Attempts);
-        Assert.Equal(2, _runner.Calls.Count);
-        Assert.Contains("not being retried", run.RetriesSkippedReason, StringComparison.Ordinal);
+        (test.Status).ShouldBe(TestStatus.Failed);
+        (test.Attempts).ShouldBeEmpty();
+        (_runner.Calls.Count).ShouldBe(2);
+        (run.RetriesSkippedReason).Contains("not being retried", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -208,10 +208,10 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal(TestStatus.Failed, test.Status);
-        Assert.Empty(test.Attempts);
-        Assert.Equal(2, _runner.Calls.Count);
-        Assert.Contains("crashed", run.RetriesSkippedReason, StringComparison.Ordinal);
+        (test.Status).ShouldBe(TestStatus.Failed);
+        (test.Attempts).ShouldBeEmpty();
+        (_runner.Calls.Count).ShouldBe(2);
+        (run.RetriesSkippedReason).Contains("crashed", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -225,8 +225,8 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        Assert.Equal(TestStatus.Passed, Test(run, "B.Tests.Test1").Status);
-        Assert.Contains("timed out", run.RetriesSkippedReason, StringComparison.Ordinal);
+        (Test(run, "B.Tests.Test1").Status).ShouldBe(TestStatus.Passed);
+        (run.RetriesSkippedReason).Contains("timed out", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -239,10 +239,10 @@ public sealed class OrchestratorRetryTests : IDisposable
         var run = await RunAsync();
 
         var test = Test(run, "B.Tests.Test1");
-        Assert.Equal(TestStatus.Failed, test.Status);
-        Assert.Equal([TestStatus.Failed, TestStatus.Failed], test.Attempts.Select(a => a.Status));
-        Assert.Equal(3, _runner.Calls.Count);
-        Assert.Empty(Test(run, "A.Tests.Test1").Attempts);
+        (test.Status).ShouldBe(TestStatus.Failed);
+        (test.Attempts.Select(a => a.Status)).ShouldBe([TestStatus.Failed, TestStatus.Failed]);
+        (_runner.Calls.Count).ShouldBe(3);
+        (Test(run, "A.Tests.Test1").Attempts).ShouldBeEmpty();
     }
 
     [Fact]
@@ -254,8 +254,8 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        _ = Assert.Single(_runner.Calls);
-        Assert.Contains("not retried", run.RetriesSkippedReason, StringComparison.Ordinal);
+        _ = (_runner.Calls).ShouldHaveSingleItem();
+        (run.RetriesSkippedReason).Contains("not retried", StringComparison.Ordinal).ShouldBeTrue();
     }
 
     [Fact]
@@ -270,13 +270,13 @@ public sealed class OrchestratorRetryTests : IDisposable
 
         var run = await RunAsync();
 
-        var classification = Assert.Single(run.FailureClassifications);
-        Assert.Equal(FailureKind.Flaky, classification.Kind);
-        var evidence = Assert.IsType<FlakinessEvidence>(classification.Flakiness);
+        var classification = (run.FailureClassifications).ShouldHaveSingleItem();
+        (classification.Kind).ShouldBe(FailureKind.Flaky);
+        var evidence = (classification.Flakiness).ShouldBeOfType<FlakinessEvidence>();
         // The startup run passed on the same source too.
-        Assert.NotNull(evidence.Source);
-        Assert.Equal((2, 1, 1), (evidence.Passed, evidence.Failed, evidence.RetryOutcomes));
-        Assert.Equal(1, history.GetRuns()[0].PassedOnRetry);
+        (evidence.Source).ShouldNotBeNull();
+        ((evidence.Passed, evidence.Failed, evidence.RetryOutcomes)).ShouldBe((2, 1, 1));
+        (history.GetRuns()[0].PassedOnRetry).ShouldBe(1);
         _orchestrator.RunHistory = null;
     }
 
@@ -306,21 +306,21 @@ public sealed class OrchestratorRetryTests : IDisposable
             await strategy.BothRetriesStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
             var retries = scheduler.Snapshot.Items.Where(item => item.Attempt == 1 && item.State == WorkState.Running).ToArray();
-            Assert.Equal(2, retries.Length);
+            (retries.Length).ShouldBe(2);
             if (interruption != "none")
             {
-                cancelled = Assert.IsType<string>(retries[0].Project);
+                cancelled = (retries[0].Project).ShouldBeOfType<string>();
                 if (interruption == "cancel")
                 {
-                    Assert.True(await scheduler.TryCancelAsync(
-                        retries[0].Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+                    (await scheduler.TryCancelAsync(
+                        retries[0].Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
                 }
                 else
                 {
                     scheduler.Supersede(retries[0].Id);
                     await scheduler.SettledAsync().WaitAsync(_ct);
                 }
-                Assert.False(run.IsCompleted);
+                (run.IsCompleted).ShouldBeFalse();
             }
         }
         finally
@@ -332,25 +332,26 @@ public sealed class OrchestratorRetryTests : IDisposable
         if (interruption != "none")
         {
             var status = interruption == "cancel" ? ProjectRunStatus.Cancelled : ProjectRunStatus.Superseded;
-            Assert.Equal(TestRunStatus.Incomplete, completed.Status);
-            Assert.Equal(status, Assert.Single(completed.Projects, project => project.ProjectPath == cancelled).Status);
-            Assert.Equal(status, state.ProjectStatuses[cancelled!]);
-            Assert.Contains(interruption == "cancel" ? "cancelled" : "superseded",
-                completed.RetriesSkippedReason, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(TestStatus.Failed, Test(completed, $"{Path.GetFileNameWithoutExtension(cancelled)}.Test1").Status);
-            var other = Assert.Single(Projects, project => project != cancelled);
+            (completed.Status).ShouldBe(TestRunStatus.Incomplete);
+            ((completed.Projects).Where(project => project.ProjectPath == cancelled).ShouldHaveSingleItem().Status).ShouldBe(status);
+            (state.ProjectStatuses[cancelled!]).ShouldBe(status);
+            (completed.RetriesSkippedReason).Contains(interruption == "cancel" ? "cancelled" : "superseded", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+            (Test(completed, $"{Path.GetFileNameWithoutExtension(cancelled)}.Test1").Status).ShouldBe(TestStatus.Failed);
+            var other = (Projects).Where(project => project != cancelled).ShouldHaveSingleItem();
             var passed = Test(completed, $"{Path.GetFileNameWithoutExtension(other)}.Test1");
-            Assert.Equal(TestStatus.Passed, passed.Status);
-            _ = Assert.Single(passed.Attempts);
+            (passed.Status).ShouldBe(TestStatus.Passed);
+            _ = (passed.Attempts).ShouldHaveSingleItem();
         }
         else
         {
-            Assert.Equal(TestRunStatus.Completed, completed.Status);
-            Assert.All(completed.Tests, test =>
-            {
-                Assert.Equal(TestStatus.Passed, test.Status);
-                _ = Assert.Single(test.Attempts);
-            });
+            (completed.Status).ShouldBe(TestRunStatus.Completed);
+            foreach (var test in completed.Tests)
+{
+    {
+                (test.Status).ShouldBe(TestStatus.Passed);
+                _ = (test.Attempts).ShouldHaveSingleItem();
+            }
+};
         }
     }
 
@@ -375,15 +376,18 @@ public sealed class OrchestratorRetryTests : IDisposable
         {
             await strategy.BothRetriesStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await scheduler.SettledAsync().WaitAsync(_ct);
-            var control = Assert.Single(scheduler.Snapshot.Items, item =>
-                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Retry failed tests" && item.State == WorkState.Running);
-            Assert.True(await scheduler.TryCancelAsync(control.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+            var control = (scheduler.Snapshot.Items).Where(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Retry failed tests" && item.State == WorkState.Running).ShouldHaveSingleItem();
+            (await scheduler.TryCancelAsync(control.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct)).ShouldBeTrue();
             var completed = await run.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Equal(TestRunStatus.Cancelled, completed!.Status);
+            (completed!.Status).ShouldBe(TestRunStatus.Cancelled);
             await scheduler.SettledAsync().WaitAsync(_ct);
             var attempts = scheduler.Snapshot.Items.Where(item => item.Attempt == 1).ToArray();
-            Assert.Equal(2, attempts.Length);
-            Assert.All(attempts, item => Assert.Equal(WorkState.Cancelled, item.State));
+            (attempts.Length).ShouldBe(2);
+            foreach (var item in attempts)
+{
+    (item.State).ShouldBe(WorkState.Cancelled);
+};
         }
         finally
         {
@@ -422,7 +426,7 @@ public sealed class OrchestratorRetryTests : IDisposable
         {
             await strategy.SecondAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             await oneRemaining.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.False(strategy.ReleaseOther.Task.IsCompleted);
+            (strategy.ReleaseOther.Task.IsCompleted).ShouldBeFalse();
         }
         finally
         {
@@ -430,13 +434,13 @@ public sealed class OrchestratorRetryTests : IDisposable
         }
 
         var completed = (await run.WaitAsync(TimeSpan.FromSeconds(10), _ct))!;
-        Assert.Equal(TestRunStatus.Completed, completed.Status);
+        (completed.Status).ShouldBe(TestRunStatus.Completed);
         var first = Test(completed, "A.Tests.Test1");
         var second = Test(completed, "B.Tests.Test1");
-        Assert.Equal(passes ? TestStatus.Passed : TestStatus.Failed, first.Status);
-        Assert.Equal([TestStatus.Failed, TestStatus.Failed], first.Attempts.Select(a => a.Status));
-        Assert.Equal(TestStatus.Passed, second.Status);
-        _ = Assert.Single(second.Attempts);
+        (first.Status).ShouldBe(passes ? TestStatus.Passed : TestStatus.Failed);
+        (first.Attempts.Select(a => a.Status)).ShouldBe([TestStatus.Failed, TestStatus.Failed]);
+        (second.Status).ShouldBe(TestStatus.Passed);
+        _ = (second.Attempts).ShouldHaveSingleItem();
     }
 
     private sealed class IndependentRetryStrategy : ITestExecutionStrategy

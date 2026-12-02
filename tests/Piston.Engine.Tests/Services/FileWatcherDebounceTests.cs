@@ -30,11 +30,11 @@ public sealed class FileWatcherDebounceTests
         }
 
         time.Advance(TimeSpan.FromMilliseconds(89));
-        Assert.Empty(fired);
+        (fired).ShouldBeEmpty();
         time.Advance(TimeSpan.FromMilliseconds(1));
-        _ = Assert.Single(fired);
+        _ = (fired).ShouldHaveSingleItem();
         time.Advance(debounce * 2);
-        _ = Assert.Single(fired);
+        _ = (fired).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -53,9 +53,8 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("Gamma.cs", WatcherChangeTypes.Created, time.GetUtcNow()));
         time.Advance(debounce);
 
-        var batch = Assert.Single(batches);
-        Assert.Equal(["Alpha.cs", "Beta.cs", "Gamma.cs"],
-            batch.Changes.Select(c => c.FilePath).Order().ToArray());
+        var batch = (batches).ShouldHaveSingleItem();
+        (batch.Changes.Select(c => c.FilePath).Order().ToArray()).ShouldBe(["Alpha.cs", "Beta.cs", "Gamma.cs"]);
     }
 
     [Fact]
@@ -71,7 +70,7 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("source.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
         time.Advance(debounce);
 
-        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 2, Assert.Single(batches).Changes.Count);
+        ((batches).ShouldHaveSingleItem().Changes.Count).ShouldBe(OperatingSystem.IsWindows() ? 1 : 2);
     }
 
     [Fact]
@@ -91,9 +90,9 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(latest);
         time.Advance(debounce);
 
-        var batch = Assert.Single(batches);
-        Assert.Equal(latest, Assert.Single(batch.Changes));
-        Assert.Equal(latest.Timestamp, batch.Timestamp);
+        var batch = (batches).ShouldHaveSingleItem();
+        ((batch.Changes).ShouldHaveSingleItem()).ShouldBe(latest);
+        (batch.Timestamp).ShouldBe(latest.Timestamp);
     }
 
     [Theory]
@@ -108,7 +107,7 @@ public sealed class FileWatcherDebounceTests
         sut.FileChanged += batches.Add;
 
         sut.ScheduleDebounce(new("Old.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
-        var oldTimer = Assert.Single(time.Timers);
+        var oldTimer = (time.Timers).ShouldHaveSingleItem();
         time.Advance(TimeSpan.FromMilliseconds(90));
         if (stopBeforeNewEvent)
         {
@@ -118,15 +117,14 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("New.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
 
         oldTimer.FireQueuedCallback();
-        Assert.Empty(batches);
+        (batches).ShouldBeEmpty();
         time.Advance(debounce - TimeSpan.FromMilliseconds(1));
-        Assert.Empty(batches);
+        (batches).ShouldBeEmpty();
         time.Advance(TimeSpan.FromMilliseconds(1));
-        var batch = Assert.Single(batches);
-        Assert.Equal(stopBeforeNewEvent ? ["New.cs"] : ["New.cs", "Old.cs"],
-            batch.Changes.Select(c => c.FilePath).Order().ToArray());
+        var batch = (batches).ShouldHaveSingleItem();
+        (batch.Changes.Select(c => c.FilePath).Order().ToArray()).ShouldBe(stopBeforeNewEvent ? ["New.cs"] : ["New.cs", "Old.cs"]);
         time.Advance(debounce);
-        _ = Assert.Single(batches);
+        _ = (batches).ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -143,9 +141,9 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("Test.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
         time.Advance(debounce);
 
-        Assert.Equal(2, batches.Count);
-        Assert.Equal(WatcherChangeTypes.Created, Assert.Single(batches[0].Changes).ChangeType);
-        Assert.Equal(WatcherChangeTypes.Changed, Assert.Single(batches[1].Changes).ChangeType);
+        (batches.Count).ShouldBe(2);
+        ((batches[0].Changes).ShouldHaveSingleItem().ChangeType).ShouldBe(WatcherChangeTypes.Created);
+        ((batches[1].Changes).ShouldHaveSingleItem().ChangeType).ShouldBe(WatcherChangeTypes.Changed);
     }
 
     [Fact]
@@ -161,7 +159,7 @@ public sealed class FileWatcherDebounceTests
             var filePath = Path.Combine(dir.FullName, "Test.cs");
             await File.WriteAllTextAsync(filePath, "// test", _ct);
             var batch = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Equal(filePath, Assert.Single(batch.Changes).FilePath);
+            ((batch.Changes).ShouldHaveSingleItem().FilePath).ShouldBe(filePath);
         }
         finally
         {
@@ -193,7 +191,7 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(sourcePath, "// source", _ct);
 
             var batch = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Contains(batch.Changes, change => change.FilePath == sourcePath);
+            (batch.Changes).Any(change => change.FilePath == sourcePath).ShouldBeTrue();
         }
         finally
         {
@@ -227,7 +225,7 @@ public sealed class FileWatcherDebounceTests
 
             await Task.Delay(debounce + TimeSpan.FromMilliseconds(100), _ct);
 
-            Assert.Empty(fired);
+            (fired).ShouldBeEmpty();
         }
         finally
         {
@@ -272,8 +270,11 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(source, "// source", _ct);
             await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.Null(sut.MonitoringError);
-            Assert.All(fired.SelectMany(batch => batch.Changes), change => Assert.Equal(source, change.FilePath));
+            (sut.MonitoringError).ShouldBeNull();
+            foreach (var change in fired.SelectMany(batch => batch.Changes))
+{
+    (change.FilePath).ShouldBe(source);
+};
         }
         finally
         {
@@ -302,8 +303,8 @@ public sealed class FileWatcherDebounceTests
             await Task.Delay(debounce + TimeSpan.FromMilliseconds(100), _ct);
 
             var changes = fired.SelectMany(batch => batch.Changes).Select(change => Path.GetFileName(change.FilePath)).ToArray();
-            Assert.Contains("readme.txt", changes);
-            Assert.Contains("data.json", changes);
+            (changes).ShouldContain("readme.txt");
+            (changes).ShouldContain("data.json");
         }
         finally
         {
@@ -330,7 +331,7 @@ public sealed class FileWatcherDebounceTests
             var filePath = Path.Combine(dir.FullName, fileName);
             await File.WriteAllTextAsync(filePath, "<Solution />", _ct);
             var batch = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Contains(batch.Changes, change => change.FilePath == filePath);
+            (batch.Changes).Any(change => change.FilePath == filePath).ShouldBeTrue();
         }
         finally
         {
@@ -357,7 +358,7 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(inputPath, "{}", _ct);
 
             var batch = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Contains(batch.Changes, change => change.FilePath == inputPath);
+            (batch.Changes).Any(change => change.FilePath == inputPath).ShouldBeTrue();
         }
         finally
         {
@@ -384,16 +385,16 @@ public sealed class FileWatcherDebounceTests
                 ? new InternalBufferOverflowException("Source events were lost.")
                 : new IOException("Monitoring stopped."));
 
-            Assert.NotNull(sut.MonitoringError);
-            Assert.Contains("Restart the daemon", sut.MonitoringError);
-            Assert.True(sut.HasPendingChanges);
+            (sut.MonitoringError).ShouldNotBeNull();
+            (sut.MonitoringError).ShouldContain("Restart the daemon");
+            (sut.HasPendingChanges).ShouldBeTrue();
             time.Advance(debounce);
-            Assert.Equal(directory.FullName, Assert.Single(Assert.Single(batches).Changes).FilePath);
-            Assert.False(sut.HasPendingChanges);
-            Assert.NotNull(sut.MonitoringError);
+            (((batches).ShouldHaveSingleItem().Changes).ShouldHaveSingleItem().FilePath).ShouldBe(directory.FullName);
+            (sut.HasPendingChanges).ShouldBeFalse();
+            (sut.MonitoringError).ShouldNotBeNull();
 
             sut.Start(directory.FullName);
-            Assert.Null(sut.MonitoringError);
+            (sut.MonitoringError).ShouldBeNull();
         }
         finally
         {
@@ -417,7 +418,7 @@ public sealed class FileWatcherDebounceTests
             sut.Start(solution.FullName);
             File.Delete(input);
             var batch = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
-            Assert.Contains(batch.Changes, change => change.FilePath == input);
+            (batch.Changes).Any(change => change.FilePath == input).ShouldBeTrue();
         }
         finally
         {
@@ -455,7 +456,7 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(source, "// source", _ct);
             await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.Null(sut.MonitoringError);
+            (sut.MonitoringError).ShouldBeNull();
         }
         finally
         {
@@ -476,14 +477,14 @@ public sealed class FileWatcherDebounceTests
         try
         {
             sut.Start(dir.FullName);
-            Assert.True(sut.IsWatchingDirectory(doomed));
+            (sut.IsWatchingDirectory(doomed)).ShouldBeTrue();
             using (var handle = WindowsNative.CreateFile(doomed, WindowsNative.Delete, WindowsNative.ShareAll,
                        IntPtr.Zero, WindowsNative.OpenExisting, WindowsNative.BackupSemantics, IntPtr.Zero))
             {
-                Assert.False(handle.IsInvalid);
+                (handle.IsInvalid).ShouldBeFalse();
                 var deleteFile = (byte)1;
-                Assert.True(WindowsNative.SetFileInformationByHandle(
-                    handle, WindowsNative.FileDispositionInfo, ref deleteFile, sizeof(byte)));
+                (WindowsNative.SetFileInformationByHandle(
+                    handle, WindowsNative.FileDispositionInfo, ref deleteFile, sizeof(byte))).ShouldBeTrue();
 
                 // Keep the deletion pending until the failed watcher has been handled.
                 var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
@@ -492,9 +493,9 @@ public sealed class FileWatcherDebounceTests
                     await Task.Delay(TimeSpan.FromMilliseconds(20), _ct);
                 }
 
-                Assert.True(Directory.Exists(doomed));
-                Assert.False(sut.IsWatchingDirectory(doomed));
-                Assert.Null(sut.MonitoringError);
+                (Directory.Exists(doomed)).ShouldBeTrue();
+                (sut.IsWatchingDirectory(doomed)).ShouldBeFalse();
+                (sut.MonitoringError).ShouldBeNull();
             }
 
             var source = Path.Combine(dir.FullName, "Source.cs");
@@ -509,7 +510,7 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(source, "// source", _ct);
             await received.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
 
-            Assert.Null(sut.MonitoringError);
+            (sut.MonitoringError).ShouldBeNull();
         }
         finally
         {
@@ -568,7 +569,7 @@ public sealed class FileWatcherDebounceTests
             await File.WriteAllTextAsync(Path.Combine(runtime, "entry.tmp"), "x", _ct);
             await File.WriteAllTextAsync(Path.Combine(root, "testdata", "output.json"), "{}", _ct);
             await Task.Delay(TimeSpan.FromMilliseconds(300), _ct);
-            Assert.Empty(fired);
+            (fired).ShouldBeEmpty();
 
             string[] inputs =
             [
@@ -593,8 +594,11 @@ public sealed class FileWatcherDebounceTests
                 sut.FileChanged -= OnChanged;
             }
 
-            Assert.All(fired.SelectMany(batch => batch.Changes), change => Assert.Contains(change.FilePath, inputs));
-            Assert.Null(sut.MonitoringError);
+            foreach (var change in fired.SelectMany(batch => batch.Changes))
+{
+    (inputs).ShouldContain(change.FilePath);
+};
+            (sut.MonitoringError).ShouldBeNull();
         }
         finally
         {
@@ -624,9 +628,8 @@ public sealed class FileWatcherDebounceTests
             var cache = Directory.CreateDirectory(Path.Combine(projectDir, "cache")).FullName;
             await File.WriteAllTextAsync(Path.Combine(cache, "entry.bin"), "x", _ct);
             await Task.Delay(TimeSpan.FromMilliseconds(300), _ct);
-            Assert.DoesNotContain(fired.SelectMany(batch => batch.Changes),
-                change => change.FilePath.EndsWith("spool.tmp", StringComparison.Ordinal)
-                    || change.FilePath.EndsWith("entry.bin", StringComparison.Ordinal));
+            (fired.SelectMany(batch => batch.Changes)).Any(change => change.FilePath.EndsWith("spool.tmp", StringComparison.Ordinal)
+                    || change.FilePath.EndsWith("entry.bin", StringComparison.Ordinal)).ShouldBeFalse();
 
             var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             sut.FileChanged += batch =>
@@ -691,7 +694,7 @@ public sealed class FileWatcherDebounceTests
 
             public bool Change(TimeSpan dueTime, TimeSpan period)
             {
-                Assert.Equal(Timeout.InfiniteTimeSpan, period);
+                (period).ShouldBe(Timeout.InfiniteTimeSpan);
                 DueAt = dueTime == Timeout.InfiniteTimeSpan ? TimeSpan.MaxValue : time._elapsed + dueTime;
                 return !IsDisposed;
             }
@@ -718,11 +721,11 @@ public sealed class FileWatcherDebounceTests
         var time = new TestTimeProvider();
         using var sut = new FileWatcherService(debounce, time);
 
-        Assert.False(sut.HasPendingChanges);
+        (sut.HasPendingChanges).ShouldBeFalse();
         sut.ScheduleDebounce(new("Test.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
-        Assert.True(sut.HasPendingChanges);
+        (sut.HasPendingChanges).ShouldBeTrue();
         time.Advance(debounce);
-        Assert.False(sut.HasPendingChanges);
+        (sut.HasPendingChanges).ShouldBeFalse();
     }
 
     [Fact]
@@ -737,8 +740,8 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("Test.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
         time.Advance(debounce);
 
-        Assert.True(pendingDuringDispatch);
-        Assert.False(sut.HasPendingChanges);
+        (pendingDuringDispatch).ShouldBeTrue();
+        (sut.HasPendingChanges).ShouldBeFalse();
     }
 
     [Fact]
@@ -752,6 +755,6 @@ public sealed class FileWatcherDebounceTests
         sut.ScheduleDebounce(new("Test.cs", WatcherChangeTypes.Changed, time.GetUtcNow()));
         _ = Record.Exception(() => time.Advance(debounce));
 
-        Assert.False(sut.HasPendingChanges);
+        (sut.HasPendingChanges).ShouldBeFalse();
     }
 }
