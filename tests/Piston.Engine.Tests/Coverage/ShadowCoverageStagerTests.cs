@@ -80,10 +80,12 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
                     Assert.Equal(10, Widget.Double(5));
                 }
 
-                [Fact]
-                public void TripleWorksIndependently()
+                [Theory]
+                [InlineData(4, 12)]
+                [InlineData(5, 15)]
+                public void TripleWorksIndependently(int input, int expected)
                 {
-                    Assert.Equal(12, Widget.Triple(4));
+                    Assert.Equal(expected, Widget.Triple(input));
                 }
             }
             """, _ct);
@@ -149,8 +151,12 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
             getClosureAssemblyNames: _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 { "WidgetTests.dll", "WidgetLib.dll" },
             getTestProjectDirectories: () => [testProjectDir]);
-        const string testName = "WidgetTests.WidgetSpec.TripleWorksIndependently";
-        const string filter = "FullyQualifiedName=" + testName;
+        const string method = "WidgetTests.WidgetSpec.TripleWorksIndependently";
+        var discovered = await strategy.DiscoverAsync(testCsproj, $"FullyQualifiedName={method}", null, _ct);
+        Assert.Equal(2, discovered.Count);
+        var testName = discovered[0].FullyQualifiedName;
+        Assert.Contains(" #", testName, StringComparison.Ordinal);
+        var filter = "FullyQualifiedName=" + testName;
         var results = new List<ProjectTestResult>();
         try
         {
@@ -175,7 +181,7 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
                 Assert.Equal(TestStatus.Passed, test.Status);
                 Assert.Null(result.CoverageIssue);
                 var (_, payloads) = ShadowCoverageBundle.ParseAggregate(Assert.Single(result.CoverageReportPaths));
-                Assert.Equal([testName], payloads.SelectMany(payload => payload.Scopes)
+                Assert.Equal([method], payloads.SelectMany(payload => payload.Scopes)
                     .Where(scope => scope.Kind == CoverageScopeKind.Test)
                     .Select(scope => scope.UnitKey));
                 Assert.Equal(attempt > 0, log.Entries.Any(entry =>
@@ -219,7 +225,7 @@ public sealed class ShadowCoverageStagerTests : IAsyncLifetime
             Assert.Null(runResult.RunnerError);
             Assert.Null(runResult.CoverageIssue);
             var tests = runResult.Suites.SelectMany(s => s.Tests).ToList();
-            Assert.Equal(2, tests.Count);
+            Assert.Equal(3, tests.Count);
             Assert.All(tests, t => Assert.Equal(TestStatus.Passed, t.Status));
 
             var bundlePath = Assert.Single(runResult.CoverageReportPaths);
