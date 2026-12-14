@@ -229,7 +229,8 @@ public sealed class StatusBarModelTests
     {
         var building = Snapshot(phase: PistonPhaseDto.Building) with { IsPaused = true };
         var testing = Snapshot(phase: PistonPhaseDto.Testing, completedTests: 2, totalExpectedTests: 10)
-            with { IsPaused = true };
+            with
+        { IsPaused = true };
         var coordinator = QueueItem(1, "Running") with { Kind = "Plan" };
         var held = new QueueDto(1, 1, new QueueWorkersDto(4, 0, 1, 0), true, [coordinator, QueueItem(2, "Held")], 0);
         var running = held with { Items = [.. held.Items, QueueItem(3, "Running")] };
