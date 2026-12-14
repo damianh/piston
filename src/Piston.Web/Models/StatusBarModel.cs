@@ -111,8 +111,16 @@ public static class StatusBarModel
         return new QueueBadge(running + waiting, running, waiting, hasBlocked);
     }
 
-    public static PhaseInfo DescribePhase(StateSnapshotNotification snapshot) =>
-        snapshot.Phase switch
+    public static PhaseInfo DescribePhase(StateSnapshotNotification snapshot, QueueDto? queue = null)
+    {
+        if (IsHeldByPause(snapshot, queue))
+        {
+            return snapshot.Phase == PistonPhaseDto.Building
+                ? new("Build held", "sb-tone-muted", PhaseIcon.Build, false)
+                : new("Tests held", "sb-tone-muted", PhaseIcon.Idle, false);
+        }
+
+        return snapshot.Phase switch
         {
             PistonPhaseDto.Idle => new("Idle", "sb-tone-muted", PhaseIcon.Idle, false),
             PistonPhaseDto.Watching => new("Watching", "sb-tone-muted", PhaseIcon.Watching, false),
@@ -126,6 +134,33 @@ public static class StatusBarModel
                 false),
             _ => new(snapshot.Phase.ToString(), "sb-tone-muted", PhaseIcon.Idle, false),
         };
+    }
+
+    /// <summary>
+    /// Whether a building or testing run is only waiting on work held by pause: something is held and no build or
+    /// test work is running (a running Plan item is the run's coordinator waiting on its held stages).
+    /// </summary>
+    public static bool IsHeldByPause(StateSnapshotNotification snapshot, QueueDto? queue)
+    {
+        if (!snapshot.IsPaused || queue is null
+            || snapshot.Phase is not (PistonPhaseDto.Building or PistonPhaseDto.Testing))
+        {
+            return false;
+        }
+
+        var held = false;
+        foreach (var item in queue.Items)
+        {
+            if (item.State == "Running" && item.Kind != "Plan")
+            {
+                return false;
+            }
+
+            held |= item.State == "Held";
+        }
+
+        return held;
+    }
 
     public static ProgressInfo? DescribeProgress(StateSnapshotNotification snapshot)
     {

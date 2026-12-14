@@ -14,7 +14,7 @@
     else
     {
         var now = DateTimeOffset.UtcNow;
-        var phaseInfo = StatusBarModel.DescribePhase(Snapshot);
+        var phaseInfo = StatusBarModel.DescribePhase(Snapshot, _queue);
         var progress = StatusBarModel.DescribeProgress(Snapshot);
         var center = StatusBarModel.SelectCenterSignal(Snapshot, now);
         var counts = StatusBarModel.CountTests(Snapshot);
@@ -33,7 +33,11 @@
                         <rect x="3.5" y="2.5" width="3" height="11" rx="0.8" />
                         <rect x="9.5" y="2.5" width="3" height="11" rx="0.8" />
                     </svg>
-                    <span>Paused@if (Snapshot.PausedChangeCount > 0) {<span class="sb-paused-detail"> · @Snapshot.PausedChangeCount.ToString("N0") changed</span>}</span>
+                    <span>Paused
+                    @if (Snapshot.PausedChangeCount > 0)
+                    {
+                        <span class="sb-paused-detail"> · @Snapshot.PausedChangeCount.ToString("N0") changed</span>
+                    }</span>
                 </span>
             }
 
@@ -186,6 +190,8 @@
 
     private StateSnapshotNotification? Snapshot { get; set; }
 
+    private QueueDto? _queue;
+
     // Advances elapsed durations for hanging tests and resource waits while no progress arrives.
     private Timer? _tick;
 
@@ -195,7 +201,9 @@
     protected override void OnInitialized()
     {
         Client.StateChanged += OnStateChanged;
+        Client.QueueChanged += OnQueueChanged;
         Snapshot = Client.CurrentSnapshot;
+        _queue = Client.CurrentQueue;
         _tick = new Timer(_ =>
         {
             if (Snapshot?.Phase == PistonPhaseDto.Testing
@@ -213,9 +221,16 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void OnQueueChanged(QueueDto queue)
+    {
+        _queue = queue;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         Client.StateChanged -= OnStateChanged;
+        Client.QueueChanged -= OnQueueChanged;
         _tick?.Dispose();
     }
 
