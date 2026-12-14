@@ -15,7 +15,7 @@
     {
         var now = DateTimeOffset.UtcNow;
         var phaseInfo = StatusBarModel.DescribePhase(Snapshot, _queue);
-        var progress = StatusBarModel.DescribeProgress(Snapshot);
+        var progress = StatusBarModel.DescribeProgress(Snapshot, _queue);
         var center = StatusBarModel.SelectCenterSignal(Snapshot, now);
         var counts = StatusBarModel.CountTests(Snapshot);
 

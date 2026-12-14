@@ -140,7 +140,7 @@ public static class StatusBarModel
     /// Whether a building or testing run is only waiting on work held by pause: something is held and no build or
     /// test work is running (a running Plan item is the run's coordinator waiting on its held stages).
     /// </summary>
-    public static bool IsHeldByPause(StateSnapshotNotification snapshot, QueueDto? queue)
+    private static bool IsHeldByPause(StateSnapshotNotification snapshot, QueueDto? queue)
     {
         if (!snapshot.IsPaused || queue is null
             || snapshot.Phase is not (PistonPhaseDto.Building or PistonPhaseDto.Testing))
@@ -162,8 +162,13 @@ public static class StatusBarModel
         return held;
     }
 
-    public static ProgressInfo? DescribeProgress(StateSnapshotNotification snapshot)
+    public static ProgressInfo? DescribeProgress(StateSnapshotNotification snapshot, QueueDto? queue = null)
     {
+        if (IsHeldByPause(snapshot, queue))
+        {
+            return null;
+        }
+
         if (snapshot.Phase == PistonPhaseDto.Building)
         {
             var total = snapshot.TotalBuildProjects;
