@@ -39,6 +39,28 @@ public sealed partial class DogfoodSmokeTests : IDisposable
     private string PriceRules => Path.Combine(SolutionDir, "Pricing", "PriceRules.cs");
 
     [DogfoodSmokeFact]
+    public async Task VerifyCommand_UsesExplicitSolutionAndReturnsFailureForBrokenBuild()
+    {
+        File.WriteAllText(Path.Combine(SolutionDir, "OnlyPricing.slnf"),
+            """{"solution":{"path":"Orders.slnx","projects":["Pricing/Pricing.csproj","Pricing.Tests/Pricing.Tests.csproj"]}}""");
+        foreach (var solution in new[] { "Orders.slnx", "OnlyPricing.slnf" })
+        {
+            var result = await RunPistonAsync(_workspace, "verify", Path.Combine("unit", solution));
+            Assert.True(result.ExitCode == 0, result.Output);
+            Assert.Contains("Verdict: Passed", result.Output);
+            Assert.Contains("Counts as full verification: yes", result.Output);
+            Assert.Contains($"Solution: {Path.Combine(SolutionDir, solution)}", result.Output);
+        }
+
+        File.WriteAllText(PriceRules, File.ReadAllText(PriceRules).Replace(
+            "public static decimal Round", "public static int Broken => undefinedName;\n    public static decimal Round"));
+        var broken = await RunPistonAsync(_workspace, "verify", Path.Combine("unit", "Orders.slnx"));
+        Assert.NotEqual(0, broken.ExitCode);
+        Assert.Contains("Verdict: BuildFailed", broken.Output);
+        Assert.DoesNotContain("get_test_run", broken.Output);
+    }
+
+    [DogfoodSmokeFact]
     public async Task DocumentedFlow_VerifiesAndStopsCleanly()
     {
         var (mcpPort, webPort) = FreePorts();
@@ -249,6 +271,10 @@ public sealed partial class DogfoodSmokeTests : IDisposable
         }
 
         info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        // The test host may have registered in-process MSBuild; the child must locate its own SDK.
+        _ = info.Environment.Remove("MSBUILD_EXE_PATH");
+        _ = info.Environment.Remove("MSBuildExtensionsPath");
+        _ = info.Environment.Remove("MSBuildSDKsPath");
         // Keep ownership and resource coordination separate from the developer's daemons.
         info.Environment["PISTON_EXECUTION_DIRECTORY"] = Path.Combine(_root, "execution");
         return info;

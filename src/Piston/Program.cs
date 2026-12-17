@@ -7,11 +7,13 @@ using Piston.Engine;
 using Piston.Engine.Coverage;
 using Piston.Engine.Execution;
 using Piston.Engine.Models;
+using Piston.Engine.Verification;
 using Piston.Hosting;
 using Piston.Hosting.Configuration;
 using Piston.Hosting.Mapping;
 using Piston.Hosting.Protocol;
 using Piston.Integration;
+using Piston.Mcp.Tools;
 using Piston.Protocol.Dtos;
 using Piston.Protocol.JsonRpc;
 using Piston.Protocol.Messages;
@@ -33,6 +35,7 @@ if (RuntimeStaging.RunFromInstalledPackage(args, Console.Error) is int runtimeEx
 var rootSolutionArg = CreateSolutionArgument();
 var daemonSolutionArg = CreateSolutionArgument();
 var mcpSolutionArg = CreateSolutionArgument();
+var verifySolutionArg = CreateSolutionArgument();
 var dashboardSolutionArg = CreateSolutionArgument();
 var stopSolutionArg = CreateSolutionArgument();
 var statusSolutionArg = CreateSolutionArgument();
@@ -243,6 +246,18 @@ mcpCmd.SetAction(async parseResult =>
 });
 
 rootCommand.Subcommands.Add(mcpCmd);
+
+var verifyTimeoutOpt = new Option<int>("--timeout")
+{
+    Description = "Overall verification timeout in seconds (default: 600).",
+    DefaultValueFactory = _ => 600,
+};
+var verifyCmd = new Command("verify", "Build and verify a solution once without an MCP connection.");
+verifyCmd.Arguments.Add(verifySolutionArg);
+verifyCmd.Options.Add(verifyTimeoutOpt);
+verifyCmd.SetAction(async parseResult =>
+    await RunVerifyAsync(parseResult.GetValue(verifySolutionArg), parseResult.GetValue(verifyTimeoutOpt)));
+rootCommand.Subcommands.Add(verifyCmd);
 
 var jsonOpt = new Option<bool>("--json")
 {
@@ -671,6 +686,51 @@ static async Task RunDaemonStdioAsync(
                     Console.Error.WriteLine($"[piston] Failed to send notification: {t.Exception?.GetBaseException().Message}");
                 }
             }, TaskScheduler.Default);
+    }
+}
+
+// ── One-shot verification ────────────────────────────────────────────────────
+
+static async Task<int> RunVerifyAsync(FileInfo? solutionArg, int timeoutSeconds)
+{
+    if (timeoutSeconds is < 1 or > 3600)
+    {
+        Console.Error.WriteLine("error: --timeout must be between 1 and 3600 seconds.");
+        return 1;
+    }
+
+    using var cts = new CancellationTokenSource();
+    ConsoleCancelEventHandler cancel = (_, e) =>
+    {
+        e.Cancel = true;
+        cts.Cancel();
+    };
+    Console.CancelKeyPress += cancel;
+    using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Create(
+        System.Runtime.InteropServices.PosixSignal.SIGTERM, e =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        });
+    try
+    {
+        var (solutionPath, config) = HostHelpers.ResolveSolution(solutionArg);
+        var options = HostHelpers.BuildOptions(solutionPath, 0, null, null, 0, config, ownerHost: "verify");
+        await using var engine = new PistonEngine(options);
+        await engine.StartAsync(solutionPath);
+        var result = await engine.VerifyAsync(TimeSpan.FromSeconds(timeoutSeconds), cts.Token);
+        Console.WriteLine(VerificationReport.Format(result, solutionPath, mcpToolsAvailable: false));
+        return result.Verdict == VerificationVerdict.Passed ? 0 : 1;
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or ExecutionCoordinationException
+                               or IOException or UnauthorizedAccessException or OperationCanceledException)
+    {
+        Console.Error.WriteLine($"error: {ex.Message}");
+        return 1;
+    }
+    finally
+    {
+        Console.CancelKeyPress -= cancel;
     }
 }
 
