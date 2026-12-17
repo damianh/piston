@@ -168,6 +168,9 @@ piston daemon [<solution>] [options]
 # Serve MCP over stdio for one agent session (cwd = the session's worktree)
 piston mcp [<solution>] [--debounce <ms>] [--filter <pattern>] [--coverage|--no-coverage] [--parallelism <n>]
 
+# Run one full verification without MCP
+piston verify [<solution>] [--timeout <seconds>]
+
 # Manage a running daemon / inspect worktree owners
 piston stop [<solution>] [--force]
 piston status [<solution>] [--all]
@@ -184,6 +187,8 @@ piston init copilot|claude [--write] [--scope user|repo] [--force]
 `piston status` prints the daemon's PID, solution, phase, web and MCP URLs, and its latest and active run. `piston stop` asks the daemon to shut down, then waits for its process to exit. It exits 0 only once the process has exited, so the ports are free; with no daemon running it prints `No daemon running` and also exits 0. Startup failures exit with code 1 and an `error:` message: a worktree that already has a daemon, or an occupied `--mcp-port`/`--web-port`. Endpoints bind after worktree ownership is taken and before the startup run, so a port conflict starts no build or test run.
 
 `piston coverage-export` asks the running daemon for its coverage report and writes it as LCOV (default) or Cobertura XML, for editors, CI or ReportGenerator. Files changed since they were measured are left out. Large exports are transferred in bounded chunks from one snapshot, so they can exceed the pipe's per-message size limit without mixing measurements from different runs. It exits 1 when no daemon is running or coverage is disabled.
+
+`piston verify` starts a one-shot engine in an owned worker and prints the same verdict as the MCP `verify` tool. It exits 0 only for a full pass and exits 1 for any other verdict or startup error. The timeout defaults to 600 seconds (maximum 3600); on timeout or cancellation the worker and its owned processes are terminated, including when MSBuild evaluation is stuck. Cleanup can take a short additional time. A running Piston owner of the same worktree prevents startup.
 
 `piston init` sets up a coding agent harness without hand-editing files. It prints the MCP server entry and the files it would install. Only with `--write` does it merge the `piston` entry into the MCP config (keeping other servers) and install the `piston` skill and, for Copilot, the canvas extension. `--scope user` (default) targets `~/.copilot` or `~/.claude`; `--scope repo` targets the current directory. Copilot CLI only loads project-scoped MCP servers after folder trust; user-scoped Piston starts globally and does not get that project-level gate. Content that differs from the bundled assets is reported and left alone unless `--force` is given. See [Connect the agent](agent-usage.md#3-connect-the-agent).
 

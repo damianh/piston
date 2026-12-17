@@ -77,11 +77,18 @@ stack report and dump. To end a hang sooner, call `stop_test` (optional
 
 ## When Piston is unavailable
 
-If the `piston` MCP server is not connected, or a tool returns an error instead
-of a verdict (for example "Piston owned by another process", "could not start",
-a deleted worktree or a solution mismatch), report the error and stop. Do not
-run `dotnet test` or another test command as a fallback without the user's
-explicit consent. Never report a Piston pass that you did not receive.
+If the `piston` MCP server is not connected, run `piston verify <solution>`
+with the current worktree's `.sln`, `.slnx`, or `.slnf` path. This starts a
+one-shot Piston engine, prints the same verification verdict, and exits nonzero
+unless it passes. Check the `Solution:` line and the full-verification verdict
+just as for the MCP tool. Run it again after edits. It cannot share a worktree
+with another Piston owner.
+
+If the command fails to start, or an MCP tool returns an error instead of a
+verdict (for example "Piston owned by another process", "could not start", a
+deleted worktree or a solution mismatch), report the error and stop. Do not run
+`dotnet test` or another test command as a fallback without the user's explicit
+consent. Never report a Piston pass that you did not receive.
 
 ## Dashboard
 

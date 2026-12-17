@@ -2,16 +2,21 @@
 // See LICENSE in the project root for license information.
 
 using System.CommandLine;
+using System.Diagnostics;
+using System.Globalization;
 using Piston;
 using Piston.Engine;
 using Piston.Engine.Coverage;
 using Piston.Engine.Execution;
 using Piston.Engine.Models;
+using Piston.Engine.Services;
+using Piston.Engine.Verification;
 using Piston.Hosting;
 using Piston.Hosting.Configuration;
 using Piston.Hosting.Mapping;
 using Piston.Hosting.Protocol;
 using Piston.Integration;
+using Piston.Mcp.Tools;
 using Piston.Protocol.Dtos;
 using Piston.Protocol.JsonRpc;
 using Piston.Protocol.Messages;
@@ -28,11 +33,19 @@ if (RuntimeStaging.RunFromInstalledPackage(args, Console.Error) is int runtimeEx
     return runtimeExitCode;
 }
 
+if (args is ["__verify-worker", var workerSolution, var workerTimeout]
+    && int.TryParse(workerTimeout, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedWorkerTimeout))
+{
+    return await RunVerifyWorkerAsync(
+        workerSolution.Length == 0 ? null : new FileInfo(workerSolution), parsedWorkerTimeout);
+}
+
 // ── Shared arguments & options ─────────────────────────────────────────────────
 
 var rootSolutionArg = CreateSolutionArgument();
 var daemonSolutionArg = CreateSolutionArgument();
 var mcpSolutionArg = CreateSolutionArgument();
+var verifySolutionArg = CreateSolutionArgument();
 var dashboardSolutionArg = CreateSolutionArgument();
 var stopSolutionArg = CreateSolutionArgument();
 var statusSolutionArg = CreateSolutionArgument();
@@ -243,6 +256,18 @@ mcpCmd.SetAction(async parseResult =>
 });
 
 rootCommand.Subcommands.Add(mcpCmd);
+
+var verifyTimeoutOpt = new Option<int>("--timeout")
+{
+    Description = "Overall verification timeout in seconds (default: 600).",
+    DefaultValueFactory = _ => 600,
+};
+var verifyCmd = new Command("verify", "Build and verify a solution once without an MCP connection.");
+verifyCmd.Arguments.Add(verifySolutionArg);
+verifyCmd.Options.Add(verifyTimeoutOpt);
+verifyCmd.SetAction(async parseResult =>
+    await RunVerifyAsync(parseResult.GetValue(verifySolutionArg), parseResult.GetValue(verifyTimeoutOpt)));
+rootCommand.Subcommands.Add(verifyCmd);
 
 var jsonOpt = new Option<bool>("--json")
 {
@@ -671,6 +696,119 @@ static async Task RunDaemonStdioAsync(
                     Console.Error.WriteLine($"[piston] Failed to send notification: {t.Exception?.GetBaseException().Message}");
                 }
             }, TaskScheduler.Default);
+    }
+}
+
+// ── One-shot verification ────────────────────────────────────────────────────
+
+static async Task<int> RunVerifyAsync(FileInfo? solutionArg, int timeoutSeconds)
+{
+    if (timeoutSeconds is < 1 or > 3600)
+    {
+        Console.Error.WriteLine("error: --timeout must be between 1 and 3600 seconds.");
+        return 1;
+    }
+
+    using var cts = new CancellationTokenSource();
+    cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+    var cancelledByUser = 0;
+    ConsoleCancelEventHandler cancel = (_, e) =>
+    {
+        e.Cancel = true;
+        _ = Interlocked.Exchange(ref cancelledByUser, 1);
+        cts.Cancel();
+    };
+    Console.CancelKeyPress += cancel;
+    using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Create(
+        System.Runtime.InteropServices.PosixSignal.SIGTERM, e =>
+        {
+            e.Cancel = true;
+            _ = Interlocked.Exchange(ref cancelledByUser, 1);
+            cts.Cancel();
+        });
+    try
+    {
+        var (solutionPath, _) = HostHelpers.ResolveSolution(solutionArg);
+        var executable = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Cannot determine the Piston executable path.");
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            start.ArgumentList.Add(typeof(DaemonLauncher).Assembly.Location);
+        }
+        start.ArgumentList.Add("__verify-worker");
+        start.ArgumentList.Add(solutionArg?.FullName ?? "");
+        start.ArgumentList.Add(timeoutSeconds.ToString(CultureInfo.InvariantCulture));
+
+        using var worker = new OwnedProcess(start);
+        worker.Start();
+        var process = worker.Process;
+        var stdout = process.StandardOutput.ReadToEndAsync(cts.Token);
+        var stderr = process.StandardError.ReadToEndAsync(cts.Token);
+        try
+        {
+            await process.WaitForExitAsync(cts.Token);
+            var output = await stdout;
+            var error = await stderr;
+            Console.Out.Write(output);
+            Console.Error.Write(error);
+            return process.ExitCode;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            await RedirectedProcessDrain.KillAndWaitAsync(worker, CancellationToken.None,
+                message => Console.Error.WriteLine($"error: {message}"));
+            if (Volatile.Read(ref cancelledByUser) != 0)
+            {
+                Console.Error.WriteLine("error: verification cancelled.");
+            }
+            else
+            {
+                var result = new VerificationResult(VerificationVerdict.TimedOut,
+                    $"No current full result within {timeoutSeconds}s.",
+                    VerificationSource.None, 0, null, null);
+                Console.WriteLine(VerificationReport.Format(result, solutionPath, mcpToolsAvailable: false));
+            }
+            return 1;
+        }
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or ExecutionCoordinationException
+                               or IOException or UnauthorizedAccessException or OperationCanceledException
+                               or System.ComponentModel.Win32Exception)
+    {
+        Console.Error.WriteLine($"error: {ex.Message}");
+        return 1;
+    }
+    finally
+    {
+        Console.CancelKeyPress -= cancel;
+    }
+}
+
+static async Task<int> RunVerifyWorkerAsync(FileInfo? solutionArg, int timeoutSeconds)
+{
+    try
+    {
+        var (solutionPath, config) = HostHelpers.ResolveSolution(solutionArg);
+        var options = HostHelpers.BuildOptions(solutionPath, 0, null, null, 0, config, ownerHost: "verify");
+        await using var engine = new PistonEngine(options);
+        await engine.StartAsync(solutionPath);
+        var result = await engine.VerifyAsync(TimeSpan.FromSeconds(timeoutSeconds), CancellationToken.None);
+        Console.WriteLine(VerificationReport.Format(result, solutionPath, mcpToolsAvailable: false));
+        return result.Verdict == VerificationVerdict.Passed ? 0 : 1;
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or ExecutionCoordinationException
+                               or IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"error: {ex.Message}");
+        return 1;
     }
 }
 

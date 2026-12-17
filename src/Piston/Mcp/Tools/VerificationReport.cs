@@ -16,7 +16,7 @@ internal static class VerificationReport
     internal const int MaxBuildErrorLength = 800;
     private const int BuildErrorHeadLength = 200;
 
-    public static string Format(VerificationResult result, string? solutionPath = null)
+    public static string Format(VerificationResult result, string? solutionPath = null, bool mcpToolsAvailable = true)
     {
         var sb = new StringBuilder();
         _ = sb.AppendLine($"Verdict: {result.Verdict}");
@@ -26,6 +26,16 @@ internal static class VerificationReport
         }
         if (result.Reason is { } reason)
         {
+            if (!mcpToolsAvailable)
+            {
+                reason = reason.Replace("clear it (set_test_filter with an empty string)",
+                    "remove 'testFilter' from .piston.json", StringComparison.Ordinal);
+                if (result.Verdict == VerificationVerdict.TimedOut)
+                {
+                    reason = reason.Replace(" and continues.", " and is stopping.", StringComparison.Ordinal)
+                        + " The one-shot engine is stopping; rerun with a larger --timeout.";
+                }
+            }
             _ = sb.AppendLine($"Reason: {reason}");
         }
 
@@ -36,7 +46,7 @@ internal static class VerificationReport
 
         if (result.ComposedProjects.Count > 0)
         {
-            AppendComposed(sb, result.ComposedProjects);
+            AppendComposed(sb, result.ComposedProjects, mcpToolsAvailable);
             return sb.ToString().TrimEnd();
         }
 
@@ -75,7 +85,7 @@ internal static class VerificationReport
             var failedClassifications = run.FailureClassifications.Where(c => failedKeys.Contains((c.ProjectId, c.Test))).ToList();
             if (failedClassifications.Count > 0)
             {
-                _ = sb.AppendLine(DescribeFailureHistory(failedClassifications));
+                _ = sb.AppendLine(DescribeFailureHistory(failedClassifications, mcpToolsAvailable));
             }
 
             FailureKind? KindOf(string projectId, TestResult t) =>
@@ -102,7 +112,7 @@ internal static class VerificationReport
                     var name = repeatedKeys.Contains(test.ResultKey) ? $"{project} [{projectId}] :: {test.ResultKey}" : test.ResultKey;
                     return test.ErrorMessage is { } message ? $"{name}{tag}: {Cap(message)}" : name + tag;
                 });
-            if (failedTests.Count > 0)
+            if (failedTests.Count > 0 && mcpToolsAvailable)
             {
                 _ = sb.AppendLine("Use get_test_result(test) to fetch one test's stdout, stderr, stack trace and attachments.");
             }
@@ -153,11 +163,14 @@ internal static class VerificationReport
             _ = sb.AppendLine($"Runner error: {Cap(runnerError)}");
         }
 
-        _ = sb.Append($"Details: get_test_run(\"{run.RunId}\")");
-        return sb.ToString();
+        if (mcpToolsAvailable)
+        {
+            _ = sb.Append($"Details: get_test_run(\"{run.RunId}\")");
+        }
+        return sb.ToString().TrimEnd();
     }
 
-    private static void AppendComposed(StringBuilder sb, IReadOnlyList<ComposedProjectEvidence> projects)
+    private static void AppendComposed(StringBuilder sb, IReadOnlyList<ComposedProjectEvidence> projects, bool mcpToolsAvailable)
     {
         var tests = projects.SelectMany(project => project.Suites.SelectMany(suite =>
             suite.Tests.Select(test => (Project: project.Project.ProjectId, Test: test)))).ToList();
@@ -168,7 +181,9 @@ internal static class VerificationReport
             TestTools.DescribeResourceNotes(project.Run with { Projects = [project.Project] },
                 TestTools.ResourceWaitWorthReporting)).ToList(), note => note);
         AppendList(sb, "Contributing projects", projects,
-            project => $"{project.Project.ProjectId}: get_test_run(\"{project.Run.RunId}\")");
+            project => mcpToolsAvailable
+                ? $"{project.Project.ProjectId}: get_test_run(\"{project.Run.RunId}\")"
+                : $"{project.Project.ProjectId}: run {project.Run.RunId}");
         AppendList(sb, "Failed tests", tests.Where(t => t.Test.Status == TestStatus.Failed).ToList(),
             entry => $"{entry.Project} :: {entry.Test.ResultKey}" +
                 (entry.Test.ErrorMessage is { } message ? $": {Cap(message)}" : ""));
@@ -178,14 +193,14 @@ internal static class VerificationReport
     }
 
     /// <summary>"Failure history: 2 new, 1 pre-existing, 0 flaky, 3 unknown (...)".</summary>
-    internal static string DescribeFailureHistory(IReadOnlyList<FailureClassification> classifications)
+    internal static string DescribeFailureHistory(IReadOnlyList<FailureClassification> classifications, bool mcpToolsAvailable = true)
     {
         int Count(FailureKind kind) => classifications.Count(c => c.Kind == kind);
         return $"Failure history: {Count(FailureKind.New)} new, {Count(FailureKind.PreExisting)} pre-existing, " +
                $"{Count(FailureKind.Flaky)} flaky, {Count(FailureKind.Unknown)} unknown " +
                "(new = passed in the previous run of the test in this worktree; flaky = passed and failed on the same source, " +
-               "in this or another worktree, or across retries in one run; " +
-               "get_test_history(test) shows the evidence)";
+               "in this or another worktree, or across retries in one run" +
+               (mcpToolsAvailable ? "; get_test_history(test) shows the evidence)" : ")");
     }
 
     internal static string Label(FailureKind kind) => kind switch

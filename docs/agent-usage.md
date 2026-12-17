@@ -34,6 +34,14 @@ essential: the default Piston command starts/attaches to a daemon rather than
 serving stdio MCP. This needs the .NET 11 SDK and ASP.NET Core 11 runtime, just
 like an installed tool.
 
+If the Piston MCP server is unavailable in an existing session, use
+`piston verify path/to/App.slnx` (or a `.sln`/`.slnf`) for one-shot full
+verification. It starts its own engine, prints the verification verdict and
+exits successfully only on a full pass. It cannot run while another Piston
+process owns the same worktree. This does not attach MCP tools to the session.
+Update Piston and rerun `piston init copilot --write --force` to install the
+updated skill if your existing installation predates this command.
+
 ## 2. Configure the worktree (optional)
 
 `piston mcp` resolves the solution from its working directory, the same way the
@@ -334,7 +342,8 @@ result, because it is flaky.
 
 A tool *error* (not a verdict) is also not a pass. Examples: ownership by another
 process, a deleted worktree, a startup failure, or a solution mismatch. On any of
-these, or if the `piston` server is unavailable, report the error and stop.
+these, report the error and stop. If the MCP server is not connected, use
+`piston verify <solution>` instead; it uses the same verification contract.
 Ask for explicit consent before running `dotnet test` or another test command
 as a fallback. Never report a Piston pass that you did not receive.
 
@@ -469,7 +478,8 @@ instructions (for example `.github/copilot-instructions.md`):
 - Do not use `get_test_results` or filtered runs as proof that everything passes,
   and do not set test filters while verifying.
 - The `Solution:` line in the reply must be this worktree's solution.
-- If the `piston` MCP server is unavailable, a tool returns an error (for example
+- If the `piston` MCP server is unavailable, use `piston verify <solution>`.
+  If that command fails, or an MCP tool returns an error (for example
   "Piston owned by another process" or "could not start"), or `verify` returns
   `Faulted`/`Cancelled`, report the problem and incomplete verification. Ask for
   explicit consent before running a different test command as a fallback.

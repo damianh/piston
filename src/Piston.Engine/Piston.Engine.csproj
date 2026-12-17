@@ -2,6 +2,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Piston.Engine.Tests" />
     <InternalsVisibleTo Include="Piston.ExecutionLeaseHolder" />
+    <InternalsVisibleTo Include="Piston" />
   </ItemGroup>
 
   <ItemGroup>
