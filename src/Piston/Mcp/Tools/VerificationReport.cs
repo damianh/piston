@@ -26,6 +26,16 @@ internal static class VerificationReport
         }
         if (result.Reason is { } reason)
         {
+            if (!mcpToolsAvailable)
+            {
+                reason = reason.Replace("clear it (set_test_filter with an empty string)",
+                    "remove 'testFilter' from .piston.json", StringComparison.Ordinal);
+                if (result.Verdict == VerificationVerdict.TimedOut)
+                {
+                    reason = reason.Replace(" and continues.", " and is stopping.", StringComparison.Ordinal)
+                        + " The one-shot engine is stopping; rerun with a larger --timeout.";
+                }
+            }
             _ = sb.AppendLine($"Reason: {reason}");
         }
 

@@ -40,6 +40,26 @@ public sealed class VerifyToolTests
         return await new TestTools(engine, NullMcpCallRecorder.Instance).VerifyAsync(timeoutSeconds, ct: CancellationToken.None);
     }
 
+    [Theory]
+    [InlineData(VerificationVerdict.NotFullScope,
+        "Test filter 'X' is active; clear it (set_test_filter with an empty string) for full verification.",
+        "remove 'testFilter' from .piston.json", "set_test_filter")]
+    [InlineData(VerificationVerdict.TimedOut,
+        "No current full result within 1s; run run-7 is still Building and continues.",
+        "rerun with a larger --timeout", "and continues")]
+    public void OneShotReport_UsesCliGuidance(
+        VerificationVerdict verdict, string reason, string expected, string unavailable)
+    {
+        var result = new VerificationResult(verdict, reason, VerificationSource.None, 1, null, Source);
+
+        var cli = VerificationReport.Format(result, mcpToolsAvailable: false);
+        var mcp = VerificationReport.Format(result);
+
+        Assert.Contains(expected, cli);
+        Assert.DoesNotContain(unavailable, cli);
+        Assert.Contains(reason, mcp);
+    }
+
     [Fact]
     public async Task Passed_ReportsReuseFingerprintCountsAndPointer()
     {
