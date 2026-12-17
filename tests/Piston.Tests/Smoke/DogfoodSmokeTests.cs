@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using ModelContextProtocol.Client;
@@ -58,6 +59,113 @@ public sealed partial class DogfoodSmokeTests : IDisposable
         Assert.NotEqual(0, broken.ExitCode);
         Assert.Contains("Verdict: BuildFailed", broken.Output);
         Assert.DoesNotContain("get_test_run", broken.Output);
+    }
+
+    [DogfoodSmokeFact]
+    public async Task VerifyCommand_TimeoutTerminatesStuckGraphAndReleasesWorktree()
+    {
+        var marker = Path.Combine(_root, "graph-entered");
+        File.WriteAllText(Path.Combine(SolutionDir, "Pricing", "Pricing.csproj"), $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <Marker>$([System.IO.File]::WriteAllText('{{SecurityElement.Escape(marker)}}', 'entered'))</Marker>
+                <Delay>$([System.Threading.Thread]::Sleep(45000))</Delay>
+              </PropertyGroup>
+            </Project>
+            """);
+        var info = CreateStartInfo(_workspace, ["verify", Path.Combine("unit", "Orders.slnx"), "--timeout", "10"]);
+        info.Environment["MSBUILDENABLEALLPROPERTYFUNCTIONS"] = "1";
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Failed to start piston.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        var elapsed = Stopwatch.StartNew();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(25));
+            var output = await stdout + await stderr;
+            Assert.True(File.Exists(marker), output);
+            Assert.NotEqual(0, process.ExitCode);
+            Assert.Contains("Verdict: TimedOut", output);
+            Assert.DoesNotContain("Verdict: Passed", output);
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(25), output);
+            var status = await RunPistonAsync(_workspace, "status", "--all");
+            Assert.Contains("No Piston process owns a worktree.", status.Output);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+        }
+    }
+
+    [DogfoodSmokeFact]
+    public async Task VerifyCommand_TimeoutTerminatesOwnedBuildDescendants()
+    {
+        var host = SecurityElement.Escape(typeof(TestProcessHost.Program).Assembly.Location);
+        var root = SecurityElement.Escape(_root);
+        File.WriteAllText(Path.Combine(SolutionDir, "Pricing", "Pricing.csproj"), $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <Target Name="HoldBuild" BeforeTargets="CoreCompile">
+                <Exec Command="dotnet &quot;{{host}}&quot; --spawn-tree &quot;{{root}}&quot; false" />
+              </Target>
+            </Project>
+            """);
+        var info = CreateStartInfo(_workspace, ["verify", Path.Combine("unit", "Orders.slnx"), "--timeout", "25"]);
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Failed to start piston.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        var children = new List<Process>();
+        try
+        {
+            var ready = Path.Combine(_root, "ready");
+            var deadline = DateTime.UtcNow.AddSeconds(22);
+            var descendant = Path.Combine(_root, "descendant.pid");
+            while ((!File.Exists(ready) || !File.Exists(descendant))
+                && DateTime.UtcNow < deadline && !process.HasExited)
+            {
+                await Task.Delay(50);
+            }
+            Assert.True(File.Exists(ready) && File.Exists(descendant),
+                "The build did not start its descendant process tree.");
+            foreach (var file in new[] { "target.pid", "descendant.pid" })
+            {
+                children.Add(Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(Path.Combine(_root, file)))));
+            }
+
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(35));
+            var output = await stdout + await stderr;
+            Assert.NotEqual(0, process.ExitCode);
+            Assert.Contains("Verdict: TimedOut", output);
+            foreach (var child in children)
+            {
+                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.True(child.HasExited);
+            }
+            var status = await RunPistonAsync(_workspace, "status", "--all");
+            Assert.Contains("No Piston process owns a worktree.", status.Output);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            foreach (var child in children)
+            {
+                using (child)
+                {
+                    if (!child.HasExited)
+                    {
+                        child.Kill(entireProcessTree: true);
+                        await child.WaitForExitAsync();
+                    }
+                }
+            }
+        }
     }
 
     [DogfoodSmokeFact]
