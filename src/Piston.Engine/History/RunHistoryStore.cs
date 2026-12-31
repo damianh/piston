@@ -44,6 +44,7 @@ internal sealed class RunHistoryStore : IDisposable
     private readonly Dictionary<(string Project, string Test), List<TestHistoryEntry>> _tests = [];
     private HashSet<string> _knownProjectIds = new(StringComparer.Ordinal);
     private readonly List<StoredRun> _runs = []; // oldest first
+    private readonly Dictionary<string, (string EngineInstanceId, long Sequence)> _runOrder = new(StringComparer.Ordinal);
     private readonly HashSet<string> _recordedRunIds = new(StringComparer.Ordinal);
     private readonly FileStream? _lock;
     private readonly SiblingHistories _siblings;
@@ -171,7 +172,7 @@ internal sealed class RunHistoryStore : IDisposable
             }
 
             var retried = results.Where(r => r.Test.Attempts.Count > 0).ToList();
-            _runs.Add(new StoredRun(
+            InsertRun(new StoredRun(
                 new StoredRunSummary(
                     run.RunId, run.Trigger, run.Status, run.Scope, run.IsFullScope, run.Freshness, run.RequestedAt, run.CompletedAt, source,
                     results.Count(r => r.Test.Status == TestStatus.Passed),
@@ -179,9 +180,14 @@ internal sealed class RunHistoryStore : IDisposable
                     results.Count(r => r.Test.Status == TestStatus.Skipped),
                     retried.Count,
                     retried.Count(r => r.Test.Status == TestStatus.Passed)),
-                [.. results.Select(r => ToStored(r.Project, r.Test) with { ProjectId = r.ProjectId })]));
+                [.. results.Select(r => ToStored(r.Project, r.Test) with { ProjectId = r.ProjectId })]),
+                run.EngineInstanceId, run.Sequence);
             if (_runs.Count > MaxStoredRuns)
             {
+                foreach (var removed in _runs.Take(_runs.Count - MaxStoredRuns))
+                {
+                    _ = _runOrder.Remove(removed.Summary.RunId);
+                }
                 _runs.RemoveRange(0, _runs.Count - MaxStoredRuns);
             }
 
@@ -189,6 +195,23 @@ internal sealed class RunHistoryStore : IDisposable
         }
 
         return classifications;
+    }
+
+    private void InsertRun(StoredRun run, string? engineInstanceId, long? sequence)
+    {
+        var index = _runs.Count;
+        if (engineInstanceId is not null && sequence is { } number)
+        {
+            index = _runs.FindIndex(existing =>
+                _runOrder.TryGetValue(existing.Summary.RunId, out var order)
+                && order.EngineInstanceId == engineInstanceId && order.Sequence > number);
+            if (index < 0)
+            {
+                index = _runs.Count;
+            }
+            _runOrder[run.Summary.RunId] = (engineInstanceId, number);
+        }
+        _runs.Insert(index, run);
     }
 
     private static StoredTestResult ToStored(string project, TestResult test)
@@ -603,6 +626,7 @@ internal sealed class RunHistoryStore : IDisposable
         {
             _tests.Clear();
             _runs.Clear();
+            _runOrder.Clear();
             _recordedRunIds.Clear();
             _log?.Invoke($"Cannot read run history {Location.FilePath}: {ex.Message}; starting empty.");
         }
@@ -667,6 +691,8 @@ internal sealed class RunHistoryStore : IDisposable
         var runs = _runs.Select(r => new RunModel
         {
             Summary = r.Summary,
+            EngineInstanceId = _runOrder.TryGetValue(r.Summary.RunId, out var order) ? order.EngineInstanceId : null,
+            Sequence = _runOrder.TryGetValue(r.Summary.RunId, out order) ? order.Sequence : null,
             Projects = [.. r.Results.Select(t => Name(t.ProjectId))],
             Tests = [.. r.Results.Select(t => Name(t.Test))],
             Statuses = new string([.. r.Results.Select(t => Code(t.Status))]),
@@ -708,6 +734,15 @@ internal sealed class RunHistoryStore : IDisposable
                 { EngineInstanceId = e.EngineInstanceId, Sequence = e.Sequence })];
         }
 
+        var entryOrder = new Dictionary<string, (string EngineInstanceId, long Sequence)>(StringComparer.Ordinal);
+        foreach (var entry in _tests.Values.SelectMany(entries => entries))
+        {
+            if (entry.EngineInstanceId is { } engine && entry.Sequence is { } sequence)
+            {
+                _ = entryOrder.TryAdd(entry.RunId, (engine, sequence));
+            }
+        }
+
         foreach (var run in model.Runs ?? [])
         {
             if (run.Summary is null)
@@ -730,7 +765,12 @@ internal sealed class RunHistoryStore : IDisposable
                 });
             }
 
-            _runs.Add(new StoredRun(run.Summary, results));
+            (string EngineInstanceId, long Sequence)? fallback =
+                entryOrder.TryGetValue(run.Summary.RunId, out var entry) ? entry : null;
+            var hasRunOrder = run.EngineInstanceId is not null && run.Sequence is not null;
+            InsertRun(new StoredRun(run.Summary, results),
+                hasRunOrder ? run.EngineInstanceId : fallback?.EngineInstanceId,
+                hasRunOrder ? run.Sequence : fallback?.Sequence);
             _ = _recordedRunIds.Add(run.Summary.RunId);
         }
 
@@ -827,6 +867,8 @@ internal sealed class RunHistoryStore : IDisposable
     private sealed class RunModel
     {
         public StoredRunSummary? Summary { get; set; }
+        public string? EngineInstanceId { get; set; }
+        public long? Sequence { get; set; }
         public int[] Projects { get; set; } = [];
         public int[] Tests { get; set; } = [];
         public string Statuses { get; set; } = "";
