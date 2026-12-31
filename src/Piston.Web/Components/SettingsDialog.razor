@@ -253,7 +253,7 @@
         {
             _releaseError = "Couldn't reach GitHub. Check your connection and retry.";
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
             _releaseError = "GitHub didn't respond in time. Retry the check.";
         }
