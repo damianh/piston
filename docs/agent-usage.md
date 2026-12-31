@@ -483,7 +483,7 @@ instructions (for example `.github/copilot-instructions.md`):
   and do not set test filters while verifying.
 - The `Solution:` line in the reply must be this worktree's solution.
 - If the `piston` MCP server is unavailable, use `piston verify <solution>`.
-  If that command fails, or an MCP tool returns an error (for example
+  If that command exits without a verdict, or an MCP tool returns an error (for example
   "Piston owned by another process" or "could not start"), or `verify` returns
   `Faulted`/`Cancelled`, report the problem and incomplete verification. Ask for
   explicit consent before running a different test command as a fallback.
