@@ -150,6 +150,10 @@ internal static class TestOutcomeChanges
 
             var droppedEarlier = droppedTimelineRuns > 0
                 && timeline.Any(entry => entry.ResultsGeneration == run.ResultsGeneration && entry.Sequence < run.Sequence);
+            if (droppedEarlier)
+            {
+                unknownBefore = Math.Max(unknownBefore, earliestTimelineSequence);
+            }
             var unknown = new HashSet<(string Project, string Test)>();
             var incomingKeys = run.Suites
                 .SelectMany(suite => suite.Tests.Select(test => (suite.Key, test.ResultKey)))
@@ -179,8 +183,7 @@ internal static class TestOutcomeChanges
                             _ = unknown.Add(key);
                         }
                     }
-                    else if (unknownBefore > completedBaselines.GetValueOrDefault(suite.Key, long.MinValue)
-                        || droppedEarlier && completedBaselines.GetValueOrDefault(suite.Key, long.MinValue) < earliestTimelineSequence)
+                    else if (unknownBefore > completedBaselines.GetValueOrDefault(suite.Key, long.MinValue))
                     {
                         _ = unknown.Add(key);
                     }

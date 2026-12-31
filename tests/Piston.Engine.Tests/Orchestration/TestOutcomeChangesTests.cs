@@ -140,6 +140,35 @@ public sealed class TestOutcomeChangesTests
     }
 
     [Theory]
+    [InlineData(1, null, false)]
+    [InlineData(1, "net10.0", false)]
+    [InlineData(4, null, true)]
+    [InlineData(4, "net10.0", true)]
+    public void Dropped_history_makes_only_older_matching_baselines_unknown(long baselineSequence, string? framework, bool known)
+    {
+        var baseline = Run("baseline", baselineSequence, TestStatus.Failed) with
+        {
+            Suites = Suites(Test("A.Fails", TestStatus.Failed, "net10.0")),
+        };
+        var retained = Run("retained", 3, TestStatus.Passed) with { Suites = Suites(Test("B.Other", TestStatus.Passed)) };
+        var newer = Run("newer", 5, TestStatus.Passed) with { Suites = Suites(Test("A.Fails", TestStatus.Passed, framework)) };
+
+        var reconciled = TestOutcomeChanges.Reconcile([baseline, retained, newer],
+            [SessionTimelineEntry.From(retained, false), SessionTimelineEntry.From(newer, false)],
+            droppedTimelineRuns: 1, firstAffectedSequence: baseline.Sequence, resultsGeneration: 0);
+
+        Assert.Equal(!known, reconciled[2].NoEarlierResults);
+        if (known)
+        {
+            Assert.Equal([new("Tests", framework is null ? "A.Fails" : "A.Fails [net10.0]")], reconciled[2].FixedTests);
+        }
+        else
+        {
+            Assert.Empty(reconciled[2].FixedTests);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Completed_full_project_establishes_absence_after_missing_history(bool dropped)
