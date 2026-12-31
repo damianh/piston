@@ -1221,13 +1221,14 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
             watcher, build, runner, impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
         using var releaseStartup = new ManualResetEventSlim();
         var startupBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startupReleased = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var startupId = "";
         runner.ProjectCompleted = (origin, result) =>
         {
             if (unknownChange && origin.RunId == startupId && result.ProjectPath == projectA && result.Superseded)
             {
                 _ = startupBlocked.TrySetResult();
-                _ = releaseStartup.Wait(TimeSpan.FromSeconds(30));
+                _ = startupReleased.TrySetResult(releaseStartup.Wait(TimeSpan.FromSeconds(30)));
             }
         };
         try
@@ -1287,6 +1288,11 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
             }
             releaseStartup.Set();
             var original = (await startup.WaitAsync(_ct))!;
+            if (unknownChange)
+            {
+                Assert.True(await startupReleased.Task.WaitAsync(_ct), "Startup completion barrier timed out.");
+                Assert.Equal(2, state.Snapshot.VerifiedSinceChangeCount);
+            }
             Assert.True(original.Status == TestRunStatus.Incomplete,
                 $"Expected Incomplete, got {original.Status}: {original.StatusReason}");
             Assert.Equal(ProjectRunStatus.Superseded, Assert.Single(original.Projects, project => project.ProjectPath == projectA).Status);

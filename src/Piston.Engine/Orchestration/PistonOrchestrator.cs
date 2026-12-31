@@ -3603,7 +3603,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 RememberPublishedResults(suites, projectResults, solutionDir, ctx.Run,
                     string.IsNullOrWhiteSpace(effectiveFilter));
                 var verified = snapshot.LastFileChangeTime is { } changeTime
-                    ? newSuites.Where(s => s.Timestamp >= changeTime).SelectMany(s => s.Tests).Count()
+                    ? suites.Where(s => !s.Restored && s.Timestamp >= changeTime).SelectMany(s => s.Tests).Count()
                     : suites.Where(s => !s.Restored).SelectMany(s => s.Tests).Count();
                 var statuses = new Dictionary<string, ProjectRunStatus>(snapshot.ProjectStatuses, StringComparer.Ordinal);
                 foreach (var (project, status) in ctx.InterruptedWork)

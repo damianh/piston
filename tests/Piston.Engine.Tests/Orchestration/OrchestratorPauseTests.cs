@@ -243,7 +243,7 @@ public sealed class OrchestratorPauseTests
         try
         {
             orchestrator.Pause();
-            await WaitForRunAsync(state, run => run.RunId == startupId && run.Status == TestRunStatus.Cancelled);
+            _ = await WaitForRunAsync(state, run => run.RunId == startupId && run.Status == TestRunStatus.Cancelled);
             await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Any(item =>
                 item.Kind == WorkKind.Plan && item.Origin.Trigger == "Startup" && item.State == WorkState.Held));
 
@@ -255,7 +255,7 @@ public sealed class OrchestratorPauseTests
 
             orchestrator.Resume();
             await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-            Assert.Single(state.RecentRuns, entry => entry.Trigger == TestRunTrigger.Startup);
+            _ = Assert.Single(state.RecentRuns, entry => entry.Trigger == TestRunTrigger.Startup);
         }
         finally
         {
