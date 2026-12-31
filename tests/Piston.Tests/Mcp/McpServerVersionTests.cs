@@ -50,7 +50,7 @@ public sealed class McpServerVersionTests
         using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         var host = new McpStdioHost(new McpStdioHostOptions
         {
-            StartupError = "No engine is needed for the handshake.",
+            ResolveEngine = _ => throw new InvalidOperationException("No engine is needed for the handshake."),
             Input = toServer.Reader.AsStream(),
             Output = toClient.Writer.AsStream(),
             MonitorParentProcess = false,

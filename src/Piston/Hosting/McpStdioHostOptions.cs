@@ -8,17 +8,8 @@ namespace Piston.Hosting;
 /// <summary>Options for <see cref="McpStdioHost"/>.</summary>
 public sealed class McpStdioHostOptions
 {
-    /// <summary>Resolved solution; null when <see cref="StartupError"/> is set.</summary>
-    public string? SolutionPath { get; init; }
-
-    /// <summary>Engine options; null when <see cref="StartupError"/> is set.</summary>
-    public PistonOptions? EngineOptions { get; init; }
-
-    /// <summary>
-    /// Why the engine cannot start (no solution, no SDK, invalid config). The server still serves MCP so the
-    /// agent sees this message from every tool instead of a dead server.
-    /// </summary>
-    public string? StartupError { get; init; }
+    /// <summary>Resolves the solution and engine configuration after the transport has started.</summary>
+    public required Func<CancellationToken, ValueTask<(string SolutionPath, PistonOptions EngineOptions)>> ResolveEngine { get; init; }
 
     /// <summary>JSON-RPC input; defaults to stdin.</summary>
     public Stream? Input { get; init; }

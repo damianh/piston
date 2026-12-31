@@ -15,6 +15,7 @@ public static class McpServiceRegistration
         "of the affected tests after every edit. Use its tools instead of running dotnet build or dotnet test. " +
         "After editing, call run_affected_tests for the result of the tests the change affects. Before reporting " +
         "work as done, call verify: only 'Verdict: Passed' means the present source builds and every test passes. " +
+        "If a tool reports that Piston is starting, retry it shortly. " +
         "A tool error is not a pass: report it, and ask before running another test command instead.";
 
     /// <summary>Registers the Piston MCP tools over the stateless HTTP transport (daemon mode).</summary>
@@ -31,8 +32,14 @@ public static class McpServiceRegistration
     public static IMcpServerBuilder AddPistonMcpTools(
         this IServiceCollection services, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
     {
-        _ = services.AddSingleton<IMcpCallRecorder>(recorder ?? NullMcpCallRecorder.Instance);
-        _ = services.AddSingleton(availability ?? new EngineAvailability());
+        if (availability is not null)
+        {
+            _ = services.AddSingleton(availability);
+        }
+        else
+        {
+            _ = services.AddSingleton<IMcpCallRecorder>(recorder ?? NullMcpCallRecorder.Instance);
+        }
         var informationalVersion = typeof(McpServiceRegistration).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? throw new InvalidOperationException("Piston assembly informational version is unavailable.");
