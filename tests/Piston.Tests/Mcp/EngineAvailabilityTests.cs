@@ -74,6 +74,15 @@ public sealed class EngineAvailabilityTests
     }
 
     [Fact]
+    public void InjectedEngine_WithAvailabilityButNoRecorder_RecordsToNullRecorder()
+    {
+        var tools = new TestTools(new StubEngine(), availability: new EngineAvailability());
+
+        _ = tools.GetTestResults();
+        _ = tools.ClearResults();
+    }
+
+    [Fact]
     public async Task EveryTool_FailsWithReason_WhenUnavailable()
     {
         var engine = new StubEngine();

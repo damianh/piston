@@ -18,7 +18,7 @@ namespace Piston.Mcp.Tools;
 public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
 {
     private IEngine Engine => engine ?? availability!.Runtime.Engine;
-    private IMcpCallRecorder Recorder => recorder ?? availability!.Runtime.Recorder;
+    private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
     public const string GetCoverageTool = "get_coverage";
     public const string GetChangedLineCoverageTool = "get_changed_line_coverage";
     public const string ExportCoverageTool = "export_coverage";

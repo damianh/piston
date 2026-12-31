@@ -18,7 +18,7 @@ namespace Piston.Mcp.Tools;
 public sealed class TestTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
 {
     private IEngine Engine => engine ?? availability!.Runtime.Engine;
-    private IMcpCallRecorder Recorder => recorder ?? availability!.Runtime.Recorder;
+    private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
     public const string RunTestsTool = "run_tests";
     public const string VerifyTool = "verify";
     public const string GetTestResultsTool = "get_test_results";

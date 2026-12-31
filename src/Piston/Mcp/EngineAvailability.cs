@@ -41,6 +41,18 @@ public sealed class EngineAvailability
         }
     }
 
+    /// <summary>The ready engine's recorder, or null when no engine runtime has been set.</summary>
+    internal IMcpCallRecorder? RuntimeRecorder
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _runtime?.Recorder;
+            }
+        }
+    }
+
     internal bool TrySetReady(IEngine engine, IMcpCallRecorder recorder)
     {
         lock (_lock)
