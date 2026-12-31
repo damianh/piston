@@ -853,6 +853,64 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task CoveredFileChangeDoesNotStartAnotherPipeline()
+    {
+        var (solution, projectA, projectB, impact) = CreateSolution();
+        var fileA = Path.Combine(Path.GetDirectoryName(projectA)!, "Test.cs");
+        var watcher = new StubFileWatcherService();
+        var state = new PistonState();
+        var strategy = new GatedStrategy(projectA, projectB, gatedPrimaryCall: 2);
+        var build = new CountingBuildService();
+        var sink = new DelayedFileChangeSink(projectA, _ct);
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 2, expressSlots: 0));
+        var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
+        await using var orchestrator = new PistonOrchestrator(
+            watcher, new ScheduledBuildService(build, scheduler, workspace),
+            new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
+            impact, state, null, null, false, sink, scheduler, workspace);
+
+        void Change(string path, string content)
+        {
+            File.WriteAllText(path, content);
+            var now = DateTimeOffset.UtcNow;
+            watcher.TriggerChange(new FileChangeBatch([new FileChangeEvent(path, WatcherChangeTypes.Changed, now)], now));
+        }
+
+        await orchestrator.StartAsync(solution);
+        await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
+        orchestrator.Pause();
+        Change(fileA, "class Edited { }");
+        var delayed = Task.Run(() => Change(projectA, "<Project><PropertyGroup /></Project>"), _ct);
+        try
+        {
+            await sink.Recorded.Task.WaitAsync(Timeout, _ct);
+            // Resume after the watcher records the edit but before it submits the scheduler demand.
+            orchestrator.Resume();
+            await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
+            Assert.Equal([fileA, projectA], Assert.Single(state.Snapshot.ActiveRuns).ChangedFiles);
+            _ = sink.Release.TrySetResult();
+            await delayed.WaitAsync(Timeout, _ct);
+
+            await WaitForAsync(() => state.Snapshot.ActiveRuns.Count > 1 || scheduler.Snapshot.Items.Any(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "File change"
+                && item.WaitingFor?.Text == "Waiting for concurrent work to finish."));
+            _ = Assert.Single(state.Snapshot.ActiveRuns);
+
+            _ = strategy.ReleasePrimary.TrySetResult();
+            await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
+            var followUp = Assert.Single(state.RecentRuns, run => run.Trigger == TestRunTrigger.FileChange);
+            Assert.Equal(TestRunStatus.Completed, followUp.Status);
+            Assert.Equal(2, build.Calls);
+        }
+        finally
+        {
+            _ = sink.Release.TrySetResult();
+            strategy.ReleaseAll();
+            await delayed.WaitAsync(Timeout, _ct);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -1219,6 +1277,21 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private sealed class DelayedFileChangeSink(string path, CancellationToken ct) : IActivityEventSink
+    {
+        public TaskCompletionSource Recorded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Emit(EngineActivityEvent activity)
+        {
+            if (activity is FileChangesDetectedActivityEvent change && change.ChangedFiles.Contains(path))
+            {
+                _ = Recorded.TrySetResult();
+                Release.Task.WaitAsync(Timeout, ct).GetAwaiter().GetResult();
+            }
+        }
+    }
 
     private sealed class CountingBuildService : IBuildService
     {

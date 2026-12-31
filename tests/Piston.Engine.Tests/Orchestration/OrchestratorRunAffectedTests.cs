@@ -1263,6 +1263,7 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
 
             var completed = await fileRun.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
             var original = (await startup.WaitAsync(_ct))!;
+            await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(TimeSpan.FromSeconds(10), _ct);
             Assert.Equal(TestRunStatus.Incomplete, original.Status);
             Assert.Equal(ProjectRunStatus.Superseded, Assert.Single(original.Projects, project => project.ProjectPath == projectA).Status);
             Assert.Equal(globalChange || unknownChange ? ProjectRunStatus.Superseded : ProjectRunStatus.Completed,
