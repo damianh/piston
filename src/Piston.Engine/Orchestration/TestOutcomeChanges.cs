@@ -98,7 +98,9 @@ internal static class TestOutcomeChanges
     {
         var runIds = runs.Select(run => run.RunId).ToHashSet(StringComparer.Ordinal);
         var missingResults = timeline
-            .Where(entry => !runIds.Contains(entry.RunId) && entry.Passed + entry.Failed + entry.Skipped > 0)
+            .Where(entry => !runIds.Contains(entry.RunId)
+                && (entry.Passed + entry.Failed + entry.Skipped > 0
+                    || entry.IsFullScope && entry.Status is TestRunStatus.Completed or TestRunStatus.Incomplete))
             .ToArray();
         var outcomes = new Dictionary<(string Project, string Test), Outcome>();
         var completedBaselines = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -121,27 +123,19 @@ internal static class TestOutcomeChanges
             || lateWithoutFramework.Contains((project, test.FullyQualifiedName))
             || test.TargetFramework is null && lateNames.Contains((project, test.FullyQualifiedName));
 
-        long? currentGeneration = null;
-
-        foreach (var run in runs.OrderBy(run => run.Sequence))
+        if (resultsGeneration == 0)
         {
-            if (currentGeneration != run.ResultsGeneration)
+            foreach (var suite in restoredBaseline ?? [])
             {
-                outcomes.Clear();
-                completedBaselines.Clear();
-                currentGeneration = run.ResultsGeneration;
-                if (run.ResultsGeneration == 0)
+                foreach (var test in suite.Tests)
                 {
-                    foreach (var suite in restoredBaseline ?? [])
-                    {
-                        foreach (var test in suite.Tests)
-                        {
-                            outcomes[(suite.Key, test.ResultKey)] = new Outcome(suite, test, long.MinValue);
-                        }
-                    }
+                    outcomes[(suite.Key, test.ResultKey)] = new Outcome(suite, test, long.MinValue);
                 }
             }
+        }
 
+        foreach (var run in runs.Where(run => run.ResultsGeneration == resultsGeneration).OrderBy(run => run.Sequence))
+        {
             var previous = ToSuites(outcomes);
             var previousOutcomes = outcomes.ToDictionary(pair => pair.Key, pair => pair.Value);
             var previousByName = outcomes.Values
@@ -194,7 +188,9 @@ internal static class TestOutcomeChanges
             }
 
             IReadOnlyList<TestSuite> current;
-            if (run.IsFullScope && (run.Suites.Count > 0 || run.Projects.Any(project => project.Status == ProjectRunStatus.Completed)))
+            if (run.IsFullScope && (run.Suites.Count > 0
+                || run.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
+                || run.Projects.Any(project => project.Status == ProjectRunStatus.Completed)))
             {
                 foreach (var project in run.Projects.Where(project => project.Status == ProjectRunStatus.Completed))
                 {
@@ -212,7 +208,7 @@ internal static class TestOutcomeChanges
                 current = PistonOrchestrator.MergeTestSuites(previous, run.Suites);
             }
             var (fixedTests, newlyFailing) = Compare(previous, current);
-            var affectedKeys = run.Sequence == firstAffectedSequence
+            var affectedKeys = run.Sequence == firstAffectedSequence || run.NoEarlierResults && previous.Any(suite => suite.Tests.Count > 0)
                 ? incomingKeys
                 : run.Suites.SelectMany(suite => suite.Tests
                     .Where(test => IsAffected(suite.Key, test))

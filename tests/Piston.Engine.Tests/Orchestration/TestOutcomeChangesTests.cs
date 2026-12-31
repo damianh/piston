@@ -244,11 +244,110 @@ public sealed class TestOutcomeChangesTests
     public void Late_cancelled_run_without_results_does_not_trigger_reconciliation()
     {
         var late = Run("late", 1, TestStatus.Failed) with { Status = TestRunStatus.Cancelled, Suites = [] };
-        var newer = Run("newer", 2, TestStatus.Passed);
+        var newer = Run("newer", 2, TestStatus.Passed) with { Status = TestRunStatus.Completed };
         var snapshot = new EngineSnapshot { RecentRuns = [newer], SessionTimeline = [SessionTimelineEntry.From(newer, false)] };
 
         Assert.False(PistonOrchestrator.ShouldReconcile(late, false, snapshot));
         Assert.True(PistonOrchestrator.ShouldReconcile(late, true, snapshot));
+    }
+
+    [Theory]
+    [InlineData(TestRunStatus.Cancelled)]
+    [InlineData(TestRunStatus.BuildFailed)]
+    public void Nonpublishing_newer_runs_do_not_trigger_reconciliation(TestRunStatus status)
+    {
+        var late = Run("late", 1, TestStatus.Passed);
+        var newer = Run("newer", 2, TestStatus.Passed) with { Status = status, Suites = [] };
+        var snapshot = new EngineSnapshot { RecentRuns = [newer], SessionTimeline = [SessionTimelineEntry.From(newer, false)] };
+
+        Assert.False(PistonOrchestrator.ShouldReconcile(late, true, snapshot));
+        newer = newer with { Status = TestRunStatus.Completed, Scope = TestRunScope.Full };
+        snapshot = snapshot with { RecentRuns = [newer], SessionTimeline = [SessionTimelineEntry.From(newer, false)] };
+        Assert.True(PistonOrchestrator.ShouldReconcile(late, true, snapshot));
+        Assert.False(PistonOrchestrator.ShouldReconcile(late with { ResultsGeneration = 1 }, true, snapshot));
+    }
+
+    [Fact]
+    public void Evicted_empty_full_publication_makes_later_comparison_unknown()
+    {
+        var older = Run("older", 1, TestStatus.Failed);
+        var omitted = Run("omitted", 2, TestStatus.Passed) with
+        {
+            Status = TestRunStatus.Completed,
+            Scope = TestRunScope.Full,
+            Suites = [],
+        };
+        var newer = Run("newer", 3, TestStatus.Passed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, newer],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(newer, false)], 0, 1, 0);
+
+        Assert.True(reconciled[1].NoEarlierResults);
+        Assert.Empty(reconciled[1].FixedTests);
+    }
+
+    [Fact]
+    public void Reconcile_ignores_interleaved_result_generations()
+    {
+        var older = Run("older", 1, TestStatus.Passed) with { ResultsGeneration = 1 };
+        var other = Run("other", 2, TestStatus.Passed) with { ResultsGeneration = 0 };
+        var newer = Run("newer", 3, TestStatus.Failed, noEarlierResults: true) with { ResultsGeneration = 1 };
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, other, newer], [], 0, 1, 1);
+
+        Assert.Same(other, reconciled[1]);
+        Assert.False(reconciled[2].NoEarlierResults);
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[2].NewlyFailingTests);
+    }
+
+    [Fact]
+    public void Published_incomplete_full_run_replaces_previous_results()
+    {
+        var older = Run("older", 1, TestStatus.Failed);
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Status = TestRunStatus.Incomplete,
+            Scope = TestRunScope.Full,
+            Suites = [],
+            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Crashed, 0)],
+        };
+        var newer = Run("newer", 3, TestStatus.Passed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, full, newer], [], 0, 1, 0);
+
+        Assert.True(reconciled[2].NoEarlierResults);
+        Assert.Empty(reconciled[2].FixedTests);
+    }
+
+    [Fact]
+    public void Late_baseline_reconciles_all_tests_in_an_initial_comparison()
+    {
+        var late = Run("late", 1, TestStatus.Passed) with { Suites = Suites(Test("B.Other", TestStatus.Passed)) };
+        var newer = Run("newer", 2, TestStatus.Failed, noEarlierResults: true) with
+        {
+            Suites = Suites(Test("A.Fails", TestStatus.Failed), Test("B.Other", TestStatus.Passed)),
+        };
+
+        var reconciled = TestOutcomeChanges.Reconcile([late, newer], [], 0, 1, 0);
+
+        Assert.False(reconciled[1].NoEarlierResults);
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].NewlyFailingTests);
+    }
+
+    [Fact]
+    public void Evicted_timeline_retains_counts_beyond_capped_lists()
+    {
+        var outcomes = Enumerable.Range(0, 300).Select(i => new TestOutcomeReference("Tests", $"Test{i:D3}")).ToArray();
+        var newer = Run("newer", 2, TestStatus.Passed) with { FixedTests = outcomes, NewlyFailingTests = outcomes };
+        var late = Run("late", 1, TestStatus.Passed) with { Suites = Suites(Test("Test000", TestStatus.Passed)) };
+
+        var result = PistonOrchestrator.ReconcileTimelineWithoutDetails(SessionTimelineEntry.From(newer, false), late);
+
+        Assert.True(result.NoEarlierResults);
+        Assert.Equal(299, result.FixedCount);
+        Assert.Equal(299, result.NewlyFailingCount);
+        Assert.Equal(199, result.FixedTests.Count);
+        Assert.Equal(199, result.NewlyFailingTests.Count);
     }
 
     [Theory]

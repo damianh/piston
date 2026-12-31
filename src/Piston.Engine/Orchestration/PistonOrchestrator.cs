@@ -4258,18 +4258,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                             if (entry.ResultsGeneration == finished.ResultsGeneration
                                 && entry.Passed + entry.Failed + entry.Skipped > 0)
                             {
-                                var fixedTests = entry.FixedTests.Where(test => !TestOutcomeChanges.Affects(finished, test)).ToArray();
-                                var newlyFailing = entry.NewlyFailingTests.Where(test => !TestOutcomeChanges.Affects(finished, test)).ToArray();
-                                entry = entry with
-                                {
-                                    NewlyFailingTests = newlyFailing,
-                                    NewlyFailingCount = newlyFailing.Length == entry.NewlyFailingTests.Count
-                                        ? entry.NewlyFailingCount : newlyFailing.Length,
-                                    FixedTests = fixedTests,
-                                    FixedCount = fixedTests.Length == entry.FixedTests.Count
-                                        ? entry.FixedCount : fixedTests.Length,
-                                    NoEarlierResults = true,
-                                };
+                                entry = ReconcileTimelineWithoutDetails(entry, finished);
                             }
 
                             return UpdateTimelineHistory(entry, entry.RunId, history is not null, retainedRunIds, classificationsByRun);
@@ -4329,9 +4318,29 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
             : run with { Suites = [.. run.Suites.Select(s => s with { ExecutionLog = null })] };
 
     internal static bool ShouldReconcile(TestRunRecord run, bool publishesResults, EngineSnapshot snapshot) =>
-        (run.Suites.Any(suite => suite.Tests.Count > 0) || publishesResults)
-        && (snapshot.RecentRuns.Any(record => record.Sequence > run.Sequence)
-            || snapshot.SessionTimeline.Any(entry => entry.Sequence > run.Sequence));
+        publishesResults
+        && (snapshot.RecentRuns.Any(record => record.Sequence > run.Sequence
+                && record.ResultsGeneration == run.ResultsGeneration
+                && record.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
+                && (record.Tests.Any() || record.IsFullScope))
+            || snapshot.SessionTimeline.Any(entry => entry.Sequence > run.Sequence
+                && entry.ResultsGeneration == run.ResultsGeneration
+                && entry.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
+                && (entry.Passed + entry.Failed + entry.Skipped > 0 || entry.IsFullScope)));
+
+    internal static SessionTimelineEntry ReconcileTimelineWithoutDetails(SessionTimelineEntry entry, TestRunRecord late)
+    {
+        var fixedTests = entry.FixedTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
+        var newlyFailing = entry.NewlyFailingTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
+        return entry with
+        {
+            NewlyFailingTests = newlyFailing,
+            NewlyFailingCount = entry.NewlyFailingCount - (entry.NewlyFailingTests.Count - newlyFailing.Length),
+            FixedTests = fixedTests,
+            FixedCount = entry.FixedCount - (entry.FixedTests.Count - fixedTests.Length),
+            NoEarlierResults = true,
+        };
+    }
 
     private static SessionTimelineEntry UpdateTimelineOutcome(
         SessionTimelineEntry entry, TestRunRecord run, bool? inRunHistory = null) =>
