@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Text.Json;
 using Piston.Engine.History;
 using Piston.Engine.Models;
 using Xunit;
@@ -150,6 +151,18 @@ public sealed class RunHistoryStoreTests : IDisposable
         Assert.Equal(FailureKind.New, Assert.Single(store.GetLatestFailures()).Kind);
         Assert.Equal([older.RunId, newer.RunId],
             Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+    }
+
+    [Fact]
+    public void History_entry_equality_does_not_depend_on_internal_ordering_metadata()
+    {
+        using var store = Open();
+        _ = store.Record(Run("source", TestStatus.Passed));
+        var entry = Assert.Single(Assert.Single(store.GetTestHistory(Test)).Runs);
+        var roundTrip = JsonSerializer.Deserialize<TestHistoryEntry>(JsonSerializer.Serialize(entry));
+
+        Assert.Equal(entry, roundTrip);
+        Assert.Equal(entry.GetHashCode(), roundTrip!.GetHashCode());
     }
 
     [Fact]

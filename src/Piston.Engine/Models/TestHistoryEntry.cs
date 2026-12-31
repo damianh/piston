@@ -14,4 +14,16 @@ public sealed record TestHistoryEntry(string RunId, DateTimeOffset At, TestStatu
 {
     internal string? EngineInstanceId { get; init; }
     internal long? Sequence { get; init; }
+
+    // Ordering metadata is not part of the public value returned to callers.
+    public bool Equals(TestHistoryEntry? other) =>
+        other is not null
+        && RunId == other.RunId
+        && At == other.At
+        && Status == other.Status
+        && DurationMs.Equals(other.DurationMs)
+        && Source == other.Source
+        && Attempt == other.Attempt;
+
+    public override int GetHashCode() => HashCode.Combine(RunId, At, Status, DurationMs, Source, Attempt);
 }
