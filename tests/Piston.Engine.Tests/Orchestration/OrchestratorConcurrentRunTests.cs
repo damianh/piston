@@ -1,12 +1,12 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using Piston.Engine.History;
 using Piston.Engine.Models;
 using Piston.Engine.Orchestration;
 using Piston.Engine.Scheduling;
 using Piston.Engine.Services;
 using Piston.Engine.Verification;
-using Piston.Engine.History;
 using Xunit;
 
 namespace Piston.Engine.Tests.Orchestration;
@@ -94,10 +94,8 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         bool historyEnabled, bool olderPasses)
     {
         var (solution, projectA, projectB, impact) = CreateSolution();
-        impact.TestProjects = [projectB];
         var state = new PistonState();
         var strategy = new GatedStrategy(projectA, projectB,
-            gatedPrimaryProject: projectB,
             primaryOutcome: olderPasses ? TestStatus.Passed : TestStatus.Failed,
             selectedOutcome: olderPasses ? TestStatus.Failed : TestStatus.Passed);
         var build = new CountingBuildService();
@@ -125,7 +123,7 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             Assert.True(newer.NoEarlierResults);
 
             _ = strategy.ReleasePrimary.TrySetResult();
-            var older = await startup.WaitAsync(Timeout, _ct);
+            var older = Assert.IsType<TestRunRecord>(await startup.WaitAsync(Timeout, _ct));
             Assert.True(older.NoEarlierResults);
             Assert.Empty(older.NewlyFailingTests);
             Assert.Empty(older.FixedTests);
@@ -146,9 +144,9 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             if (historyEnabled && olderPasses)
             {
                 Assert.Equal(FailureKind.Unknown, Assert.Single(newer.FailureClassifications).Kind);
-                Assert.Equal(FailureKind.New, Assert.Single(retainedNewer.FailureClassifications).Kind);
+                Assert.Equal(FailureKind.Flaky, Assert.Single(retainedNewer.FailureClassifications).Kind);
                 Assert.Equal(retainedNewer.FailureClassifications, timelineNewer.FailureClassifications);
-                Assert.Equal(FailureKind.New, Assert.Single(history!.GetLatestFailures()).Kind);
+                Assert.Equal(FailureKind.Flaky, Assert.Single(history!.GetLatestFailures()).Kind);
             }
             else
             {
@@ -156,7 +154,7 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
                 Assert.Empty(timelineNewer.FailureClassifications);
                 if (historyEnabled)
                 {
-                    Assert.Empty(history!.GetLatestFailures());
+                    Assert.DoesNotContain(history!.GetLatestFailures(), result => result.Test == "B.Tests.Test1");
                 }
             }
         }

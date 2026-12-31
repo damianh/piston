@@ -333,7 +333,8 @@ internal sealed class RunHistoryStore : IDisposable
                     {
                         failures[entries[start].RunId].Add(Classify(ProjectName(key.Project), key.Test,
                             entries[..start], entries[start..end], siblings.GetValueOrDefault(key) ?? [])
-                            with { ProjectId = key.Project });
+                            with
+                        { ProjectId = key.Project });
                     }
 
                     start = end;
@@ -359,7 +360,8 @@ internal sealed class RunHistoryStore : IDisposable
                     }
 
                     failures[runId].Add(new FailureClassification(result.Project, result.Test, FailureKind.Unknown,
-                        "Per-test history for this run has been evicted.") { ProjectId = result.ProjectId });
+                        "Per-test history for this run has been evicted.")
+                    { ProjectId = result.ProjectId });
                 }
             }
 

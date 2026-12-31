@@ -180,11 +180,11 @@ internal static class TestOutcomeChanges
                 && run.NewlyFailingTests.SequenceEqual(newlyFailingKnown)
                     ? run
                     : run with
-            {
-                FixedTests = fixedKnown,
-                NewlyFailingTests = newlyFailingKnown,
-                NoEarlierResults = noEarlierResults,
-            };
+                    {
+                        FixedTests = fixedKnown,
+                        NewlyFailingTests = newlyFailingKnown,
+                        NoEarlierResults = noEarlierResults,
+                    };
         }
 
         return [.. runs.Select(run => reconciled.GetValueOrDefault(run.RunId, run))];
