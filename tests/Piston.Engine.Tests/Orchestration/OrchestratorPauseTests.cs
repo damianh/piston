@@ -227,6 +227,44 @@ public sealed class OrchestratorPauseTests
     }
 
     [Fact]
+    public async Task FullRunWhilePausedCoversInterruptedStartup()
+    {
+        var state = new PistonState();
+        var runner = new BlockingRunner();
+        runner.BlockNext();
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+        var workspace = new InPlaceWorkspace(new WorkspaceId("test"), @"C:\repo", @"C:\repo\test.slnx", "test", 0);
+        await using var orchestrator = new PistonOrchestrator(
+            new RaisingFileWatcher(), new StubBuildService(), runner, new RecordingImpactAnalyzer(),
+            state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+        await orchestrator.StartAsync(Solution);
+        await runner.Blocked.Task.WaitAsync(Timeout, _ct);
+        var startupId = state.CurrentRun!.RunId;
+        try
+        {
+            orchestrator.Pause();
+            await WaitForRunAsync(state, run => run.RunId == startupId && run.Status == TestRunStatus.Cancelled);
+            await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Any(item =>
+                item.Kind == WorkKind.Plan && item.Origin.Trigger == "Startup" && item.State == WorkState.Held));
+
+            var run = await orchestrator.RequestRunAsync().WaitAsync(Timeout, _ct);
+            await scheduler.SettledAsync().WaitAsync(Timeout, _ct);
+            Assert.Equal(TestRunStatus.Completed, run!.Status);
+            Assert.DoesNotContain(scheduler.Snapshot.Items, item => item.Kind == WorkKind.Plan
+                && item.Origin.Trigger == "Startup" && item.State == WorkState.Held);
+
+            orchestrator.Resume();
+            await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
+            Assert.Single(state.RecentRuns, entry => entry.Trigger == TestRunTrigger.Startup);
+        }
+        finally
+        {
+            _ = runner.ReleaseBlocked.TrySetResult();
+            orchestrator.Resume();
+        }
+    }
+
+    [Fact]
     public async Task FileChangeDeliveredAfterStopDoesNotStartAnotherRun()
     {
         var state = new PistonState();

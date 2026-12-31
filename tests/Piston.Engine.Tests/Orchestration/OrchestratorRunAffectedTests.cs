@@ -1221,9 +1221,15 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
             watcher, build, runner, impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
         using var releaseStartup = new ManualResetEventSlim();
         var startupBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blockStartup = 0;
         var startupId = "";
-        state.StateChanged += BlockStartupAfterFirstProject;
+        runner.ProjectCompleted = (origin, result) =>
+        {
+            if (unknownChange && origin.RunId == startupId && result.ProjectPath == projectA && result.Superseded)
+            {
+                _ = startupBlocked.TrySetResult();
+                _ = releaseStartup.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
         try
         {
             await orchestrator.StartAsync(solution);
@@ -1296,20 +1302,8 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
         finally
         {
             releaseStartup.Set();
-            state.StateChanged -= BlockStartupAfterFirstProject;
             _ = strategy.ReleaseB.TrySetResult();
             orchestrator.Resume();
-        }
-
-        void BlockStartupAfterFirstProject()
-        {
-            if (unknownChange && state.Snapshot.ActiveRuns.Any(run => run.RunId == startupId)
-                && state.ProjectStatuses.GetValueOrDefault(projectA) == ProjectRunStatus.Superseded
-                && Interlocked.Exchange(ref blockStartup, 1) == 0)
-            {
-                _ = startupBlocked.TrySetResult();
-                _ = releaseStartup.Wait(TimeSpan.FromSeconds(30));
-            }
         }
     }
 
