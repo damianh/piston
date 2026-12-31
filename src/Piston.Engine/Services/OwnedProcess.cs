@@ -281,7 +281,7 @@ internal sealed class OwnedProcess : IDisposable
         var error = KillProcessTree();
         if (error is not null)
         {
-            DiagnosticLog.Instance?.Write("OwnedProcess", $"Could not terminate the process tree: {error}");
+            DiagnosticLog.Instance?.Event("OwnedProcess", new DiagnosticEvent("process-tree-kill-failed", DiagnosticSeverity.Warning, $"Could not terminate the process tree: {error}"));
         }
 
         Process.Dispose();

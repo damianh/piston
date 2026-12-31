@@ -140,7 +140,7 @@ internal static class GitWorkTree
             if (!process.WaitForExit(Timeout))
             {
                 try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-                DiagnosticLog.Instance?.Write("Git", $"git {Command(args)} timed out in {root}.");
+                DiagnosticLog.Instance?.Event("Git", new DiagnosticEvent("git-timed-out", DiagnosticSeverity.Warning, $"git {Command(args)} timed out in {root}."));
                 return null;
             }
 

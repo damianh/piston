@@ -13,6 +13,12 @@ internal static class RetentionLimits
     public const int MaxBuildDiagnosticLength = 2_000;
     public const int MaxDiagnosticLogLineLength = 4_000;
 
+    /// <summary>Central diagnostics files older than this are deleted when an engine starts.</summary>
+    public static readonly TimeSpan MaxCentralDiagnosticsAge = TimeSpan.FromDays(14);
+
+    /// <summary>Oldest central diagnostics files are deleted when an engine starts until the rest fit in this.</summary>
+    public const long MaxCentralDiagnosticsBytes = 500L * 1024 * 1024;
+
     public static string? TruncateHead(string? text, int maxLength) =>
         text is null ? null : TruncateHead(text, text.Length, maxLength);
 

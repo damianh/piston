@@ -583,7 +583,7 @@ public sealed class FileWatcherService : IFileWatcherService
             }
 
             _monitoringError = $"Source monitoring failed: {error.GetType().Name}: {error.Message}. Restart the daemon before verifying.";
-            DiagnosticLog.Instance?.Write("FileWatcher", _monitoringError);
+            DiagnosticLog.Instance?.Event("FileWatcher", new DiagnosticEvent("source-monitoring-failed", DiagnosticSeverity.Error, _monitoringError));
             ScheduleDebounce(new FileChangeEvent(root, WatcherChangeTypes.All, _timeProvider.GetUtcNow()));
         }
     }

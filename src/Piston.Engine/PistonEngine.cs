@@ -84,7 +84,13 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
         var solutionDir = Path.GetDirectoryName(_solutionPath)
             ?? throw new ArgumentException("Cannot resolve solution directory.", nameof(options));
         _solutionDirectory = solutionDir;
-        _diagnosticLog = DiagnosticLog.Initialize(solutionDir);
+        (var central, var centralProblem) = ResolveCentralDiagnostics(options.LogDirectory, _solutionPath);
+        _diagnosticLog = DiagnosticLog.Initialize(solutionDir, central: central);
+        if (centralProblem is not null)
+        {
+            _diagnosticLog.Write("DiagnosticLog", $"Central diagnostics are off: {centralProblem}");
+        }
+
         _artifactStore = new TestArtifactStore(solutionDir, message => _diagnosticLog.Write("Artifacts", message));
         _diagnosticLog.Write("Engine", $"SolutionPath: {_solutionPath}");
         _diagnosticLog.Write("Engine", $"TestExecutionMode: {options.TestExecutionMode}");
@@ -356,6 +362,8 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
     private async Task StartOrchestratorAsync()
     {
         _diagnosticLog.Open();
+        _diagnosticLog.Event("Engine", new DiagnosticEvent(
+            "engine-started", DiagnosticSeverity.Info, $"Engine started (pid {Environment.ProcessId}) for {_solutionPath}."));
         _diagnosticLog.Write("Engine",
             $"Worktree ownership: {_ownership!.Worktree.RootPath} (key {_ownership.Worktree.Key}); " +
             $"execution directory: {_coordinationDirectory.BaseDirectory}");
@@ -366,6 +374,24 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
     }
 
     private void ThrowIfDisposing() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeRequested) != 0, this);
+
+    private static (CentralDiagnosticsTarget? Target, string? Problem) ResolveCentralDiagnostics(string? configured, string solutionPath)
+    {
+        try
+        {
+            var baseDirectory = configured ?? DiagnosticLogLocation.ConfiguredBaseDirectory();
+            return baseDirectory switch
+            {
+                null => (null, null),
+                _ when !Path.IsPathFullyQualified(baseDirectory) => (null, $"the log directory must be an absolute path; got '{baseDirectory}'."),
+                _ => (new CentralDiagnosticsTarget(baseDirectory, solutionPath), null),
+            };
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (null, ex.Message);
+        }
+    }
 
     // Only the worktree owner writes history; a failure to open it leaves the engine without history.
     private void OpenHistory(string solutionPath)
@@ -544,6 +570,8 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
             // Released after the orchestrator so no run executes without ownership.
             _ownership?.Dispose();
             _ownership = null;
+            _diagnosticLog.Event("Engine", new DiagnosticEvent(
+                "engine-stopped", DiagnosticSeverity.Info, $"Engine stopped (pid {Environment.ProcessId})."));
             _diagnosticLog.Dispose();
             _disposed = true;
         }
