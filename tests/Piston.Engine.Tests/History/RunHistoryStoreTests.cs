@@ -148,9 +148,11 @@ public sealed class RunHistoryStoreTests : IDisposable
         var older = Run("old", TestStatus.Passed);
         var newer = Run("new", TestStatus.Failed);
         using var store = Open();
-        _ = store.Record(newer);
+        var initiallyUnknown = Assert.Single(store.Record(newer));
         _ = store.Record(older);
 
+        Assert.Equal(FailureKind.Unknown, initiallyUnknown.Kind);
+        Assert.Equal(FailureKind.New, Assert.Single(store.GetFailureClassifications(newer.RunId)).Kind);
         Assert.Equal(FailureKind.New, Assert.Single(store.GetLatestFailures()).Kind);
         Assert.Equal([older.RunId, newer.RunId],
             Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
@@ -251,6 +253,23 @@ public sealed class RunHistoryStoreTests : IDisposable
         var runs = store.GetRuns();
         Assert.Equal(RunHistoryStore.MaxStoredRuns, runs.Count);
         Assert.Equal($"run-{_sequence}", runs[0].RunId);
+    }
+
+    [Fact]
+    public void Reclassification_reports_unknown_when_per_test_history_was_evicted()
+    {
+        using var store = Open();
+        var firstFailed = Run("s1", TestStatus.Failed);
+        _ = store.Record(firstFailed);
+        for (var i = 0; i < RunHistoryStore.MaxEntriesPerTest; i++)
+        {
+            _ = store.Record(Run($"s{i + 2}", TestStatus.Passed));
+        }
+
+        Assert.NotNull(store.GetRun(firstFailed.RunId));
+        var classification = Assert.Single(store.GetFailureClassifications(firstFailed.RunId));
+        Assert.Equal(FailureKind.Unknown, classification.Kind);
+        Assert.Contains("evicted", classification.Evidence, StringComparison.Ordinal);
     }
 
     [Fact]

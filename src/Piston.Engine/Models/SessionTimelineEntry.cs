@@ -19,7 +19,7 @@ namespace Piston.Engine.Models;
 /// <param name="FixedCount">How many tests the run fixed, including any beyond <see cref="FixedTests"/>.</param>
 /// <param name="FailureClassifications">How the run's failures relate to the run history, at most <see cref="MaxListItems"/>; empty when history is off.</param>
 /// <param name="InRunHistory">True when the run was kept in the persistent run history, so it can be opened there.</param>
-/// <param name="NoEarlierResults">The run had no earlier results to compare with, so its outcome changes are unknown rather than empty.</param>
+/// <param name="NoEarlierResults">No reliable earlier results were available for comparison, so unknown outcome changes are omitted.</param>
 /// <param name="BuildErrors">The first <see cref="MaxBuildErrors"/> build errors, each truncated; <see cref="BuildErrorCount"/> is the total.</param>
 public sealed record SessionTimelineEntry(
     string RunId,
@@ -54,6 +54,8 @@ public sealed record SessionTimelineEntry(
     bool NoEarlierResults = false,
     IReadOnlyList<string>? BuildErrors = null)
 {
+    internal long ResultsGeneration { get; init; }
+
     /// <summary>Upper bound on each list an entry keeps, so one huge run cannot dominate memory.</summary>
     public const int MaxListItems = 200;
 
@@ -97,6 +99,9 @@ public sealed record SessionTimelineEntry(
             run.NoEarlierResults,
             run.Build is { Errors.Count: > 0 } failed
                 ? [.. failed.Errors.Take(MaxBuildErrors).Select(e => RetentionLimits.TruncateHead(e, RetentionLimits.MaxActivityMessageLength)!)]
-                : []);
+                : [])
+        {
+            ResultsGeneration = run.ResultsGeneration,
+        };
     }
 }

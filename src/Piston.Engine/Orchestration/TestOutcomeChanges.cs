@@ -8,6 +8,8 @@ namespace Piston.Engine.Orchestration;
 /// <summary>Which tests a run fixed and which it newly broke, compared with the results before it.</summary>
 internal static class TestOutcomeChanges
 {
+    private sealed record Outcome(TestSuite Suite, TestResult Test, long Sequence);
+
     /// <summary>
     /// Compares each test <paramref name="current"/> ran with its earlier result in <paramref name="previous"/>,
     /// matched by suite and result key (or, for a result without a target framework, by suite and name). Nothing is newly failing
@@ -66,4 +68,139 @@ internal static class TestOutcomeChanges
             [.. fixedTests.OrderBy(t => t.ProjectId, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal)],
             [.. newlyFailing.OrderBy(t => t.ProjectId, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal)]);
     }
+
+    /// <summary>
+    /// Recomputes outcome changes in request order after a late run arrives. Results older than the supplied runs
+    /// are unavailable; missing timeline entries therefore make comparisons unknown until a retained result
+    /// establishes the test's baseline again.
+    /// </summary>
+    public static IReadOnlyList<TestRunRecord> Reconcile(
+        IReadOnlyList<TestRunRecord> runs,
+        IReadOnlyList<SessionTimelineEntry> timeline,
+        int droppedTimelineRuns,
+        long firstAffectedSequence,
+        long resultsGeneration,
+        IReadOnlyList<TestSuite>? restoredBaseline = null)
+    {
+        var runIds = runs.Select(run => run.RunId).ToHashSet(StringComparer.Ordinal);
+        var missingResults = timeline
+            .Where(entry => !runIds.Contains(entry.RunId) && entry.Passed + entry.Failed + entry.Skipped > 0)
+            .ToArray();
+        var outcomes = new Dictionary<(string Project, string Test), Outcome>();
+        var reconciled = new Dictionary<string, TestRunRecord>(StringComparer.Ordinal);
+        long? currentGeneration = null;
+
+        foreach (var run in runs.OrderBy(run => run.Sequence))
+        {
+            if (currentGeneration != run.ResultsGeneration)
+            {
+                outcomes.Clear();
+                currentGeneration = run.ResultsGeneration;
+                if (run.ResultsGeneration == 0)
+                {
+                    foreach (var suite in restoredBaseline ?? [])
+                    {
+                        foreach (var test in suite.Tests)
+                        {
+                            outcomes[(suite.Key, test.ResultKey)] = new Outcome(suite, test, long.MinValue);
+                        }
+                    }
+                }
+            }
+
+            var previous = ToSuites(outcomes);
+            var previousOutcomes = outcomes.ToDictionary(pair => pair.Key, pair => pair.Value);
+            var unknownBefore = long.MinValue;
+            foreach (var entry in missingResults.Where(entry =>
+                entry.ResultsGeneration == run.ResultsGeneration && entry.Sequence < run.Sequence))
+            {
+                unknownBefore = Math.Max(unknownBefore, entry.Sequence);
+            }
+
+            var droppedEarlier = droppedTimelineRuns > 0
+                && timeline.Any(entry => entry.ResultsGeneration == run.ResultsGeneration && entry.Sequence < run.Sequence);
+            var unknown = new HashSet<(string Project, string Test)>();
+            var incomingKeys = run.Suites
+                .SelectMany(suite => suite.Tests.Select(test => (suite.Key, test.ResultKey)))
+                .ToHashSet();
+            foreach (var suite in run.Suites)
+            {
+                foreach (var test in suite.Tests)
+                {
+                    if (test.Status is not (TestStatus.Passed or TestStatus.Failed))
+                    {
+                        continue;
+                    }
+
+                    var key = (suite.Key, test.ResultKey);
+                    if (outcomes.TryGetValue(key, out var previousOutcome))
+                    {
+                        if (previousOutcome.Sequence < unknownBefore)
+                        {
+                            _ = unknown.Add(key);
+                        }
+                    }
+                    else if (unknownBefore != long.MinValue || droppedEarlier)
+                    {
+                        _ = unknown.Add(key);
+                    }
+                }
+            }
+
+            var current = PistonOrchestrator.MergeTestSuites(previous, run.Suites);
+            var (fixedTests, newlyFailing) = Compare(previous, current);
+            var fixedKnown = fixedTests.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
+            var newlyFailingKnown = newlyFailing.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
+            var hasResults = run.Tests.Any();
+            var unknownComparison = unknown.Count > 0;
+            var noEarlierResults = (!previous.Any(suite => suite.Tests.Count > 0) && hasResults) || unknownComparison;
+
+            outcomes.Clear();
+            foreach (var suite in current)
+            {
+                foreach (var test in suite.Tests)
+                {
+                    var key = (suite.Key, test.ResultKey);
+                    var outcomeSequence = incomingKeys.Contains(key)
+                        ? run.Sequence
+                        : previousOutcomes.TryGetValue(key, out var previousOutcome)
+                            ? previousOutcome.Sequence
+                            : run.Sequence;
+                    if (!outcomes.TryGetValue(key, out var existingOutcome)
+                        || test.Status == TestStatus.Failed && existingOutcome.Test.Status != TestStatus.Failed)
+                    {
+                        outcomes[key] = new Outcome(suite, test, outcomeSequence);
+                    }
+                }
+            }
+
+            var affected = run.Sequence >= firstAffectedSequence && run.ResultsGeneration == resultsGeneration;
+            reconciled[run.RunId] = !affected || run.NoEarlierResults == noEarlierResults
+                && run.FixedTests.SequenceEqual(fixedKnown)
+                && run.NewlyFailingTests.SequenceEqual(newlyFailingKnown)
+                    ? run
+                    : run with
+            {
+                FixedTests = fixedKnown,
+                NewlyFailingTests = newlyFailingKnown,
+                NoEarlierResults = noEarlierResults,
+            };
+        }
+
+        return [.. runs.Select(run => reconciled.GetValueOrDefault(run.RunId, run))];
+    }
+
+    private static IReadOnlyList<TestSuite> ToSuites(
+        IReadOnlyDictionary<(string Project, string Test), Outcome> outcomes) =>
+        [.. outcomes
+            .GroupBy(pair => pair.Key.Project, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var first = group.First().Value.Suite;
+                return new TestSuite(first.Name, [.. group.Select(pair => pair.Value.Test)],
+                    first.Timestamp, first.TotalDuration)
+                {
+                    ProjectId = first.ProjectId,
+                };
+            })];
 }

@@ -15,6 +15,18 @@ public sealed class TestOutcomeChangesTests
     private static IReadOnlyList<TestSuite> Suites(params TestResult[] tests) =>
         [new TestSuite("Tests", tests, DateTimeOffset.UnixEpoch, TimeSpan.Zero)];
 
+    private static TestRunRecord Run(string id, long sequence, TestStatus status, bool noEarlierResults = false) =>
+        new()
+        {
+            RunId = id,
+            EngineInstanceId = "engine",
+            Sequence = sequence,
+            Trigger = TestRunTrigger.Startup,
+            RequestedAt = DateTimeOffset.UnixEpoch.AddMinutes(sequence),
+            Suites = Suites(Test("A.Fails", status)),
+            NoEarlierResults = noEarlierResults,
+        };
+
     [Fact]
     public void ReportsFixedAndNewlyFailingTests()
     {
@@ -45,6 +57,53 @@ public sealed class TestOutcomeChangesTests
 
         Assert.Empty(fixedTests);
         Assert.Empty(newlyFailing);
+    }
+
+    [Fact]
+    public void Late_earlier_pass_reconciles_newer_failure()
+    {
+        var newer = Run("newer", 2, TestStatus.Failed, noEarlierResults: true);
+        var older = Run("older", 1, TestStatus.Passed, noEarlierResults: true);
+
+        var reconciled = TestOutcomeChanges.Reconcile([newer, older],
+            [SessionTimelineEntry.From(newer, false)], droppedTimelineRuns: 0,
+            firstAffectedSequence: older.Sequence, resultsGeneration: older.ResultsGeneration);
+
+        var reconciledNewer = Assert.Single(reconciled, run => run.RunId == newer.RunId);
+        Assert.False(reconciledNewer.NoEarlierResults);
+        Assert.Equal([new("Tests", "A.Fails")], reconciledNewer.NewlyFailingTests);
+        Assert.Empty(reconciledNewer.FixedTests);
+    }
+
+    [Fact]
+    public void Late_earlier_failure_reconciles_newer_fix()
+    {
+        var newer = Run("newer", 2, TestStatus.Passed, noEarlierResults: true);
+        var older = Run("older", 1, TestStatus.Failed, noEarlierResults: true);
+
+        var reconciled = TestOutcomeChanges.Reconcile([newer, older],
+            [SessionTimelineEntry.From(newer, false)], droppedTimelineRuns: 0,
+            firstAffectedSequence: older.Sequence, resultsGeneration: older.ResultsGeneration);
+
+        var reconciledNewer = Assert.Single(reconciled, run => run.RunId == newer.RunId);
+        Assert.False(reconciledNewer.NoEarlierResults);
+        Assert.Empty(reconciledNewer.NewlyFailingTests);
+        Assert.Equal([new("Tests", "A.Fails")], reconciledNewer.FixedTests);
+    }
+
+    [Fact]
+    public void Missing_earlier_run_makes_unavailable_comparison_unknown()
+    {
+        var omitted = Run("omitted", 1, TestStatus.Passed);
+        var retained = Run("retained", 2, TestStatus.Failed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([retained],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(retained, false)],
+            droppedTimelineRuns: 0, firstAffectedSequence: retained.Sequence,
+            resultsGeneration: retained.ResultsGeneration);
+
+        Assert.True(Assert.Single(reconciled).NoEarlierResults);
+        Assert.Empty(Assert.Single(reconciled).NewlyFailingTests);
     }
 
     [Theory]

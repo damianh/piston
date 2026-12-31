@@ -304,6 +304,73 @@ internal sealed class RunHistoryStore : IDisposable
         }
     }
 
+    /// <summary>Reclassifies failed results from one retained run against the current bounded history.</summary>
+    public IReadOnlyList<FailureClassification> GetFailureClassifications(string runId) =>
+        GetFailureClassifications([runId]).GetValueOrDefault(runId, []);
+
+    /// <summary>Reclassifies failed results from retained runs against the current bounded history.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<FailureClassification>> GetFailureClassifications(
+        IEnumerable<string> runIds)
+    {
+        var requested = runIds.ToHashSet(StringComparer.Ordinal);
+        var siblings = SiblingSnapshot();
+        lock (_gate)
+        {
+            var failures = requested.ToDictionary(runId => runId, _ => new List<FailureClassification>(), StringComparer.Ordinal);
+            foreach (var (key, entries) in _tests)
+            {
+                var start = 0;
+                while (start < entries.Count)
+                {
+                    var end = start + 1;
+                    while (end < entries.Count && entries[end].RunId == entries[start].RunId)
+                    {
+                        end++;
+                    }
+
+                    if (requested.Contains(entries[start].RunId)
+                        && entries[start..end].Any(entry => entry.Status == TestStatus.Failed))
+                    {
+                        failures[entries[start].RunId].Add(Classify(ProjectName(key.Project), key.Test,
+                            entries[..start], entries[start..end], siblings.GetValueOrDefault(key) ?? [])
+                            with { ProjectId = key.Project });
+                    }
+
+                    start = end;
+                }
+            }
+
+            foreach (var runId in requested)
+            {
+                var run = _runs.LastOrDefault(item => item.Summary.RunId == runId);
+                if (run is null)
+                {
+                    continue;
+                }
+
+                foreach (var result in run.Results.Where(result =>
+                    result.Status == TestStatus.Failed
+                    || result.Attempts?.Any(attempt => attempt.Status == TestStatus.Failed) == true))
+                {
+                    if (failures[runId].Any(failure =>
+                        failure.ProjectId == result.ProjectId && failure.Test == result.Test))
+                    {
+                        continue;
+                    }
+
+                    failures[runId].Add(new FailureClassification(result.Project, result.Test, FailureKind.Unknown,
+                        "Per-test history for this run has been evicted.") { ProjectId = result.ProjectId });
+                }
+            }
+
+            return failures.ToDictionary(pair => pair.Key,
+                pair => (IReadOnlyList<FailureClassification>)[.. pair.Value
+                    .OrderBy(failure => failure.ProjectId, StringComparer.Ordinal)
+                    .ThenBy(failure => failure.Test, StringComparer.Ordinal)],
+                StringComparer.Ordinal);
+        }
+    }
+
     /// <summary>
     /// Resolves v1 short-name keys once the solution's test projects are available. Ambiguous or removed
     /// project names cannot safely be assigned and are discarded.

@@ -11,6 +11,8 @@ public sealed record TestRunRecord
 {
     internal long ResetGeneration { get; init; }
 
+    internal long ResultsGeneration { get; init; }
+
     internal bool CancelledByUser { get; init; }
 
     public required string RunId { get; init; }
@@ -88,9 +90,9 @@ public sealed record TestRunRecord
     public IReadOnlyList<TestOutcomeReference> NewlyFailingTests { get; init; } = [];
 
     /// <summary>
-    /// The run produced test results but there were no earlier results to compare them with (the session's first
-    /// results, or the first after results were cleared), so <see cref="FixedTests"/> and
-    /// <see cref="NewlyFailingTests"/> are empty whatever changed.
+    /// The run produced test results but no reliable earlier results were available for comparison (the session's
+    /// first results, the first after results were cleared, or results discarded from bounded history).
+    /// Outcome changes that cannot be established are omitted.
     /// </summary>
     public bool NoEarlierResults { get; init; }
 

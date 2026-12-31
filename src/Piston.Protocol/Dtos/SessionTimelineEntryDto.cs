@@ -15,8 +15,8 @@ namespace Piston.Protocol.Dtos;
 /// <param name="FixedTests">Tests that failed before this run and passed in it.</param>
 /// <param name="FailureClassifications">How the run's failures relate to run history; empty when history is off.</param>
 /// <param name="InRunHistory">True when the run is currently kept in the run history (the dashboard's Runs tab).</param>
-/// <param name="NoEarlierResults">The run had no earlier results to compare with (the session's first results, or the
-/// first after results were cleared), so its outcome changes are unknown rather than empty.</param>
+/// <param name="NoEarlierResults">No reliable earlier results were available for comparison (for example, first results
+/// after startup or clearing results, or evidence discarded from bounded history), so unknown outcome changes are omitted.</param>
 /// <param name="BuildErrors">The first build errors, each truncated; <paramref name="BuildErrorCount"/> is the total.
 /// Null from daemons that don't report them.</param>
 public sealed record SessionTimelineEntryDto(
