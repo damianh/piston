@@ -77,6 +77,9 @@ stack report and dump. To end a hang sooner, call `stop_test` (optional
 
 ## When Piston is unavailable
 
+If a tool reports `Piston is starting`, retry it shortly. MCP can connect before
+the engine is ready; this error is not a verification verdict.
+
 If the `piston` MCP server is not connected, or a tool returns an error instead
 of a verdict (for example "Piston owned by another process", "could not start",
 a deleted worktree or a solution mismatch), report the error and stop. Do not

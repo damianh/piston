@@ -702,29 +702,20 @@ static async Task<int> RunMcpAsync(
             cts.Cancel();
         });
 
-    string? solutionPath = null;
-    PistonOptions? options = null;
-    string? startupError = null;
-    try
-    {
-        (solutionPath, var config) = HostHelpers.ResolveSolution(solutionArg, configurationDirectory: configDirectory);
-        if (config.Dashboard is false)
-        {
-            Console.Error.WriteLine("[piston] The legacy 'dashboard: false' setting is ignored; the dashboard is always enabled.");
-        }
-        options = HostHelpers.BuildOptions(solutionPath, cliDebounceMs, cliFilter, cliCoverage, cliParallelism, config,
-            McpStdioHost.OwnerHost);
-    }
-    catch (InvalidOperationException ex)
-    {
-        startupError = ex.Message;
-    }
-
     var host = new McpStdioHost(new McpStdioHostOptions
     {
-        SolutionPath = solutionPath,
-        EngineOptions = options,
-        StartupError = startupError,
+        // Discovery is synchronous file I/O; run it apart so shutdown need not wait for it.
+        ResolveEngine = ct => new ValueTask<(string, PistonOptions)>(Task.Run(() =>
+        {
+            var (solutionPath, config) = HostHelpers.ResolveSolution(solutionArg, configurationDirectory: configDirectory);
+            if (config.Dashboard is false)
+            {
+                Console.Error.WriteLine("[piston] The legacy 'dashboard: false' setting is ignored; the dashboard is always enabled.");
+            }
+            var options = HostHelpers.BuildOptions(solutionPath, cliDebounceMs, cliFilter, cliCoverage, cliParallelism,
+                config, McpStdioHost.OwnerHost);
+            return (solutionPath, options);
+        }, ct).WaitAsync(ct)),
         Input = stdin,
         Output = stdout,
     });
