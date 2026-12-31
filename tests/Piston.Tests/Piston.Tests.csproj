@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Piston.TestProcessHost\Piston.TestProcessHost.csproj" />
     <ProjectReference Include="..\..\src\Piston.Protocol\Piston.Protocol.csproj" />
     <ProjectReference Include="..\..\src\Piston\Piston.csproj" />
   </ItemGroup>

@@ -62,6 +62,29 @@ public sealed class CoverageCommandLineTests : IDisposable
     }
 
     [Theory]
+    [InlineData("--timeout", "0")]
+    [InlineData("--timeout", "3601")]
+    public async Task VerifyRejectsInvalidTimeout(string option, string value)
+    {
+        var result = await RunAsync("verify", option, value);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("--timeout must be between 1 and 3600", result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("missing.slnx")]
+    [InlineData("missing.slnf")]
+    public async Task VerifyRejectsMissingSolution(string solution)
+    {
+        var result = await RunAsync("verify", solution);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Solution file not found", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Verdict: Passed", result.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(true, "--coverage=false", false)]
     [InlineData(false, "--coverage=true", true)]
     [InlineData(false, "--coverage", true)]
