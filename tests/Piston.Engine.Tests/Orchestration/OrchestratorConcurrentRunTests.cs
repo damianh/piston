@@ -86,12 +86,14 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, true)]
     public async Task Late_filtered_startup_outcome_reconciles_newer_run_and_timeline(
-        bool historyEnabled, bool olderPasses)
+        bool historyEnabled, bool olderPasses, bool clearDuringStartup)
     {
         var (solution, projectA, projectB, impact) = CreateSolution();
         var state = new PistonState();
@@ -114,6 +116,10 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
             var startupId = state.CurrentRun!.RunId;
             var startup = orchestrator.AwaitRunAsync(startupId, _ct);
+            if (clearDuringStartup)
+            {
+                orchestrator.ClearResults(_root);
+            }
 
             var selected = orchestrator.RunSelectedAsync(new TestSelection(
                 [TestProjectNames.ProjectId(_root, projectB)], ["B.Tests.Test1"]));

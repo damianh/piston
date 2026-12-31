@@ -139,6 +139,72 @@ public sealed class TestOutcomeChangesTests
         Assert.Empty(Assert.Single(reconciled).NewlyFailingTests);
     }
 
+    [Fact]
+    public void Reconcile_preserves_unrelated_changes_when_earlier_results_were_evicted()
+    {
+        var omitted = Run("omitted", 1, TestStatus.Failed);
+        var late = Run("late", 2, TestStatus.Passed) with { Suites = Suites(Test("B.Other", TestStatus.Passed)) };
+        var newer = Run("newer", 3, TestStatus.Passed) with { FixedTests = [new("Tests", "A.Fails")] };
+
+        var reconciled = TestOutcomeChanges.Reconcile([late, newer],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(newer, false)], 0, 2, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].FixedTests);
+        Assert.False(reconciled[1].NoEarlierResults);
+    }
+
+    [Fact]
+    public void Reconcile_matches_frameworkless_test_to_a_retained_framework_result()
+    {
+        var omitted = Run("omitted", 1, TestStatus.Passed);
+        var late = Run("late", 2, TestStatus.Failed) with { Suites = Suites(Test("A.Fails", TestStatus.Failed, "net10.0")) };
+        var newer = Run("newer", 3, TestStatus.Passed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([late, newer],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(newer, false)], 0, 2, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].FixedTests);
+        Assert.False(reconciled[1].NoEarlierResults);
+    }
+
+    [Fact]
+    public void Reconcile_retains_restored_results_replaced_by_a_newer_run()
+    {
+        var restored = Suites(Test("A.Fails", TestStatus.Failed));
+        var late = Run("late", 1, TestStatus.Passed) with { Suites = Suites(Test("B.Other", TestStatus.Passed)) };
+        var newer = Run("newer", 2, TestStatus.Passed) with { FixedTests = [new("Tests", "A.Fails")] };
+
+        var reconciled = TestOutcomeChanges.Reconcile([late, newer],
+            [SessionTimelineEntry.From(newer, false)], 0, 1, 0, restored);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].FixedTests);
+    }
+
+    [Fact]
+    public void Reclassified_timeline_history_remains_bounded()
+    {
+        var run = Run("run", 1, TestStatus.Failed);
+        var classifications = Enumerable.Range(0, SessionTimelineEntry.MaxListItems + 1)
+            .Select(i => new FailureClassification("Tests", $"Test{i}", FailureKind.Unknown, "Unknown"))
+            .ToArray();
+        var entry = PistonOrchestrator.UpdateTimelineHistory(SessionTimelineEntry.From(run, true), run.RunId,
+            true, new HashSet<string> { run.RunId },
+            new Dictionary<string, IReadOnlyList<FailureClassification>> { [run.RunId] = classifications });
+
+        Assert.Equal(SessionTimelineEntry.MaxListItems, entry.FailureClassifications.Count);
+    }
+
+    [Fact]
+    public void Late_cancelled_run_without_results_does_not_trigger_reconciliation()
+    {
+        var late = Run("late", 1, TestStatus.Failed) with { Status = TestRunStatus.Cancelled, Suites = [] };
+        var newer = Run("newer", 2, TestStatus.Passed);
+        var snapshot = new EngineSnapshot { RecentRuns = [newer], SessionTimeline = [SessionTimelineEntry.From(newer, false)] };
+
+        Assert.False(PistonOrchestrator.ShouldReconcile(late, false, snapshot));
+        Assert.True(PistonOrchestrator.ShouldReconcile(late, true, snapshot));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("net10.0")]

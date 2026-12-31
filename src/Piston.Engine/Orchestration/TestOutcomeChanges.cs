@@ -10,6 +10,20 @@ internal static class TestOutcomeChanges
 {
     private sealed record Outcome(TestSuite Suite, TestResult Test, long Sequence);
 
+    internal static bool Affects(TestRunRecord run, TestOutcomeReference outcome)
+    {
+        if (run.IsFullScope && !run.Projects.Any(project => project.ProjectId == outcome.ProjectId
+            && project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled))
+        {
+            return true;
+        }
+
+        return run.Suites.Where(suite => suite.Key == outcome.ProjectId).SelectMany(suite => suite.Tests)
+            .Any(test => test.ResultKey == outcome.Key
+                || test.TargetFramework is null && outcome.Key.StartsWith(test.FullyQualifiedName + " [", StringComparison.Ordinal)
+                || test.TargetFramework is not null && outcome.Key == test.FullyQualifiedName);
+    }
+
     /// <summary>
     /// Compares each test <paramref name="current"/> ran with its earlier result in <paramref name="previous"/>,
     /// matched by suite and result key (or, for a result without a target framework, by suite and name). Nothing is newly failing
@@ -88,6 +102,23 @@ internal static class TestOutcomeChanges
             .ToArray();
         var outcomes = new Dictionary<(string Project, string Test), Outcome>();
         var reconciled = new Dictionary<string, TestRunRecord>(StringComparer.Ordinal);
+        var lateRun = runs.FirstOrDefault(run => run.Sequence == firstAffectedSequence && run.ResultsGeneration == resultsGeneration);
+        var lateTests = lateRun?.Suites.SelectMany(suite =>
+            suite.Tests.Select(test => (Project: suite.Key, Test: test))).ToArray() ?? [];
+        var lateKeys = lateTests.Select(item => (item.Project, item.Test.ResultKey)).ToHashSet();
+        var lateNames = lateTests.Select(item => (item.Project, item.Test.FullyQualifiedName)).ToHashSet();
+        var lateWithoutFramework = lateTests.Where(item => item.Test.TargetFramework is null)
+            .Select(item => (item.Project, item.Test.FullyQualifiedName)).ToHashSet();
+        var unfinishedProjects = lateRun?.Projects
+            .Where(project => project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled)
+            .Select(project => project.ProjectId).ToHashSet(StringComparer.Ordinal) ?? [];
+
+        bool IsAffected(string project, TestResult test) =>
+            lateRun is { IsFullScope: true } && !unfinishedProjects.Contains(project)
+            || lateKeys.Contains((project, test.ResultKey))
+            || lateWithoutFramework.Contains((project, test.FullyQualifiedName))
+            || test.TargetFramework is null && lateNames.Contains((project, test.FullyQualifiedName));
+
         long? currentGeneration = null;
 
         foreach (var run in runs.OrderBy(run => run.Sequence))
@@ -110,6 +141,9 @@ internal static class TestOutcomeChanges
 
             var previous = ToSuites(outcomes);
             var previousOutcomes = outcomes.ToDictionary(pair => pair.Key, pair => pair.Value);
+            var previousByName = outcomes.Values
+                .GroupBy(outcome => (outcome.Suite.Key, outcome.Test.FullyQualifiedName))
+                .ToDictionary(group => group.Key, group => group.Min(outcome => outcome.Sequence));
             var unknownBefore = long.MinValue;
             foreach (var entry in missingResults.Where(entry =>
                 entry.ResultsGeneration == run.ResultsGeneration && entry.Sequence < run.Sequence))
@@ -140,6 +174,14 @@ internal static class TestOutcomeChanges
                             _ = unknown.Add(key);
                         }
                     }
+                    else if (test.TargetFramework is null
+                        && previousByName.TryGetValue((suite.Key, test.FullyQualifiedName), out var oldestMatch))
+                    {
+                        if (oldestMatch < unknownBefore)
+                        {
+                            _ = unknown.Add(key);
+                        }
+                    }
                     else if (unknownBefore != long.MinValue || droppedEarlier)
                     {
                         _ = unknown.Add(key);
@@ -161,11 +203,26 @@ internal static class TestOutcomeChanges
                 current = PistonOrchestrator.MergeTestSuites(previous, run.Suites);
             }
             var (fixedTests, newlyFailing) = Compare(previous, current);
-            var fixedKnown = fixedTests.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
-            var newlyFailingKnown = newlyFailing.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
+            var affectedKeys = run.Sequence == firstAffectedSequence
+                ? incomingKeys
+                : run.Suites.SelectMany(suite => suite.Tests
+                    .Where(test => IsAffected(suite.Key, test))
+                    .Select(test => (suite.Key, test.ResultKey))).ToHashSet();
+            var fixedKnown = run.FixedTests.Where(test => !affectedKeys.Contains((test.ProjectId, test.Key)))
+                .Concat(fixedTests.Where(test => affectedKeys.Contains((test.ProjectId, test.Key))
+                    && !unknown.Contains((test.ProjectId, test.Key))))
+                .Distinct().OrderBy(test => test.ProjectId, StringComparer.Ordinal).ThenBy(test => test.Key, StringComparer.Ordinal).ToArray();
+            var newlyFailingKnown = run.NewlyFailingTests.Where(test => !affectedKeys.Contains((test.ProjectId, test.Key)))
+                .Concat(newlyFailing.Where(test => affectedKeys.Contains((test.ProjectId, test.Key))
+                    && !unknown.Contains((test.ProjectId, test.Key))))
+                .Distinct().OrderBy(test => test.ProjectId, StringComparer.Ordinal).ThenBy(test => test.Key, StringComparer.Ordinal).ToArray();
             var hasResults = run.Tests.Any();
-            var unknownComparison = unknown.Count > 0;
+            var unknownComparison = unknown.Overlaps(affectedKeys);
             var noEarlierResults = (!previous.Any(suite => suite.Tests.Count > 0) && hasResults) || unknownComparison;
+            if (affectedKeys.Count == 0)
+            {
+                noEarlierResults = run.NoEarlierResults;
+            }
 
             outcomes.Clear();
             foreach (var suite in current)

@@ -272,6 +272,24 @@ public sealed class RunHistoryStoreTests : IDisposable
         Assert.Contains("evicted", classification.Evidence, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(RunHistoryStore.MaxEntriesPerTest - 1)]
+    [InlineData(RunHistoryStore.MaxEntriesPerTest)]
+    public void Reclassification_recovers_retry_evidence_after_history_eviction(int laterRuns)
+    {
+        using var store = Open();
+        var retried = Run("original", TestStatus.Passed, attempts: [TestStatus.Failed], freshness: ResultFreshness.Stale);
+        _ = store.Record(retried);
+        for (var i = 0; i < laterRuns; i++)
+        {
+            _ = store.Record(Run($"later-{i}", TestStatus.Passed));
+        }
+
+        var classification = Assert.Single(store.GetFailureClassifications(retried.RunId));
+        Assert.Equal(FailureKind.Flaky, classification.Kind);
+        Assert.NotNull(classification.Flakiness);
+    }
+
     [Fact]
     public void Late_older_run_does_not_evict_a_newer_run()
     {

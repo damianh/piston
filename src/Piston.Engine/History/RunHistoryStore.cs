@@ -349,18 +349,31 @@ internal sealed class RunHistoryStore : IDisposable
                     continue;
                 }
 
+                var classified = failures[runId]
+                    .Select(failure => (failure.ProjectId, failure.Test))
+                    .ToHashSet();
                 foreach (var result in run.Results.Where(result =>
                     result.Status == TestStatus.Failed
                     || result.Attempts?.Any(attempt => attempt.Status == TestStatus.Failed) == true))
                 {
-                    if (failures[runId].Any(failure =>
-                        failure.ProjectId == result.ProjectId && failure.Test == result.Test))
+                    if (!classified.Add((result.ProjectId, result.Test)))
                     {
                         continue;
                     }
 
-                    failures[runId].Add(new FailureClassification(result.Project, result.Test, FailureKind.Unknown,
-                        "Per-test history for this run has been evicted.")
+                    var at = run.Summary.CompletedAt ?? run.Summary.RequestedAt;
+                    var attempts = (result.Attempts ?? [])
+                        .Select((attempt, index) => new TestHistoryEntry(runId, at, attempt.Status,
+                            attempt.DurationMs, run.Summary.Source, index))
+                        .Append(new TestHistoryEntry(runId, at, result.Status, result.DurationMs,
+                            run.Summary.Source, result.Attempts?.Count ?? 0))
+                        .ToArray();
+                    var classification = Classify(result.Project, result.Test, [], attempts);
+                    failures[runId].Add((classification.Kind == FailureKind.Flaky
+                        ? classification
+                        : new FailureClassification(result.Project, result.Test, FailureKind.Unknown,
+                            "Per-test history for this run has been evicted."))
+                        with
                     { ProjectId = result.ProjectId });
                 }
             }
