@@ -175,9 +175,13 @@ directory, normally the worktree. Each session therefore gets its own `piston mc
 process, engine and results. Nothing needs to run before the agent starts. Per
 process:
 
-- **Startup.** It takes worktree ownership, does a full startup build + test run,
-  then reruns on file changes (the same behaviour as the daemon).
-- **Output streams.** Logs go to stderr; stdout carries only MCP JSON-RPC.
+- **Startup.** The MCP transport accepts connections and lists tools before
+  solution discovery and engine setup finish. If a call reports `Piston is
+  starting`, retry it shortly. Once ready, the engine does a full startup build
+  and test run, then reruns on file changes. A successful MCP connection does
+  not mean the build or tests passed; use `verify` for that.
+- **Output streams.** Logs, including elapsed startup milestones, go to stderr;
+  stdout carries only MCP JSON-RPC.
 - **Shutdown.** It exits when the session ends: stdin EOF, SIGTERM, or (on Unix)
   the parent process dying. On exit it cancels runs, kills the build/test process
   trees, and releases ownership. A hard `SIGKILL` cannot clean up; children of an

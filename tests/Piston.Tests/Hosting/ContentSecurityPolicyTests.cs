@@ -36,6 +36,7 @@ public sealed class ContentSecurityPolicyTests
 
         Assert.Contains("script-src 'self' 'wasm-unsafe-eval';", policy, StringComparison.Ordinal);
         Assert.Contains("object-src 'none'", policy, StringComparison.Ordinal);
+        Assert.Contains("connect-src 'self' https://api.github.com", policy, StringComparison.Ordinal);
         Assert.DoesNotContain("frame-ancestors", policy, StringComparison.Ordinal);
     }
 

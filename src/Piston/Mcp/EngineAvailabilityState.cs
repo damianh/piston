@@ -18,4 +18,7 @@ public enum EngineAvailabilityState
 
     /// <summary>The server is shutting down.</summary>
     Stopped,
+
+    /// <summary>The transport is ready but the engine is still starting.</summary>
+    Starting,
 }

@@ -135,11 +135,23 @@ public sealed class CoverageCommandLineTests : IDisposable
                 .WaitAsync(TimeSpan.FromSeconds(20), _ct);
 
             // Invalid base is validated only when coverage is enabled, without requiring a git repository.
-            var result = await client.CallToolAsync("get_changed_line_coverage",
-                new Dictionary<string, object?> { ["base"] = "invalid" }, cancellationToken: _ct);
+            using var ready = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+            ready.CancelAfter(TimeSpan.FromSeconds(30));
+            CallToolResult result;
+            string text;
+            while (true)
+            {
+                result = await client.CallToolAsync("get_changed_line_coverage",
+                    new Dictionary<string, object?> { ["base"] = "invalid" }, cancellationToken: ready.Token);
+                text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+                if (!text.Contains("Piston is starting", StringComparison.Ordinal))
+                {
+                    break;
+                }
+                await Task.Delay(50, ready.Token);
+            }
 
             Assert.True(result.IsError);
-            var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
             Assert.Contains(expected ? "'invalid' is not a base" : "Coverage is disabled", text, StringComparison.Ordinal);
         }
         finally

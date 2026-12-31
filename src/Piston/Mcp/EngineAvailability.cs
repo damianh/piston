@@ -2,6 +2,7 @@
 // See LICENSE in the project root for license information.
 
 using ModelContextProtocol;
+using Piston.Engine;
 using Piston.Engine.Execution;
 
 namespace Piston.Mcp;
@@ -12,9 +13,60 @@ namespace Piston.Mcp;
 /// </summary>
 public sealed class EngineAvailability
 {
+    internal const string StartingMessage = "Piston is starting. Retry this tool shortly.";
     private readonly Lock _lock = new();
     private EngineAvailabilityState _state = EngineAvailabilityState.Available;
     private string? _reason;
+    private (IEngine Engine, IMcpCallRecorder Recorder)? _runtime;
+
+    public EngineAvailability() { }
+
+    internal EngineAvailability(bool starting)
+    {
+        if (starting)
+        {
+            _state = EngineAvailabilityState.Starting;
+            _reason = StartingMessage;
+        }
+    }
+
+    internal (IEngine Engine, IMcpCallRecorder Recorder) Runtime
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _runtime ?? throw new McpException(_reason ?? "No Piston engine is running.");
+            }
+        }
+    }
+
+    /// <summary>The ready engine's recorder, or null when no engine runtime has been set.</summary>
+    internal IMcpCallRecorder? RuntimeRecorder
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _runtime?.Recorder;
+            }
+        }
+    }
+
+    internal bool TrySetReady(IEngine engine, IMcpCallRecorder recorder)
+    {
+        lock (_lock)
+        {
+            if (_state != EngineAvailabilityState.Starting)
+            {
+                return false;
+            }
+            _runtime = (engine, recorder);
+            _state = EngineAvailabilityState.Available;
+            _reason = null;
+            return true;
+        }
+    }
 
     public EngineAvailabilityState State
     {
@@ -61,7 +113,7 @@ public sealed class EngineAvailability
     {
         lock (_lock)
         {
-            if (_state == EngineAvailabilityState.Available)
+            if (_state is EngineAvailabilityState.Available or EngineAvailabilityState.Starting)
             {
                 _state = EngineAvailabilityState.Stopped;
                 _reason = "Piston is shutting down.";
@@ -85,6 +137,10 @@ public sealed class EngineAvailability
     {
         lock (_lock)
         {
+            if (_state == EngineAvailabilityState.Stopped)
+            {
+                return;
+            }
             _state = state;
             _reason = reason;
         }

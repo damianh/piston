@@ -207,6 +207,41 @@ public sealed class StatusBarModelTests
     }
 
     [Fact]
+    public void DescribePhase_ShowsHeldWhenPausedRunHasOnlyHeldWork()
+    {
+        var building = Snapshot(phase: PistonPhaseDto.Building) with { IsPaused = true };
+        var testing = Snapshot(phase: PistonPhaseDto.Testing) with { IsPaused = true };
+        var coordinator = QueueItem(1, "Running") with { Kind = "Plan" };
+        var held = new QueueDto(1, 1, new QueueWorkersDto(4, 0, 1, 0), true, [coordinator, QueueItem(2, "Held")], 0);
+        var running = held with { Items = [.. held.Items, QueueItem(3, "Running")] };
+
+        var buildHeld = StatusBarModel.DescribePhase(building, held);
+        Assert.Equal("Build held", buildHeld.Label);
+        Assert.False(buildHeld.IsAnimated);
+        Assert.Equal("Tests held", StatusBarModel.DescribePhase(testing, held).Label);
+        Assert.Equal("Testing", StatusBarModel.DescribePhase(testing, running).Label);
+        Assert.Equal("Testing", StatusBarModel.DescribePhase(testing with { IsPaused = false }, held).Label);
+        Assert.Equal("Testing", StatusBarModel.DescribePhase(testing, held with { Items = [coordinator] }).Label);
+    }
+
+    [Fact]
+    public void DescribeProgress_HidesHeldProgressButKeepsProgressForRunningWork()
+    {
+        var building = Snapshot(phase: PistonPhaseDto.Building) with { IsPaused = true };
+        var testing = Snapshot(phase: PistonPhaseDto.Testing, completedTests: 2, totalExpectedTests: 10)
+            with
+        { IsPaused = true };
+        var coordinator = QueueItem(1, "Running") with { Kind = "Plan" };
+        var held = new QueueDto(1, 1, new QueueWorkersDto(4, 0, 1, 0), true, [coordinator, QueueItem(2, "Held")], 0);
+        var running = held with { Items = [.. held.Items, QueueItem(3, "Running")] };
+
+        Assert.Null(StatusBarModel.DescribeProgress(building, held));
+        Assert.Null(StatusBarModel.DescribeProgress(testing, held));
+        Assert.True(StatusBarModel.DescribeProgress(building, running)!.IsIndeterminate);
+        Assert.Equal("2/10", StatusBarModel.DescribeProgress(testing, running)!.RatioText);
+    }
+
+    [Fact]
     public void DescribeProgress_HandlesIndeterminateBuildAndClampsCompletion()
     {
         var indeterminate = StatusBarModel.DescribeProgress(Snapshot(phase: PistonPhaseDto.Building, totalBuild: 0));

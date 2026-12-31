@@ -77,6 +77,9 @@ stack report and dump. To end a hang sooner, call `stop_test` (optional
 
 ## When Piston is unavailable
 
+If a tool reports `Piston is starting`, retry it shortly. MCP can connect before
+the engine is ready; this error is not a verification verdict.
+
 If the `piston` MCP server is not connected, run `piston verify <solution>`
 with the current worktree's `.sln`, `.slnx`, or `.slnf` path. This starts a
 one-shot Piston engine, prints the same verification verdict, and exits nonzero
