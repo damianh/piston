@@ -32,10 +32,12 @@ public static class ResourceWaitText
     };
 
     /// <summary>"port:5432 held by Api.Tests in /src/other (pid 42)".</summary>
-    public static string Blocker(TestResourceBlockerDto blocker)
+    public static string Blocker(TestResourceBlockerDto blocker, bool includeProjectPath = false)
     {
         var how = blocker.Kind == "Held" ? "held by" : "queued ahead for";
-        var who = blocker.Project is { } project ? SuiteName(project) : "a test project";
+        var who = blocker.Project is { } project
+            ? includeProjectPath ? project : SuiteName(project)
+            : "a test project";
         var where = blocker.Worktree is { } worktree ? $" in {worktree}" : "";
         return $"{blocker.Resource} {how} {who}{where} (pid {blocker.ProcessId})";
     }

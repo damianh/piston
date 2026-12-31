@@ -287,6 +287,11 @@ public sealed class EngineScheduler : IAsyncDisposable
                 case ExternalWaiting waiting:
                     if (_items.TryGetValue(waiting.Id, out var waiter) && waiter.ExternalStarted && CanCancel(waiter))
                     {
+                        if (waiter.ExternalWait is null)
+                        {
+                            AddEvent(waiter, waiting.Wait.Text);
+                        }
+
                         waiter.ExternalWait = waiting.Wait;
                     }
                     break;
@@ -553,22 +558,23 @@ public sealed class EngineScheduler : IAsyncDisposable
 
             if (entry.Request.External is not null && !entry.ExternalAcquired)
             {
-                if (entry.Request.NeedsWorker && !HasAvailableSlot(entry, ref hasActiveForeground))
-                {
-                    SetState(entry, WorkState.Ready, "Waiting for a worker.");
-                    ReserveClaims(entry, reservations);
-                    continue;
-                }
-
                 if (!entry.ExternalStarted)
                 {
+                    if (entry.Request.NeedsWorker && !HasAvailableSlot(entry, ref hasActiveForeground))
+                    {
+                        SetState(entry, WorkState.Ready, "Waiting for a worker.");
+                        ReserveClaims(entry, reservations);
+                        continue;
+                    }
+
                     entry.ExternalStarted = true;
                     externalAcquires ??= [];
                     externalAcquires.Add(entry);
                 }
 
                 var reason = entry.ExternalWait?.Text ?? entry.Request.External.Description;
-                SetState(entry, WorkState.WaitingForResource, reason ?? "Checking external resources.", recordWait: reason is not null);
+                SetState(entry, reason is null ? WorkState.Ready : WorkState.WaitingForResource,
+                    reason ?? "Checking external resources.", recordWait: entry.ExternalWait is null);
 
                 ReserveClaims(entry, reservations);
                 continue;
@@ -628,16 +634,20 @@ public sealed class EngineScheduler : IAsyncDisposable
             return;
         }
 
-        if ((acquired.Epoch != _epoch || entry.Epoch != _epoch) && !entry.CancellationAccepted)
+        if (DeferWhileCancelling(entry, acquired))
         {
-            entry.ExternalLease = acquired.Lease;
-            entry.ExternalStarted = false;
-            Finish(entry, WorkState.Superseded, "Result belongs to an earlier scheduler epoch.");
             return;
         }
 
         entry.ExternalStarted = false;
         entry.ExternalWait = null;
+        if ((acquired.Epoch != _epoch || entry.Epoch != _epoch) && !entry.CancellationAccepted)
+        {
+            entry.ExternalLease = acquired.Lease;
+            Finish(entry, WorkState.Superseded, "Result belongs to an earlier scheduler epoch.");
+            return;
+        }
+
         if (acquired.Error is not null)
         {
             Finish(entry, WorkState.Failed, $"{acquired.Error.GetType().Name}: {acquired.Error.Message}", acquired.Error);
@@ -691,7 +701,6 @@ public sealed class EngineScheduler : IAsyncDisposable
     private async Task ExecuteAsync(Entry entry, IAsyncDisposable? lease)
     {
         Exception? error = null;
-        Exception? releaseError = null;
         string? failureReason = null;
         try
         {
@@ -712,25 +721,23 @@ public sealed class EngineScheduler : IAsyncDisposable
             error = ex;
         }
 
-        if (lease is not null)
-        {
-            try
-            {
-                await lease.DisposeAsync().ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                releaseError = ex;
-            }
-        }
-
-        _ = _commands.Writer.TryWrite(new WorkCompleted(entry.Id, entry.Epoch, error, releaseError, failureReason));
+        _ = _commands.Writer.TryWrite(new WorkCompleted(entry.Id, entry.Epoch, error, failureReason, lease));
     }
 
     private void Complete(WorkCompleted completed)
     {
-        if (!_items.TryGetValue(completed.Id, out var entry))
+        if (!_items.TryGetValue(completed.Id, out var entry) || DeferWhileCancelling(entry, completed))
         {
+            return;
+        }
+
+        if (completed.Lease is { } lease)
+        {
+            _ = Task.Run(async () =>
+            {
+                var error = await DisposeLeaseAsync(lease).ConfigureAwait(false);
+                _ = _commands.Writer.TryWrite(completed with { Lease = null, ReleaseError = error });
+            });
             return;
         }
 
@@ -774,6 +781,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         entry.RequeueOnCompletion = false;
         entry.Cancellation.Dispose();
         entry.Cancellation = new CancellationTokenSource();
+        entry.CancellationCallbacks = null;
         entry.ExternalAcquired = false;
         entry.ExternalStarted = false;
         entry.ExternalLease = null;
@@ -923,24 +931,9 @@ public sealed class EngineScheduler : IAsyncDisposable
         !IsTerminal(entry.State) && entry.PendingResult is null
         && (!entry.Cancellation.IsCancellationRequested || entry.RequeueOnCompletion);
 
-    private static void CancelWork(Entry entry)
-    {
-        if (entry.CancellationOrigin == WorkCancellationOrigin.User)
-        {
-            // CancelAsync marks the token immediately without running executor callbacks on the scheduler loop.
-            entry.CancellationCallbacks = ObserveCancellationAsync(entry.Id, entry.Cancellation.CancelAsync());
-            return;
-        }
-
-        try
-        {
-            entry.Cancellation.Cancel();
-        }
-        catch (AggregateException ex)
-        {
-            LogCancellationFailure(entry.Id, ex);
-        }
-    }
+    // CancelAsync marks the token immediately without running executor callbacks on the scheduler loop.
+    private static void CancelWork(Entry entry) =>
+        entry.CancellationCallbacks ??= ObserveCancellationAsync(entry.Id, entry.Cancellation.CancelAsync());
 
     private static async Task ObserveCancellationAsync(WorkId id, Task callbacks)
     {
@@ -950,21 +943,27 @@ public sealed class EngineScheduler : IAsyncDisposable
         }
         catch (AggregateException ex)
         {
-            LogCancellationFailure(id, ex);
+            var message = $"Cancellation callback failed for work {id}: {ex}";
+            DiagnosticLog.Instance?.Write("Scheduler", message);
+            System.Diagnostics.Trace.TraceError(message);
         }
     }
 
-    private static void LogCancellationFailure(WorkId id, AggregateException error)
+    private bool DeferWhileCancelling(Entry entry, Command completion)
     {
-        var message = $"Cancellation callback failed for work {id}: {error}";
-        DiagnosticLog.Instance?.Write("Scheduler", message);
-        System.Diagnostics.Trace.TraceError(message);
+        if (entry.CancellationCallbacks is not { IsCompleted: false } callbacks)
+        {
+            return false;
+        }
+
+        _ = ResumeAfterCancellationAsync(callbacks, completion);
+        return true;
     }
 
-    private static async Task DisposeAfterCancellationAsync(CancellationTokenSource source, Task callbacks)
+    private async Task ResumeAfterCancellationAsync(Task callbacks, Command completion)
     {
         await callbacks.ConfigureAwait(false);
-        source.Dispose();
+        _ = _commands.Writer.TryWrite(completion);
     }
 
     private bool RunNextCore(WorkId id)
@@ -1560,22 +1559,26 @@ public sealed class EngineScheduler : IAsyncDisposable
 
     private async Task ReleaseExternalAsync(WorkId id, IAsyncDisposable lease)
     {
-        Exception? error = null;
+        var error = await DisposeLeaseAsync(lease).ConfigureAwait(false);
+        _ = _commands.Writer.TryWrite(new ExternalReleased(id, error));
+    }
+
+    private static async Task<Exception?> DisposeLeaseAsync(IAsyncDisposable lease)
+    {
         try
         {
             await lease.DisposeAsync().ConfigureAwait(false);
+            return null;
         }
         catch (Exception ex)
         {
-            error = ex;
+            return ex;
         }
-
-        _ = _commands.Writer.TryWrite(new ExternalReleased(id, error));
     }
 
     private void ApplyExternalReleased(ExternalReleased released)
     {
-        if (!_items.TryGetValue(released.Id, out var entry))
+        if (!_items.TryGetValue(released.Id, out var entry) || DeferWhileCancelling(entry, released))
         {
             return;
         }
@@ -1719,15 +1722,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         {
             CancellationOrigin = entry.CancellationOrigin,
         }));
-        if (entry.CancellationCallbacks is { } callbacks)
-        {
-            _ = DisposeAfterCancellationAsync(entry.Cancellation, callbacks);
-        }
-        else
-        {
-            entry.Cancellation.Dispose();
-        }
-
+        entry.Cancellation.Dispose();
         if (entry.Attachment is { } key
             && _attachable.TryGetValue(key, out var attached)
             && ReferenceEquals(attached, entry))
@@ -1828,10 +1823,14 @@ public sealed class EngineScheduler : IAsyncDisposable
         var waitingFor = entry.State switch
         {
             WorkState.WaitingForDependency => new WaitingFor(entry.WaitingText ?? "Waiting for dependency.", entry.WaitingOn),
-            WorkState.WaitingForResource when entry.ExternalWait is { } external && external.Text == entry.WaitingText => external,
             WorkState.WaitingForResource or WorkState.Held => new WaitingFor(entry.WaitingText ?? "Waiting for resource."),
             _ => null,
         };
+        if (waitingFor is not null && entry.ExternalWait is { } external)
+        {
+            waitingFor = waitingFor with { TestResources = external.TestResources };
+        }
+
         return new QueueItem(
             entry.Id,
             entry.Request.Kind,
@@ -1944,7 +1943,7 @@ public sealed class EngineScheduler : IAsyncDisposable
     private sealed record ExternalAcquired(WorkId Id, long Epoch, IAsyncDisposable? Lease, Exception? Error) : Command;
     private sealed record ExternalReleased(WorkId Id, Exception? Error) : Command;
     private sealed record WorkCompleted(
-        WorkId Id, long Epoch, Exception? Error, Exception? ReleaseError, string? FailureReason = null) : Command;
+        WorkId Id, long Epoch, Exception? Error, string? FailureReason, IAsyncDisposable? Lease, Exception? ReleaseError = null) : Command;
     private sealed record ProgressReported(WorkId Id, int Done, int Total) : Command;
     private sealed record NoteReported(WorkId Id, string Text) : Command;
     private sealed record OriginFilesAdded(WorkId Id, string[] Files) : Command;
