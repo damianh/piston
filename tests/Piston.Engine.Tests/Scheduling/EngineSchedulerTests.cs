@@ -2315,15 +2315,15 @@ public sealed class EngineSchedulerTests
         await parentStarted.Task.WaitAsync(_ct);
         scheduler.SetPaused(true);
         var child = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
-            new DelegateWorkExecutor(async (context, ct) =>
+            new DelegateWorkExecutor((context, ct) =>
             {
-                using var registration = ct.Register(() =>
+                _ = ct.Register(() =>
                 {
                     _ = childCancelling.TrySetResult();
                     releaseChild.Task.GetAwaiter().GetResult();
                 });
                 _ = childStarted.TrySetResult();
-                await releaseChild.Task.WaitAsync(ct);
+                return childCancelling.Task;
             })) with
         { Automatic = true, AutomaticParent = parent.Id });
         try
