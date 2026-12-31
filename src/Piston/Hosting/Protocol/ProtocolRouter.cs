@@ -30,6 +30,7 @@ public sealed class ProtocolRouter(IEngine engine, NamedPipeListener? listener =
     private int _sessionCounter;
     private McpCallTracker? _mcpCallTracker;
     private DaemonControl? _daemonControl;
+    private Func<string?>? _daemonVersionProvider;
     private UserSettingsStore? _userSettings;
     private Func<CancellationToken, Task<MachineExecutionOverview>>? _machineOverviewProvider;
     private readonly ActivityHistory _activityHistory = new();
@@ -41,8 +42,11 @@ public sealed class ProtocolRouter(IEngine engine, NamedPipeListener? listener =
     public void SetMcpCallTracker(McpCallTracker tracker) =>
         _mcpCallTracker = tracker;
 
-    public void SetDaemonControl(DaemonControl control) =>
+    public void SetDaemonControl(DaemonControl control)
+    {
         _daemonControl = control;
+        _daemonVersionProvider = () => control.GetInfo().Version;
+    }
 
     public void SetUserSettingsStore(UserSettingsStore store) =>
         _userSettings = store;
@@ -57,6 +61,11 @@ public sealed class ProtocolRouter(IEngine engine, NamedPipeListener? listener =
         if (_mcpCallTracker is not null)
         {
             dispatcher.SetMcpCallTracker(_mcpCallTracker);
+        }
+
+        if (_daemonVersionProvider is not null)
+        {
+            dispatcher.SetDaemonVersionProvider(_daemonVersionProvider);
         }
 
         // Settings are typed and validated, so browser sessions may read and change them.

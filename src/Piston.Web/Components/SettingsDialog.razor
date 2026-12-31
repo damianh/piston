@@ -1,5 +1,7 @@
 @using System.Globalization
+@using System.Text.Json
 @inject EngineClientService Client
+@inject LatestReleaseService Releases
 @inject ThemeService Theme
 @inject ViewState ViewState
 @inject IJSRuntime JS
@@ -12,7 +14,7 @@
         <div class="flex h-full items-start justify-center pt-[12vh] px-4 bg-black/50 dark:bg-black/60"
              @onclick="CloseAsync" @onkeydown="OnKeyDown" @onkeydown:stopPropagation>
             <div @ref="_dialog" tabindex="-1"
-                 class="w-full max-w-lg rounded-lg border border-gray-700 bg-gray-950 text-sm text-gray-100 shadow-[0_8px_24px_rgba(1,4,9,0.35)] outline-none"
+                 class="flex max-h-[76vh] w-full max-w-lg flex-col rounded-lg border border-gray-700 bg-gray-950 text-sm text-gray-100 shadow-[0_8px_24px_rgba(1,4,9,0.35)] outline-none"
                  @onclick:stopPropagation>
 
                 <div class="flex items-center justify-between pl-4 pr-2 h-11 border-b border-gray-800">
@@ -25,7 +27,7 @@
                     </button>
                 </div>
 
-                <div class="divide-y divide-gray-800">
+                <div class="divide-y divide-gray-800 overflow-y-auto">
                     <div class="flex items-center justify-between gap-6 px-4 py-3.5">
                         <div id="settings-theme-label">
                             <div class="font-medium">Theme</div>
@@ -85,9 +87,58 @@
                             }
                         </div>
                     </div>
+
+                    <section aria-labelledby="settings-about-title" class="space-y-3 px-4 py-3.5">
+                        <h3 id="settings-about-title" class="font-medium">About Piston</h3>
+                        <p class="text-xs text-gray-400">
+                            By <a class="text-gray-200 underline underline-offset-2 hover:text-white"
+                                  href="https://github.com/damianh" target="_blank" rel="noopener noreferrer">Damian Hickey</a>
+                            · <a class="text-gray-200 underline underline-offset-2 hover:text-white"
+                                 href="https://github.com/damianh/piston" target="_blank" rel="noopener noreferrer">GitHub project</a>
+                        </p>
+                        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+                            <dt class="text-gray-400">Installed version</dt>
+                            <dd class="text-right font-mono text-gray-200">
+                                @(_daemonVersionLoading ? "Checking…" : _daemonVersion ?? "Unavailable")
+                            </dd>
+                            <dt class="text-gray-400">Latest release</dt>
+                            <dd class="flex justify-end text-right">
+                                @if (_releaseLoading)
+                                {
+                                    <span class="text-gray-400" aria-live="polite">Checking GitHub…</span>
+                                }
+                                else if (_latestRelease is { } release)
+                                {
+                                    <a class="font-mono text-gray-200 underline underline-offset-2 hover:text-white"
+                                       href="@release.Url" target="_blank" rel="noopener noreferrer">@release.Version</a>
+                                }
+                                else
+                                {
+                                    <span class="text-gray-400" aria-live="polite">@_releaseError</span>
+                                    <button class="ml-2 text-gray-200 underline underline-offset-2 hover:text-white"
+                                            @onclick="RetryLatestReleaseAsync">Retry</button>
+                                }
+                            </dd>
+                        </dl>
+                        <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                            <a class="text-gray-300 underline underline-offset-2 hover:text-white"
+                               href="https://github.com/damianh/piston/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>
+                            <a class="text-gray-300 underline underline-offset-2 hover:text-white"
+                               href="https://github.com/damianh/piston/blob/main/docs/user-guide.md" target="_blank" rel="noopener noreferrer">Documentation</a>
+                            <a class="text-gray-300 underline underline-offset-2 hover:text-white"
+                               href="https://github.com/damianh/piston/releases" target="_blank" rel="noopener noreferrer">Release notes</a>
+                            <a class="text-gray-300 underline underline-offset-2 hover:text-white"
+                               href="https://github.com/damianh/piston/issues" target="_blank" rel="noopener noreferrer">Issue tracker</a>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button class="rounded border border-gray-700 px-2 py-1 text-xs text-gray-200 hover:border-gray-500 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                                    @onclick="CopyDiagnosticsAsync">Copy diagnostics</button>
+                            <span class="text-xs text-gray-400" aria-live="polite">@_copyStatus</span>
+                        </div>
+                    </section>
                 </div>
 
-                <div class="px-4 py-3 border-t border-gray-800 rounded-b-lg bg-gray-900 text-xs text-gray-400" aria-live="polite">
+                <div class="flex-none rounded-b-lg border-t border-gray-800 bg-gray-900 px-4 py-3 text-xs text-gray-400" aria-live="polite">
                     @if (_saveError is not null)
                     {
                         <p class="text-red-400">@_saveError</p>
@@ -116,8 +167,16 @@
     private ElementReference _modal;
     private ElementReference _dialog;
     private bool _focusPending;
+    private bool _wasOpen;
     private string? _saveError;
     private int _paneVersion;
+    private CancellationTokenSource? _aboutCancellation;
+    private bool _daemonVersionLoading;
+    private string? _daemonVersion;
+    private bool _releaseLoading;
+    private LatestRelease? _latestRelease;
+    private string? _releaseError;
+    private string? _copyStatus;
 
     private bool SettingsAvailable => Client.SettingsFilePath is not null;
 
@@ -133,15 +192,111 @@
 
     protected override void OnParametersSet()
     {
-        if (IsOpen && !_focusPending)
+        if (IsOpen && !_wasOpen)
         {
+            _wasOpen = true;
             _focusPending = true;
             _saveError = null;
+            _copyStatus = null;
+            _daemonVersion = null;
+            _daemonVersionLoading = true;
+            _aboutCancellation = new CancellationTokenSource();
+            _ = LoadDaemonVersionAsync(_aboutCancellation.Token);
+            _ = CheckLatestReleaseAsync(_aboutCancellation.Token);
         }
         else if (!IsOpen)
         {
+            _wasOpen = false;
             _focusPending = false;
+            CancelAboutRequests();
         }
+    }
+
+    private async Task LoadDaemonVersionAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _daemonVersion = await Client.GetDaemonVersionAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _daemonVersionLoading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task CheckLatestReleaseAsync(CancellationToken cancellationToken)
+    {
+        _releaseLoading = true;
+        _latestRelease = null;
+        _releaseError = null;
+        try
+        {
+            _latestRelease = await Releases.GetLatestAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _releaseError = "No stable release has been published yet.";
+        }
+        catch (HttpRequestException)
+        {
+            _releaseError = "Couldn't reach GitHub. Check your connection and retry.";
+        }
+        catch (TaskCanceledException)
+        {
+            _releaseError = "GitHub didn't respond in time. Retry the check.";
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException)
+        {
+            _releaseError = "GitHub returned release information that couldn't be read.";
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _releaseLoading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private Task RetryLatestReleaseAsync() =>
+        CheckLatestReleaseAsync(_aboutCancellation?.Token ?? CancellationToken.None);
+
+    private async Task CopyDiagnosticsAsync()
+    {
+        _copyStatus = null;
+        var version = _daemonVersion ?? "Unavailable";
+        var latest = _latestRelease?.Version ?? "Unavailable";
+        var mode = Theme.IsCanvas ? "Copilot canvas" : "Browser dashboard";
+        var diagnostics = $"Piston version: {version}\nLatest release: {latest}\nDashboard: {mode}";
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", diagnostics);
+            _copyStatus = "Copied.";
+        }
+        catch (JSException)
+        {
+            _copyStatus = "Clipboard unavailable.";
+        }
+    }
+
+    private void CancelAboutRequests()
+    {
+        _aboutCancellation?.Cancel();
+        _aboutCancellation?.Dispose();
+        _aboutCancellation = null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -261,6 +416,7 @@
 
     public void Dispose()
     {
+        CancelAboutRequests();
         Client.SettingsChanged -= OnChanged;
         Theme.Changed -= OnChanged;
     }
