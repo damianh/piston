@@ -101,7 +101,9 @@ internal static class TestOutcomeChanges
             .Where(entry => !runIds.Contains(entry.RunId) && entry.Passed + entry.Failed + entry.Skipped > 0)
             .ToArray();
         var outcomes = new Dictionary<(string Project, string Test), Outcome>();
+        var completedBaselines = new Dictionary<string, long>(StringComparer.Ordinal);
         var reconciled = new Dictionary<string, TestRunRecord>(StringComparer.Ordinal);
+        var earliestTimelineSequence = timeline.Count > 0 ? timeline.Min(entry => entry.Sequence) : long.MinValue;
         var lateRun = runs.FirstOrDefault(run => run.Sequence == firstAffectedSequence && run.ResultsGeneration == resultsGeneration);
         var lateTests = lateRun?.Suites.SelectMany(suite =>
             suite.Tests.Select(test => (Project: suite.Key, Test: test))).ToArray() ?? [];
@@ -126,6 +128,7 @@ internal static class TestOutcomeChanges
             if (currentGeneration != run.ResultsGeneration)
             {
                 outcomes.Clear();
+                completedBaselines.Clear();
                 currentGeneration = run.ResultsGeneration;
                 if (run.ResultsGeneration == 0)
                 {
@@ -182,7 +185,8 @@ internal static class TestOutcomeChanges
                             _ = unknown.Add(key);
                         }
                     }
-                    else if (unknownBefore != long.MinValue || droppedEarlier)
+                    else if (unknownBefore > completedBaselines.GetValueOrDefault(suite.Key, long.MinValue)
+                        || droppedEarlier && completedBaselines.GetValueOrDefault(suite.Key, long.MinValue) < earliestTimelineSequence)
                     {
                         _ = unknown.Add(key);
                     }
@@ -192,6 +196,11 @@ internal static class TestOutcomeChanges
             IReadOnlyList<TestSuite> current;
             if (run.IsFullScope && (run.Suites.Count > 0 || run.Projects.Any(project => project.Status == ProjectRunStatus.Completed)))
             {
+                foreach (var project in run.Projects.Where(project => project.Status == ProjectRunStatus.Completed))
+                {
+                    completedBaselines[project.ProjectId] = run.Sequence;
+                }
+
                 var unfinished = run.Projects
                     .Where(project => project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled)
                     .Select(project => project.ProjectId)

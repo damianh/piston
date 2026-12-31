@@ -139,6 +139,52 @@ public sealed class TestOutcomeChangesTests
         Assert.Empty(Assert.Single(reconciled).NewlyFailingTests);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Completed_full_project_establishes_absence_after_missing_history(bool dropped)
+    {
+        var omitted = Run("omitted", 1, TestStatus.Failed);
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Completed, 0)],
+            Suites = Suites(Test("B.Other", TestStatus.Passed)),
+        };
+        var newer = Run("newer", 3, TestStatus.Failed);
+        var timeline = dropped
+            ? new[] { SessionTimelineEntry.From(full, false), SessionTimelineEntry.From(newer, false) }
+            : new[] { SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(full, false), SessionTimelineEntry.From(newer, false) };
+
+        var reconciled = TestOutcomeChanges.Reconcile([full, newer], timeline, dropped ? 1 : 0, 2, 0);
+
+        Assert.False(reconciled[1].NoEarlierResults);
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].NewlyFailingTests);
+    }
+
+    [Theory]
+    [InlineData(ProjectRunStatus.Cancelled, false)]
+    [InlineData(ProjectRunStatus.Failed, false)]
+    [InlineData(ProjectRunStatus.Completed, true)]
+    public void Missing_history_after_or_without_a_completed_project_baseline_is_unknown(ProjectRunStatus status, bool missingAfter)
+    {
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Projects = [new TestRunProjectOutcome("Tests", status, 0)],
+            Suites = Suites(Test("B.Other", TestStatus.Passed)),
+        };
+        var omitted = Run("omitted", missingAfter ? 3 : 1, TestStatus.Failed);
+        var newer = Run("newer", 4, TestStatus.Failed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([full, newer],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(full, false), SessionTimelineEntry.From(newer, false)],
+            0, 4, 0);
+
+        Assert.True(reconciled[1].NoEarlierResults);
+        Assert.Empty(reconciled[1].NewlyFailingTests);
+    }
+
     [Fact]
     public void Reconcile_preserves_unrelated_changes_when_earlier_results_were_evicted()
     {
