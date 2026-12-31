@@ -125,6 +125,9 @@ public static class ProtocolMethods
     /// <summary>Describe the daemon process: PID, solution, start time, version and endpoint URLs.</summary>
     public const string DaemonInfo = "daemon/info";
 
+    /// <summary>Read the non-sensitive daemon version for dashboard About information.</summary>
+    public const string DaemonVersion = "daemon/version";
+
     /// <summary>Stop the engine and exit the daemon process, releasing its pipe, ports and worktree ownership.</summary>
     public const string DaemonShutdown = "daemon/shutdown";
 

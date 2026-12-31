@@ -26,6 +26,7 @@ public sealed class EngineCommandDispatcher(IEngine engine) : ICommandDispatcher
     private static readonly char[] ForbiddenFilterChars = ['"', '&', '|', ';', '`', '$'];
     private McpCallTracker? _mcpCallTracker;
     private DaemonControl? _daemonControl;
+    private Func<string?>? _daemonVersionProvider;
     private ActivityHistory? _activityHistory;
     private UserSettingsStore? _userSettings;
     private Func<CancellationToken, Task<MachineExecutionOverview>>? _machineOverviewProvider;
@@ -42,6 +43,9 @@ public sealed class EngineCommandDispatcher(IEngine engine) : ICommandDispatcher
 
     public void SetDaemonControl(DaemonControl control) =>
         _daemonControl = control;
+
+    public void SetDaemonVersionProvider(Func<string?> provider) =>
+        _daemonVersionProvider = provider;
 
     public void SetMcpCallTracker(McpCallTracker tracker) =>
         _mcpCallTracker = tracker;
@@ -422,6 +426,9 @@ public sealed class EngineCommandDispatcher(IEngine engine) : ICommandDispatcher
                         System.Text.Json.JsonSerializer.Serialize(control.GetInfo(), JsonRpcSerializer.Options));
                 }
 
+            case ProtocolMethods.DaemonVersion:
+                return JsonValue.Create(RequireDaemonVersionProvider(method)());
+
             case ProtocolMethods.DaemonShutdown:
                 {
                     var control = RequireDaemonControl(method);
@@ -539,6 +546,10 @@ public sealed class EngineCommandDispatcher(IEngine engine) : ICommandDispatcher
 
     private DaemonControl RequireDaemonControl(string method) =>
         _daemonControl ?? throw new JsonRpcException(
+            JsonRpcErrorCodes.MethodNotFound, $"Method not available in this host: {method}");
+
+    private Func<string?> RequireDaemonVersionProvider(string method) =>
+        _daemonVersionProvider ?? throw new JsonRpcException(
             JsonRpcErrorCodes.MethodNotFound, $"Method not available in this host: {method}");
 
     private UserSettingsStore RequireUserSettings(string method) =>

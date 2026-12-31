@@ -11,7 +11,8 @@ namespace Piston.Hosting;
 /// The dashboard's <c>Content-Security-Policy</c>. Scripts load only from the daemon itself; the inline
 /// import map the Blazor build writes into <c>index.html</c> is allowed by hash, and WebAssembly needs
 /// <c>'wasm-unsafe-eval'</c>. Inline styles stay allowed: components set widths through <c>style</c>.
-/// The policy sets no <c>frame-ancestors</c>, so tools that embed the dashboard keep working.
+/// Connections are limited to the dashboard and GitHub's release API; no <c>frame-ancestors</c> directive
+/// keeps tools that embed the dashboard working.
 /// </summary>
 internal static partial class ContentSecurityPolicy
 {
@@ -27,7 +28,7 @@ internal static partial class ContentSecurityPolicy
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data:",
             "font-src 'self' data:",
-            "connect-src 'self'",
+            "connect-src 'self' https://api.github.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'");
