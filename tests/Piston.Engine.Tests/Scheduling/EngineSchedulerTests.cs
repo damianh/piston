@@ -465,6 +465,48 @@ public sealed class EngineSchedulerTests
     }
 
     [Fact]
+    public async Task UserCancellationAcknowledgesBeforeCancellationCallbacksUnwind()
+    {
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+        var started = NewSignal();
+        var cancellationReached = NewSignal();
+        var release = NewSignal();
+        var work = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+            new DelegateWorkExecutor(async (_, ct) =>
+            {
+                using var registration = ct.Register(() =>
+                {
+                    cancellationReached.TrySetResult();
+                    release.Task.GetAwaiter().GetResult();
+                });
+                started.TrySetResult();
+                await release.Task;
+                ct.ThrowIfCancellationRequested();
+            })));
+
+        try
+        {
+            await started.Task.WaitAsync(_ct);
+            var cancel = scheduler.TryCancelAsync(work.Id, "Cancelled by user.", WorkCancellationOrigin.User);
+            await cancellationReached.Task.WaitAsync(_ct);
+            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(5), _ct));
+            Assert.False(work.Completion.IsCompleted);
+            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+            var item = Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id);
+            Assert.True(item.IsCancelling);
+            Assert.Contains(item.Events, entry => entry.Text == "Cancellation requested.");
+            Assert.False(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+        }
+        finally
+        {
+            _ = release.TrySetResult();
+        }
+
+        Assert.Equal(WorkState.Cancelled, (await work.Completion.WaitAsync(_ct)).State);
+        Assert.False(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
+    }
+
+    [Fact]
     public async Task AcceptedUserCancellationIsNotOverwrittenByALaterCancellation()
     {
         await using var scheduler = new EngineScheduler();
@@ -547,6 +589,7 @@ public sealed class EngineSchedulerTests
         {
             Assert.True(await scheduler.TryCancelAsync(
                 work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            Assert.True(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
             scheduler.Reset();
             await scheduler.SettledAsync().WaitAsync(_ct);
         }

@@ -886,6 +886,11 @@ public sealed class EngineScheduler : IAsyncDisposable
         entry.CancellationOrigin = origin;
         entry.CancellationAccepted = true;
         entry.Ticket.MarkCancellationAccepted(origin);
+        if (origin == WorkCancellationOrigin.User)
+        {
+            AddEvent(entry, "Cancellation requested.");
+        }
+
         RefreshCoordinatedChildren(entry.Id);
         foreach (var dependentId in entry.Dependents.ToArray())
         {
@@ -913,16 +918,46 @@ public sealed class EngineScheduler : IAsyncDisposable
 
     private static void CancelWork(Entry entry)
     {
+        if (entry.CancellationOrigin == WorkCancellationOrigin.User)
+        {
+            // CancelAsync marks the token immediately without running executor callbacks on the scheduler loop.
+            entry.CancellationCallbacks = ObserveCancellationAsync(entry.Id, entry.Cancellation.CancelAsync());
+            return;
+        }
+
         try
         {
             entry.Cancellation.Cancel();
         }
         catch (AggregateException ex)
         {
-            var message = $"Cancellation callback failed for work {entry.Id}: {ex}";
-            DiagnosticLog.Instance?.Write("Scheduler", message);
-            System.Diagnostics.Trace.TraceError(message);
+            LogCancellationFailure(entry.Id, ex);
         }
+    }
+
+    private static async Task ObserveCancellationAsync(WorkId id, Task callbacks)
+    {
+        try
+        {
+            await callbacks.ConfigureAwait(false);
+        }
+        catch (AggregateException ex)
+        {
+            LogCancellationFailure(id, ex);
+        }
+    }
+
+    private static void LogCancellationFailure(WorkId id, AggregateException error)
+    {
+        var message = $"Cancellation callback failed for work {id}: {error}";
+        DiagnosticLog.Instance?.Write("Scheduler", message);
+        System.Diagnostics.Trace.TraceError(message);
+    }
+
+    private static async Task DisposeAfterCancellationAsync(CancellationTokenSource source, Task callbacks)
+    {
+        await callbacks.ConfigureAwait(false);
+        source.Dispose();
     }
 
     private bool RunNextCore(WorkId id)
@@ -1677,7 +1712,15 @@ public sealed class EngineScheduler : IAsyncDisposable
         {
             CancellationOrigin = entry.CancellationOrigin,
         }));
-        entry.Cancellation.Dispose();
+        if (entry.CancellationCallbacks is { } callbacks)
+        {
+            _ = DisposeAfterCancellationAsync(entry.Cancellation, callbacks);
+        }
+        else
+        {
+            entry.Cancellation.Dispose();
+        }
+
         if (entry.Attachment is { } key
             && _attachable.TryGetValue(key, out var attached)
             && ReferenceEquals(attached, entry))
@@ -1804,6 +1847,7 @@ public sealed class EngineScheduler : IAsyncDisposable
             entry.Reason)
         {
             InputStamp = entry.Request.InputStamp,
+            IsCancelling = !IsTerminal(entry.State) && entry.Ticket.UserCancellationAccepted,
         };
     }
 
@@ -1938,6 +1982,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         public List<WorkId> Aliases { get; } = [];
         public List<QueueEvent> Events { get; } = [];
         public CancellationTokenSource Cancellation { get; set; } = new();
+        public Task? CancellationCallbacks { get; set; }
         public WorkState State { get; set; } = WorkState.Ready;
         public DateTimeOffset EnqueuedAt { get; set; }
         public DateTimeOffset? StartedAt { get; set; }

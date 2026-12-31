@@ -33,6 +33,7 @@ public static class DtoMapper
             {
                 InputStamp = item.InputStamp is { } stamp
                     ? new QueueInputStampDto(stamp.Fingerprint.ToDto(), stamp.Generation) : null,
+                IsCancelling = item.IsCancelling,
             })],
             queue.FinishedDropped);
 

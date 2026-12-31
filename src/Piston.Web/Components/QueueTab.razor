@@ -31,7 +31,7 @@
         {
             <div class="queue-pause" role="status">Paused: automatic work is held. Explicit requests can still run.</div>
         }
-        @if (_error is not null)
+        @if (_error is not null && (_errorItemId is null || _errorItemId != selected?.Id))
         {
             <div class="queue-error" role="alert">@_error</div>
         }
@@ -137,11 +137,11 @@
                             <div>
                                 <span class="queue-chip">@QueueView.Kind(selected.Kind)</span>
                                 <strong>@QueueView.Name(selected)</strong>
-                                <div class="queue-detail-state">@QueueView.State(selected)</div>
+                                <div class="queue-detail-state" role="status">@QueueView.State(selected)</div>
                             </div>
                             <button type="button" class="queue-close" aria-label="Close item details" @onclick="() => _selectedId = null">✕</button>
                         </div>
-                        <p class="queue-detail-why">@QueueView.Why(selected)</p>
+                        <p class="queue-detail-why">@(selected.IsCancelling ? "Waiting for this item to stop and release its resources." : QueueView.Why(selected))</p>
                         <dl class="queue-detail-fields">
                             <dt>Item</dt><dd>Q-@selected.Id</dd>
                             <dt>Lane</dt><dd>@selected.Lane</dd>
@@ -187,7 +187,7 @@
                                 }
                             }
                         </ol>
-                        @if (!QueueView.IsTerminal(selected))
+                        @if (!QueueView.IsTerminal(selected) && !selected.IsCancelling)
                         {
                             <div class="queue-actions">
                                 @if (selected.State != "Running")
@@ -196,6 +196,10 @@
                                 }
                                 <button type="button" class="queue-button" disabled="@_actionPending" @onclick="() => ActAsync(selected.Id, false)">Cancel</button>
                             </div>
+                        }
+                        @if (_error is not null && _errorItemId == selected.Id)
+                        {
+                            <div class="queue-error" role="alert">@_error</div>
                         }
                     </div>
                 }
@@ -215,6 +219,7 @@
     private int _finishedLimit = 10;
     private bool _actionPending;
     private string? _error;
+    private long? _errorItemId;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private Timer? _timer;
 
@@ -281,6 +286,7 @@
     {
         _actionPending = true;
         _error = null;
+        _errorItemId = id;
         try
         {
             var (accepted, error) = runNext ? await Client.RunQueueItemNextAsync(id) : await Client.CancelQueueItemAsync(id);
@@ -294,6 +300,7 @@
     {
         _actionPending = true;
         _error = null;
+        _errorItemId = null;
         try
         {
             if (_snapshot?.IsPaused == true) { await Client.ResumeAsync(); }

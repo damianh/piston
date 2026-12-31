@@ -386,6 +386,9 @@ public sealed record QueueItem(
 {
     /// <summary>The inputs captured for this item, not a guarantee that they are still current.</summary>
     public WorkInputStamp? InputStamp { get; init; }
+
+    /// <summary>A user cancellation was accepted and the item has not finished yet.</summary>
+    public bool IsCancelling { get; init; }
 }
 
 /// <summary>Counts currently available and occupied worker capacity.</summary>

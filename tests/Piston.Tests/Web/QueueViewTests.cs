@@ -32,6 +32,20 @@ public class QueueViewTests
     }
 
     [Fact]
+    public void AcceptedCancellationIsVisibleEvenBeforeTheItemStops()
+    {
+        var item = new QueueItemDto(1, "TestProject", "Example.Tests.csproj", null, "Running", 0, 1, "Bulk",
+            new QueueOriginDto("File change", [], null), null, 0, null, DateTimeOffset.UtcNow, null, null, null, null, [], 0, null)
+        {
+            IsCancelling = true,
+        };
+
+        Assert.Equal("Cancelling", QueueView.State(item));
+        Assert.Equal("Cancelling", QueueView.Why(item));
+        Assert.False(QueueView.IsTerminal(item));
+    }
+
+    [Fact]
     public void InputStampDistinguishesMissingAndCapturedInputs()
     {
         Assert.Equal("Not captured", QueueView.InputStamp(null));

@@ -39,6 +39,9 @@ public sealed record QueueItemDto(
 {
     /// <summary>Inputs captured before this work was planned, not proof they are still current.</summary>
     public QueueInputStampDto? InputStamp { get; init; }
+
+    /// <summary>A user cancellation was accepted and the item has not finished yet.</summary>
+    public bool IsCancelling { get; init; }
 }
 
 public sealed record QueueInputStampDto(SourceFingerprintDto Fingerprint, long Generation);
