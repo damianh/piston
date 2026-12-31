@@ -1219,15 +1219,25 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
         var build = new ScheduledBuildService(new ProvenanceBuildService(), scheduler, workspace);
         await using var orchestrator = new PistonOrchestrator(
             watcher, build, runner, impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+        using var releaseStartup = new ManualResetEventSlim();
+        var startupBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blockStartup = 0;
+        var startupId = "";
+        state.StateChanged += BlockStartupAfterFirstProject;
         try
         {
             await orchestrator.StartAsync(solution);
             await strategy.StartedA.Task.WaitAsync(_ct);
             await strategy.StartedB.Task.WaitAsync(_ct);
-            var startup = orchestrator.AwaitRunAsync(state.CurrentRun!.RunId, _ct);
+            startupId = state.CurrentRun!.RunId;
+            var startup = orchestrator.AwaitRunAsync(startupId, _ct);
             File.WriteAllText(fileA, "class A { int X; }");
             watcher.TriggerChange(Batch(fileA));
             await strategy.CancelledA.Task.WaitAsync(_ct);
+            if (unknownChange)
+            {
+                await startupBlocked.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
+            }
             if (pauseMode != 0)
             {
                 orchestrator.Pause();
@@ -1262,8 +1272,17 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
             _ = strategy.ReleaseB.TrySetResult();
 
             var completed = await fileRun.Task.WaitAsync(TimeSpan.FromSeconds(10), _ct);
+            if (unknownChange)
+            {
+                await WaitForQueueAsync(scheduler, snapshot => snapshot.Items.Any(item =>
+                    item.Kind == WorkKind.Plan && item.Origin.Trigger == "File change"
+                    && item.Origin.ChangedFiles.Contains(fileA) && item.Origin.ChangedFiles.Contains(secondFile)
+                    && item.State == WorkState.Done));
+            }
+            releaseStartup.Set();
             var original = (await startup.WaitAsync(_ct))!;
-            Assert.Equal(TestRunStatus.Incomplete, original.Status);
+            Assert.True(original.Status == TestRunStatus.Incomplete,
+                $"Expected Incomplete, got {original.Status}: {original.StatusReason}");
             Assert.Equal(ProjectRunStatus.Superseded, Assert.Single(original.Projects, project => project.ProjectPath == projectA).Status);
             Assert.Equal(globalChange || unknownChange ? ProjectRunStatus.Superseded : ProjectRunStatus.Completed,
                 Assert.Single(original.Projects, project => project.ProjectPath == projectB).Status);
@@ -1276,8 +1295,21 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
         }
         finally
         {
+            releaseStartup.Set();
+            state.StateChanged -= BlockStartupAfterFirstProject;
             _ = strategy.ReleaseB.TrySetResult();
             orchestrator.Resume();
+        }
+
+        void BlockStartupAfterFirstProject()
+        {
+            if (unknownChange && state.Snapshot.ActiveRuns.Any(run => run.RunId == startupId)
+                && state.ProjectStatuses.GetValueOrDefault(projectA) == ProjectRunStatus.Superseded
+                && Interlocked.Exchange(ref blockStartup, 1) == 0)
+            {
+                _ = startupBlocked.TrySetResult();
+                _ = releaseStartup.Wait(TimeSpan.FromSeconds(30));
+            }
         }
     }
 

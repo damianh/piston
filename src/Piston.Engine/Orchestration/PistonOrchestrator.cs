@@ -3737,7 +3737,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 _startupProjectsPending = false;
                 _unfinishedStartupProjects = null;
                 _startupRunPending = false;
-                if (HasQueuedStartupLocked() && !ReferenceEquals(_queuedStartup!.Started, ctx.Cts))
+                if (HasQueuedStartupLocked() && _queuedStartup!.Started is null)
                 {
                     _queuedStartup!.CoveredBy = finished;
                     _scheduler!.CancelIfActive(_queuedStartup.Ticket.Id, "The startup scope was covered by another run.");
