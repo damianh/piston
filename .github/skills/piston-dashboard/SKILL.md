@@ -77,6 +77,7 @@ avoid stale assets. The browser fallback opens the changes view with
 ## Diagnose
 
 - `.piston/diagnostics.log` (solution directory) records the runner choice, commands, build skips and fallbacks. It is truncated when the daemon starts.
+- With `PISTON_LOG_DIRECTORY` set (absolute, outside the worktree), each engine process also keeps `<start>-<pid>.log` and a JSON-lines problem file `<start>-<pid>.events.jsonl` under `<dir>/<repository>-<hash>/<worktree>-<hash>/`; see "Central diagnostics" in `docs/user-guide.md`.
 - A project node's details pane in the dashboard shows the run log of that project's latest run.
 - Only one daemon or `piston mcp` process may own a worktree. If startup fails with an ownership error, run `status --all` and stop the named owner.
 

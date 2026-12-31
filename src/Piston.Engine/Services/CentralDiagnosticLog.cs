@@ -45,6 +45,13 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         TimeSpan? maxAge = null,
         long maxTotalBytes = RetentionLimits.MaxCentralDiagnosticsBytes)
     {
+        var relative = Path.GetRelativePath(location.WorktreePath, location.Directory);
+        if (relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative))
+        {
+            // Inside the checkout, log writes would change the source fingerprint and trigger runs that log more.
+            throw new InvalidOperationException($"Central diagnostics must be outside the worktree; {location.Directory} is inside {location.WorktreePath}.");
+        }
+
         Prune(location.BaseDirectory, maxAge ?? RetentionLimits.MaxCentralDiagnosticsAge, maxTotalBytes, nowUtc, report);
         _ = Directory.CreateDirectory(location.Directory);
         WriteWorktreeInfo(location, report);
@@ -191,9 +198,10 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
                 break;
             }
 
+            var length = file.Length;
             if (TryDelete(file, report))
             {
-                total -= file.Length;
+                total -= length;
             }
         }
 

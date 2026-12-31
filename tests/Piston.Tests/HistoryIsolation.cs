@@ -14,5 +14,8 @@ internal static class HistoryIsolation
     {
         var directory = Path.Combine(Path.GetTempPath(), "piston-test-history", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Environment.SetEnvironmentVariable("PISTON_HISTORY_DIRECTORY", directory);
+
+        // Central diagnostics are opt-in; never let a developer's setting send test engines' logs there.
+        Environment.SetEnvironmentVariable("PISTON_LOG_DIRECTORY", null);
     }
 }

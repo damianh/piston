@@ -407,7 +407,7 @@ Limits:
 - A build retains at most 500 errors and 500 warnings, with each diagnostic limited to 2,000 characters. `OmittedErrors` and `OmittedWarnings` (also in the MCP `get_test_run` build object) report how many more there were; the dashboard and `verify` report indicate omissions.
 - Each test-completion activity event retains at most 50 failures, with the test name and message each limited to 1,000 characters. Each build-completion event retains at most 50 errors of at most 1,000 characters. The event's `failed`/`errorCount` fields remain the total. A session timeline entry keeps at most 10 build errors of at most 1,000 characters, with the total, and the dashboard's Timeline tab shows how many were omitted.
 - Each project execution log retains at most 2,000 entries of at most 4,000 characters. Older `RecentRuns` records drop their log copies; the latest run and aggregate project suites keep the logs needed by the dashboard.
-- `.piston/diagnostics.log` rotates at 10 MiB to one previous file, `.piston/diagnostics.log.1`; log entries are limited to 4,000 characters. Starting the daemon clears both files.
+- `.piston/diagnostics.log` rotates at 10 MiB to one previous file, `.piston/diagnostics.log.1`; log entries are limited to 4,000 characters. Starting the daemon clears both files. For logs that survive restarts, turn on [central diagnostics](#central-diagnostics).
 - The fingerprint does not cover sources outside the solution directory, installed SDKs, the NuGet cache, or merged user/machine NuGet configuration.
 - A `piston-source-v3` fingerprint does not cover undeclared files outside project directories, such as test data a test reads by path from the repository root. Declare them as `None` or `Content` items so they count. Files a test writes inside its project directory count unless git ignores them, so git-ignore them, or write them under `bin`, `obj`, `TestResults` or the system temp directory. A new project directory, or a git-ignored file newly matched by a project's item globs, counts once the solution graph refreshes, for example after the solution or project file is saved.
 - `verify` reevaluates project inputs and returns `NotFullScope` for user projects, imports or declared files outside the fingerprint (including excluded directories). SDK/workload files, packages and generated restore imports remain toolchain/cache exclusions. Evaluation failure is `Faulted`; neither verdict is a pass or a hidden fallback.
@@ -585,6 +585,49 @@ stopped on request." A project with no running test is cancelled without diagnos
 turns the warning off. Tests are timed from when the runner reports them started, so only runners that report running
 tests (MTP server mode and VSTest with Piston's live collector) can time them; elsewhere neither the warning nor the
 timeout applies, but **Stop** still cancels the run.
+
+### Central diagnostics
+
+`.piston/diagnostics.log` is per worktree and cleared whenever the daemon starts. To keep diagnostics across restarts
+and worktrees, for example to scan them for problems on a schedule, set `PISTON_LOG_DIRECTORY` to an absolute directory
+outside your worktrees. Central diagnostics are off unless it is set.
+
+Each engine process then writes to
+`<PISTON_LOG_DIRECTORY>/<repository>-<hash>/<worktree>-<hash>/` (the same folders as run history):
+
+- `<yyyyMMddTHHmmssZ>-<pid>.log`: everything `.piston/diagnostics.log` gets, with full UTC timestamps. It rotates at
+  10 MiB to `<…>-<pid>.1.log`, `<…>-<pid>.2.log` and so on.
+- `<yyyyMMddTHHmmssZ>-<pid>.events.jsonl`: one JSON object per line for each problem or lifecycle event, with `ts`,
+  `kind`, `severity` (`info`, `warning`, `error`), `message`, and where they apply `runId`, `project`, `test` and
+  `durationMs` (the run's duration), plus `pid`, `solution`, `worktree` and `log` (the matching log file).
+- `worktree.json`: the repository, worktree and solution the hashed folder names stand for.
+
+Event kinds:
+
+| Kind | Severity | When |
+|---|---|---|
+| `engine-started`, `engine-stopped` | info | The engine took ownership of the worktree, and shut down cleanly. A start without a stop means the process crashed or was killed. |
+| `run-incomplete` | warning | A run finished without results from every selected project. |
+| `run-faulted` | error | A run threw an unexpected exception. |
+| `run-cancelled` | info | A run was superseded or cancelled other than by the user. |
+| `build-failed` | info | A run's build failed. |
+| `project-superseded`, `project-cancelled` | info | A project's results were discarded because a newer run replaced them. |
+| `project-crashed`, `project-failed` | error | A test host crashed, or a project produced no results because of a runner error. |
+| `project-timed-out` | warning | A test ran past the test timeout (`test` names it). |
+| `possibly-hanging-test` | warning | A test ran past the hang warning threshold. |
+| `no-tests` | warning | A project reported no tests in an unfiltered run. |
+| `runner-error` | error | The test runner reported an error. |
+| `recheck-unavailable` | warning | Piston could not confirm a project's inputs were unchanged after its run. |
+| `graph-load-failed` | warning | The solution graph failed to load; runs fall back to full scope. |
+| `queued-run-failed` | error | A queued startup or file-change run threw. |
+| `source-monitoring-failed` | error | The file watcher failed; restart the daemon. |
+| `git-timed-out` | warning | A git command timed out. |
+| `process-tree-kill-failed` | warning | Piston could not terminate a test process tree. |
+
+When an engine starts it deletes this feature's files older than 14 days, then the oldest until the rest total at most
+500 MB, and removes folders left empty. It never deletes other files in the directory. A directory inside the worktree
+is refused, because writing there would change the source fingerprint. The logs contain command lines and test output,
+so treat the directory like the logs themselves.
 
 ### Run history and failure classification
 
