@@ -1,3 +1,6 @@
+// Copyright (c) Damian Hickey. All rights reserved.
+// See LICENSE in the project root for license information.
+
 using System.Net;
 using System.Text;
 using Piston.Web.Services;
@@ -42,7 +45,7 @@ public sealed class LatestReleaseServiceTests
         using var http = new HttpClient(handler);
         var service = new LatestReleaseService(http);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => service.GetLatestAsync(_ct));
+        _ = await Assert.ThrowsAsync<InvalidDataException>(() => service.GetLatestAsync(_ct));
     }
 
     private sealed class RecordingHandler(HttpResponseMessage response) : HttpMessageHandler

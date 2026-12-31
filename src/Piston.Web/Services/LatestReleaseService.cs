@@ -1,5 +1,6 @@
-using System.Net.Http.Json;
-using System.Text.Json;
+// Copyright (c) Damian Hickey. All rights reserved.
+// See LICENSE in the project root for license information.
+
 using System.Text.Json.Serialization;
 
 namespace Piston.Web.Services;
@@ -16,7 +17,7 @@ public sealed class LatestReleaseService(HttpClient httpClient)
 
         using var response = await httpClient.GetAsync(
             LatestReleaseUri, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        _ = response.EnsureSuccessStatusCode();
 
         var release = await response.Content.ReadFromJsonAsync<GitHubRelease>(timeout.Token).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(release?.TagName)
