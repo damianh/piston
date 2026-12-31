@@ -2,15 +2,16 @@
 // See LICENSE in the project root for license information.
 
 using System.Net.WebSockets;
-using Piston.Engine;
-using Piston.Engine.Models;
-using Piston.Engine.Scheduling;
-using Piston.Engine.Services;
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Piston.Engine;
+using Piston.Engine.Models;
+using Piston.Engine.Scheduling;
+using Piston.Engine.Services;
 using Piston.Hosting.Protocol;
 using Piston.Protocol.JsonRpc;
 using Piston.Protocol.Messages;
@@ -30,10 +31,6 @@ public sealed class ProtocolRouterTests
     public async Task BrowserWebSocket_CanReadVersionButNotProcessInfo()
     {
         await using var router = new ProtocolRouter(new StubEngine());
-        var info = new DaemonInfoResponse(
-            1234, @"C:\private\App.slnx", "private-pipe", DateTimeOffset.UnixEpoch, "2026.1101.2",
-            "http://localhost:5199", "http://localhost:5200");
-        router.SetDaemonControl(new DaemonControl(() => info, () => { }));
 
         var builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -54,7 +51,10 @@ public sealed class ProtocolRouterTests
 
         var version = await SendRequestAsync(client, buffer, "version", ProtocolMethods.DaemonVersion);
         Assert.Null(version.Error);
-        Assert.Equal("2026.1101.2", version.Result?.GetValue<string>());
+        var expectedVersion = typeof(ProtocolRouter).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Assert.NotNull(expectedVersion);
+        Assert.Equal(expectedVersion, version.Result?.GetValue<string>());
 
         var processInfo = await SendRequestAsync(client, buffer, "info", ProtocolMethods.DaemonInfo);
         Assert.Equal(JsonRpcErrorCodes.MethodNotFound, processInfo.Error?.Code);
