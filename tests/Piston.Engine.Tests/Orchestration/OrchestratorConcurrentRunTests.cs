@@ -911,34 +911,46 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task RunNextStartsFileChangeWhileAnOlderRunIsHeld()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunNextStartsFileChangeWhileAnOlderRunIsHeld(bool newerChangeDuringBuild)
     {
         var (solution, projectA, projectB, impact) = CreateSolution();
+        var latest = Path.Combine(Path.GetDirectoryName(projectB)!, "Test.cs");
         var watcher = new StubFileWatcherService();
         var state = new PistonState();
         var strategy = new GatedStrategy(projectA, projectB, gatedPrimaryCall: 2);
+        var build = new FollowUpBuildService(followUpCall: 2);
+        var sink = new DelayedFileChangeSink(latest, _ct);
         await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 2, expressSlots: 0));
         var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
         await using var orchestrator = new PistonOrchestrator(
-            watcher, new ScheduledBuildService(new CountingBuildService(), scheduler, workspace),
+            watcher, new ScheduledBuildService(build, scheduler, workspace),
             new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
-            impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+            impact, state, null, null, false, sink, scheduler, workspace);
 
-        string Change(string project)
+        void Change(string file)
         {
-            var file = Path.Combine(Path.GetDirectoryName(project)!, "Test.cs");
             File.WriteAllText(file, "class Edited { }");
             var now = DateTimeOffset.UtcNow;
             watcher.TriggerChange(new FileChangeBatch([new FileChangeEvent(file, WatcherChangeTypes.Changed, now)], now));
-            return file;
         }
 
+        Task delayed = Task.CompletedTask;
         try
         {
             await orchestrator.StartAsync(solution);
             await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
-            _ = Change(projectA);
+            Change(Path.Combine(Path.GetDirectoryName(projectA)!, "Test.cs"));
+            await build.FollowUpStarted.Task.WaitAsync(Timeout, _ct);
+            if (newerChangeDuringBuild)
+            {
+                // Advance the change generation before the build finishes, but enqueue only after pausing.
+                delayed = Task.Run(() => Change(latest), _ct);
+                await sink.Recorded.Task.WaitAsync(Timeout, _ct);
+            }
+            _ = build.ReleaseFollowUp.TrySetResult();
             await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
             var older = Assert.Single(state.Snapshot.ActiveRuns);
             orchestrator.Pause();
@@ -946,7 +958,12 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             await WaitForAsync(() => scheduler.Snapshot.Items.Any(item =>
                 item.Kind == WorkKind.TestProject && item.Origin.RunId == older.RunId && item.State == WorkState.Held));
 
-            var latest = Change(projectB);
+            _ = sink.Release.TrySetResult();
+            if (!newerChangeDuringBuild)
+            {
+                Change(latest);
+            }
+            await delayed.WaitAsync(Timeout, _ct);
             bool IsHeldFollowUp(QueueItem item) => item.Kind == WorkKind.Plan && item.Origin.Trigger == "File change"
                 && item.State == WorkState.Held && item.Origin.ChangedFiles.Contains(latest);
             await WaitForAsync(() => scheduler.Snapshot.Items.Any(IsHeldFollowUp));
@@ -959,8 +976,11 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         }
         finally
         {
+            _ = sink.Release.TrySetResult();
+            _ = build.ReleaseFollowUp.TrySetResult();
             strategy.ReleaseAll();
             orchestrator.Resume();
+            await delayed.WaitAsync(Timeout, _ct);
         }
     }
 

@@ -792,7 +792,8 @@ public sealed partial class PistonOrchestrator
             return true;
         }
 
-        if (_paused && trigger is (TestRunTrigger.Forced or TestRunTrigger.Targeted)
+        // While paused, the scheduler only dispatches file-change demands promoted by Run next.
+        if (_paused && trigger is (TestRunTrigger.Forced or TestRunTrigger.Targeted or TestRunTrigger.FileChange)
             && SchedulerCoordinatesOutputs() && _resetCompletion is null
             && _pipelineTokens.Count > 0 && _pipelineTokens.All(_pauseCoordinatedRuns.Contains))
         {
