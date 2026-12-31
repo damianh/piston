@@ -1577,6 +1577,60 @@ public sealed class EngineSchedulerTests
         _ = await second.Completion.WaitAsync(_ct);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellationDuringLeaseReleaseDoesNotSignalTheExecutionToken(bool runBeforeRelease)
+    {
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+        var allowAcquire = NewSignal();
+        var releaseWorker = NewSignal();
+        var resources = new DelayedReleaseResources(allowAcquire.Task);
+        var executed = NewSignal();
+        var work = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+            new DelegateWorkExecutor((_, _) =>
+            {
+                _ = executed.TrySetResult();
+                return Task.CompletedTask;
+            })) with
+        { External = resources });
+        try
+        {
+            var token = await resources.Acquiring.Task.WaitAsync(_ct);
+            if (!runBeforeRelease)
+            {
+                var workerStarted = NewSignal();
+                _ = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+                    new DelegateWorkExecutor((context, ct) =>
+                    {
+                        _ = workerStarted.TrySetResult();
+                        return releaseWorker.Task.WaitAsync(ct);
+                    })));
+                await workerStarted.Task.WaitAsync(_ct);
+            }
+
+            _ = allowAcquire.TrySetResult();
+            await resources.Disposing.Task.WaitAsync(_ct);
+            Assert.Equal(runBeforeRelease, executed.Task.IsCompleted);
+
+            Assert.True(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+            Assert.False(token.IsCancellationRequested);
+            Assert.False(work.Completion.IsCompleted);
+            Assert.True(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
+            Assert.False(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+        }
+        finally
+        {
+            _ = allowAcquire.TrySetResult();
+            _ = resources.Release.TrySetResult();
+            _ = releaseWorker.TrySetResult();
+        }
+
+        var result = await work.Completion.WaitAsync(_ct);
+        Assert.Equal(WorkState.Cancelled, result.State);
+        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
+    }
+
     [Fact]
     public async Task ControlWorkDoesNotNeedAWorkerSlot()
     {
@@ -2576,14 +2630,23 @@ public sealed class EngineSchedulerTests
             ValueTask.FromResult<IAsyncDisposable>(null!);
     }
 
-    private sealed class DelayedReleaseResources : IExternalResources, IAsyncDisposable
+    private sealed class DelayedReleaseResources(Task? allowAcquire = null) : IExternalResources, IAsyncDisposable
     {
+        public TaskCompletionSource<CancellationToken> Acquiring { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Disposing { get; } = NewSignal();
         public TaskCompletionSource Release { get; } = NewSignal();
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IAsyncDisposable>(this);
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
+        {
+            _ = Acquiring.TrySetResult(cancellationToken);
+            if (allowAcquire is not null)
+            {
+                await allowAcquire.WaitAsync(cancellationToken);
+            }
+
+            return this;
+        }
 
         public async ValueTask DisposeAsync()
         {
