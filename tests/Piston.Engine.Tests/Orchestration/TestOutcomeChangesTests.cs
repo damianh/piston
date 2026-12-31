@@ -92,6 +92,39 @@ public sealed class TestOutcomeChangesTests
     }
 
     [Fact]
+    public void Reconcile_does_not_restore_tests_removed_by_an_intervening_full_run()
+    {
+        var older = Run("older", 1, TestStatus.Failed);
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Suites = Suites(Test("B.Other", TestStatus.Passed)),
+        };
+        var newer = Run("newer", 3, TestStatus.Failed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, full, newer], [], 0, 1, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[2].NewlyFailingTests);
+    }
+
+    [Fact]
+    public void Reconcile_preserves_results_for_superseded_projects_in_a_full_run()
+    {
+        var older = Run("older", 1, TestStatus.Failed);
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Superseded, 0)],
+            Suites = [new TestSuite("Other", [Test("B.Other", TestStatus.Passed)], DateTimeOffset.UnixEpoch, TimeSpan.Zero)],
+        };
+        var newer = Run("newer", 3, TestStatus.Passed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, full, newer], [], 0, 1, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[2].FixedTests);
+    }
+
+    [Fact]
     public void Missing_earlier_run_makes_unavailable_comparison_unknown()
     {
         var omitted = Run("omitted", 1, TestStatus.Passed);

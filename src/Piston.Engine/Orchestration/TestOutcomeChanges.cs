@@ -147,7 +147,19 @@ internal static class TestOutcomeChanges
                 }
             }
 
-            var current = PistonOrchestrator.MergeTestSuites(previous, run.Suites);
+            IReadOnlyList<TestSuite> current;
+            if (run.IsFullScope && (run.Suites.Count > 0 || run.Projects.Any(project => project.Status == ProjectRunStatus.Completed)))
+            {
+                var unfinished = run.Projects
+                    .Where(project => project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled)
+                    .Select(project => project.ProjectId)
+                    .ToHashSet(StringComparer.Ordinal);
+                current = [.. previous.Where(suite => unfinished.Contains(suite.Key)), .. run.Suites];
+            }
+            else
+            {
+                current = PistonOrchestrator.MergeTestSuites(previous, run.Suites);
+            }
             var (fixedTests, newlyFailing) = Compare(previous, current);
             var fixedKnown = fixedTests.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
             var newlyFailingKnown = newlyFailing.Where(test => !unknown.Contains((test.ProjectId, test.Key))).ToArray();
