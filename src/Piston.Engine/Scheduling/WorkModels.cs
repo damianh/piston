@@ -205,6 +205,8 @@ public sealed record WorkRequest(WorkKind Kind, WorkLane Lane, IWorkspace Worksp
 
     internal int ConcurrencyLimit { get; init; } = 1;
 
+    internal bool RunNextBypassesConcurrencyLimitWhilePaused { get; init; }
+
     /// <summary>Prerequisite item identifiers.</summary>
     public IReadOnlyList<WorkId> DependsOn { get; init; } = [];
 

@@ -168,6 +168,7 @@ public sealed partial class PistonOrchestrator
             ContinueOnPause = coordinatePause,
             // Let the active file-change run retire the changes it covered before another one reads them.
             ConcurrencyGroup = trigger == TestRunTrigger.FileChange ? "file-change-pipeline" : null,
+            RunNextBypassesConcurrencyLimitWhilePaused = trigger == TestRunTrigger.FileChange && coordinatePause,
             External = new PipelineAdmission(this, resetBarrier, waitForFileChange: trigger != TestRunTrigger.FileChange,
                 trigger == TestRunTrigger.Targeted || concurrentVerification ? resolveSelection : null, () => admissionStamp,
                 afterReset: resetBarrier is not null && SchedulerCoordinatesOutputs()

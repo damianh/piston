@@ -1545,7 +1545,8 @@ public sealed class EngineScheduler : IAsyncDisposable
         entry.Request.ConcurrencyGroup is { } group ? (entry.Request.Workspace.Id, group) : null;
 
     private bool IsConcurrencyGroupFull(Entry entry) =>
-        GroupKey(entry) is { } group && _runningGroups.GetValueOrDefault(group) >= entry.Request.ConcurrencyLimit;
+        GroupKey(entry) is { } group && _runningGroups.GetValueOrDefault(group) >= entry.Request.ConcurrencyLimit
+        && !(_paused && entry.RunNextOrder > 0 && entry.Request.RunNextBypassesConcurrencyLimitWhilePaused);
 
     private void BeginReleaseExternal(Entry entry)
     {

@@ -911,6 +911,59 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task RunNextStartsFileChangeWhileAnOlderRunIsHeld()
+    {
+        var (solution, projectA, projectB, impact) = CreateSolution();
+        var watcher = new StubFileWatcherService();
+        var state = new PistonState();
+        var strategy = new GatedStrategy(projectA, projectB, gatedPrimaryCall: 2);
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 2, expressSlots: 0));
+        var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
+        await using var orchestrator = new PistonOrchestrator(
+            watcher, new ScheduledBuildService(new CountingBuildService(), scheduler, workspace),
+            new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
+            impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+
+        string Change(string project)
+        {
+            var file = Path.Combine(Path.GetDirectoryName(project)!, "Test.cs");
+            File.WriteAllText(file, "class Edited { }");
+            var now = DateTimeOffset.UtcNow;
+            watcher.TriggerChange(new FileChangeBatch([new FileChangeEvent(file, WatcherChangeTypes.Changed, now)], now));
+            return file;
+        }
+
+        try
+        {
+            await orchestrator.StartAsync(solution);
+            await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(Timeout, _ct);
+            _ = Change(projectA);
+            await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
+            var older = Assert.Single(state.Snapshot.ActiveRuns);
+            orchestrator.Pause();
+            _ = strategy.AllowPrimaryCancellation.TrySetResult();
+            await WaitForAsync(() => scheduler.Snapshot.Items.Any(item =>
+                item.Kind == WorkKind.TestProject && item.Origin.RunId == older.RunId && item.State == WorkState.Held));
+
+            var latest = Change(projectB);
+            bool IsHeldFollowUp(QueueItem item) => item.Kind == WorkKind.Plan && item.Origin.Trigger == "File change"
+                && item.State == WorkState.Held && item.Origin.ChangedFiles.Contains(latest);
+            await WaitForAsync(() => scheduler.Snapshot.Items.Any(IsHeldFollowUp));
+            var followUp = Assert.Single(scheduler.Snapshot.Items, IsHeldFollowUp);
+            Assert.True(await scheduler.TryRunNextAsync(followUp.Id).WaitAsync(Timeout, _ct));
+
+            await WaitForAsync(() => state.RecentRuns.Any(run => run.Status == TestRunStatus.Completed
+                && run.Trigger == TestRunTrigger.FileChange && run.ChangedFiles.Contains(latest)));
+            Assert.True(orchestrator.IsPaused);
+        }
+        finally
+        {
+            strategy.ReleaseAll();
+            orchestrator.Resume();
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
