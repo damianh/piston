@@ -824,7 +824,7 @@ public sealed partial class PistonOrchestrator
             ? "Waiting for the current pipeline to finish."
             : "Waiting for reset and the current pipeline to finish.";
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             if (resetBarrier is not null)
             {

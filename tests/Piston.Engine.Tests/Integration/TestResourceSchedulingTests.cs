@@ -52,35 +52,45 @@ public sealed class TestResourceSchedulingTests : IAsyncLifetime
         coordination.EnsureReady();
         var rules = new[] { new TestResourceRule("tests/**/Port.Tests.csproj") { Exclusive = [$"port:{_port}"] } };
         var waits = new ConcurrentQueue<(string Project, TestResourceWait Wait)>();
+        var blockedItems = new ConcurrentDictionary<string, QueueItem>();
 
-        async Task<TestRunResult> Run(string worktree)
+        async Task<(TestRunResult Result, QueueItem Item)> Run(string worktree)
         {
             var solution = Path.Combine(worktree, "App.slnx");
             var project = Path.Combine(worktree, "tests", "Port.Tests", "Port.Tests.csproj");
             var resolver = new TestResourceResolver(new TestResourceInference(solution, rules, _ => null), () => [project]);
             var gate = new MachineResourceCoordinator(coordination, resolver.Resolve, worktree, TimeSpan.FromMilliseconds(50));
             await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+            scheduler.Changed += snapshot =>
+            {
+                foreach (var item in snapshot.Items.Where(item => item.WaitingFor?.TestResources is not null))
+                {
+                    blockedItems[project] = item;
+                }
+            };
             var workspace = new InPlaceWorkspace(new WorkspaceId(worktree), worktree, solution, worktree, 0);
             var sut = new ScheduledTestRunnerService(
                 new ProcessTestExecutionStrategy(new TrxResultParser()), scheduler, workspace, gate);
-            return await sut.RunTestsAsync(
+            var result = await sut.RunTestsAsync(
                 solution,
                 [project],
                 filter: null,
                 collectCoverage: false,
                 new TestRunCallbacks { OnProjectWaiting = (p, w) => waits.Enqueue((p, w)) },
                 _ct);
+            return (result, Assert.Single(scheduler.Snapshot.Items));
         }
 
         var results = await Task.WhenAll(_worktrees.Select(Run)).WaitAsync(TimeSpan.FromMinutes(3), _ct);
 
-        foreach (var result in results)
+        foreach (var (result, item) in results)
         {
             var test = Assert.Single(result.Suites.SelectMany(s => s.Tests));
             Assert.True(test.Status == TestStatus.Passed, $"{test.FullyQualifiedName}: {test.ErrorMessage}");
             var project = Assert.Single(result.Projects);
             Assert.Equal([$"port:{_port}"], project.Resources!.Needs.Keys);
             Assert.Equal(TestResourceWaitState.Acquired, project.Resources.Wait!.State);
+            Assert.Null(item.WaitingFor);
         }
 
         var (waiter, wait) = Assert.Single(waits.DistinctBy(w => w.Project));
@@ -88,7 +98,16 @@ public sealed class TestResourceSchedulingTests : IAsyncLifetime
         Assert.Equal($"port:{_port}", blocker.Resource);
         Assert.True(blocker.Kind is TestResourceBlockerKind.Held or TestResourceBlockerKind.Queued);
         Assert.NotEqual(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(waiter))), blocker.Worktree);
-        Assert.Contains(results, r => r.Projects[0].ProjectPath == waiter && r.Projects[0].Resources!.Wait!.Waited > TimeSpan.Zero);
+        Assert.Contains(results, r => r.Result.Projects[0].ProjectPath == waiter
+            && r.Result.Projects[0].Resources!.Wait!.Waited > TimeSpan.Zero);
+        var blocked = Assert.Single(blockedItems).Value;
+        Assert.Equal(waiter, blocked.Project);
+        Assert.Null(blocked.Worker);
+        Assert.Equal(blocker.Worktree, Assert.Single(blocked.WaitingFor!.TestResources!.BlockedBy).Worktree);
+        var uncontended = Assert.Single(results, r => r.Item.Project != waiter).Item;
+        Assert.DoesNotContain(uncontended.Events, e => e.Text.Contains("test resources", StringComparison.Ordinal));
+        Assert.Contains(Assert.Single(results, r => r.Item.Project == waiter).Item.Events,
+            e => e.Text == "Waiting for exclusive test resources.");
         Assert.Empty(Directory.GetFiles(coordination.ResourceLeasesDirectory));
         Assert.Empty(Directory.GetFiles(coordination.ResourceQueueDirectory));
     }

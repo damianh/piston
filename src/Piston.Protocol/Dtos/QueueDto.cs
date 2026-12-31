@@ -47,5 +47,8 @@ public sealed record QueueItemDto(
 public sealed record QueueInputStampDto(SourceFingerprintDto Fingerprint, long Generation);
 public sealed record QueueOriginDto(string? Trigger, IReadOnlyList<string> ChangedFiles, string? RunId);
 public sealed record QueueProgressDto(int Done, int Total);
-public sealed record QueueWaitingForDto(string Text, long? Item);
+public sealed record QueueWaitingForDto(string Text, long? Item)
+{
+    public TestResourceWaitDto? TestResources { get; init; }
+}
 public sealed record QueueEventDto(DateTimeOffset At, string Text);

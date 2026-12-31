@@ -2467,7 +2467,7 @@ public sealed class EngineSchedulerTests
 
         public string Description => "Waiting for a test resource.";
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             _ = Started.TrySetResult();
             await Release.Task.WaitAsync(cancellationToken);
@@ -2481,7 +2481,7 @@ public sealed class EngineSchedulerTests
         public TaskCompletionSource Release { get; } = NewSignal();
         public string Description => "Waiting for a test resource.";
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             _ = Started.TrySetResult();
             await Release.Task;
@@ -2499,7 +2499,7 @@ public sealed class EngineSchedulerTests
     {
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
+        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IAsyncDisposable>(null!);
     }
 
@@ -2509,7 +2509,7 @@ public sealed class EngineSchedulerTests
         public TaskCompletionSource Release { get; } = NewSignal();
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
+        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IAsyncDisposable>(this);
 
         public async ValueTask DisposeAsync()
@@ -2523,7 +2523,7 @@ public sealed class EngineSchedulerTests
     {
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
+        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IAsyncDisposable>(this);
 
         public ValueTask DisposeAsync() => ValueTask.FromException(new InvalidOperationException("release failed"));

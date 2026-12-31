@@ -284,6 +284,12 @@ public sealed class EngineScheduler : IAsyncDisposable
                 case ResetQueue:
                     ResetCore();
                     break;
+                case ExternalWaiting waiting:
+                    if (_items.TryGetValue(waiting.Id, out var waiter) && waiter.ExternalStarted && CanCancel(waiter))
+                    {
+                        waiter.ExternalWait = waiting.Wait;
+                    }
+                    break;
                 case ExternalAcquired acquired:
                     ApplyExternalAcquired(acquired);
                     break;
@@ -557,14 +563,12 @@ public sealed class EngineScheduler : IAsyncDisposable
                 if (!entry.ExternalStarted)
                 {
                     entry.ExternalStarted = true;
-                    SetState(entry, WorkState.WaitingForResource, entry.Request.External.Description);
                     externalAcquires ??= [];
                     externalAcquires.Add(entry);
                 }
-                else if (entry.WaitingText is null)
-                {
-                    SetState(entry, WorkState.WaitingForResource, entry.Request.External.Description);
-                }
+
+                var reason = entry.ExternalWait?.Text ?? entry.Request.External.Description;
+                SetState(entry, WorkState.WaitingForResource, reason ?? "Checking external resources.", recordWait: reason is not null);
 
                 ReserveClaims(entry, reservations);
                 continue;
@@ -601,7 +605,9 @@ public sealed class EngineScheduler : IAsyncDisposable
     {
         try
         {
-            var lease = await entry.Request.External!.AcquireAsync(entry.Cancellation.Token).ConfigureAwait(false);
+            var lease = await entry.Request.External!.AcquireAsync(
+                wait => _commands.Writer.TryWrite(new ExternalWaiting(entry.Id, wait)),
+                entry.Cancellation.Token).ConfigureAwait(false);
             _ = _commands.Writer.TryWrite(new ExternalAcquired(entry.Id, entry.Epoch, lease, null));
         }
         catch (OperationCanceledException) when (entry.Cancellation.IsCancellationRequested)
@@ -631,6 +637,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         }
 
         entry.ExternalStarted = false;
+        entry.ExternalWait = null;
         if (acquired.Error is not null)
         {
             Finish(entry, WorkState.Failed, $"{acquired.Error.GetType().Name}: {acquired.Error.Message}", acquired.Error);
@@ -1661,7 +1668,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         return null;
     }
 
-    private void SetState(Entry entry, WorkState state, string? waitingText)
+    private void SetState(Entry entry, WorkState state, string? waitingText, bool recordWait = true)
     {
         if (entry.State == state && entry.WaitingText == waitingText)
         {
@@ -1675,7 +1682,7 @@ public sealed class EngineScheduler : IAsyncDisposable
             entry.WaitingOn = null;
         }
 
-        if (state is WorkState.WaitingForDependency or WorkState.WaitingForResource or WorkState.Held)
+        if (recordWait && state is (WorkState.WaitingForDependency or WorkState.WaitingForResource or WorkState.Held))
         {
             AddEvent(entry, waitingText ?? state.ToString());
         }
@@ -1821,6 +1828,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         var waitingFor = entry.State switch
         {
             WorkState.WaitingForDependency => new WaitingFor(entry.WaitingText ?? "Waiting for dependency.", entry.WaitingOn),
+            WorkState.WaitingForResource when entry.ExternalWait is { } external && external.Text == entry.WaitingText => external,
             WorkState.WaitingForResource or WorkState.Held => new WaitingFor(entry.WaitingText ?? "Waiting for resource."),
             _ => null,
         };
@@ -1932,6 +1940,7 @@ public sealed class EngineScheduler : IAsyncDisposable
     private sealed record RunNextItem(WorkId Id, TaskCompletionSource<bool>? Result = null) : Command;
     private sealed record PauseChanged(bool Paused) : Command;
     private sealed record ResetQueue : Command;
+    private sealed record ExternalWaiting(WorkId Id, WaitingFor Wait) : Command;
     private sealed record ExternalAcquired(WorkId Id, long Epoch, IAsyncDisposable? Lease, Exception? Error) : Command;
     private sealed record ExternalReleased(WorkId Id, Exception? Error) : Command;
     private sealed record WorkCompleted(
@@ -1989,6 +1998,7 @@ public sealed class EngineScheduler : IAsyncDisposable
         public DateTimeOffset? FinishedAt { get; set; }
         public WorkProgress? Progress { get; set; }
         public string? WaitingText { get; set; }
+        public WaitingFor? ExternalWait { get; set; }
         public WorkId? WaitingOn { get; set; }
         public string? Reason { get; set; }
         public WorkId? SupersededBy { get; set; }

@@ -27,7 +27,9 @@ public static class DtoMapper
                 item.Scope, item.Attempt,
                 item.Progress is { } progress ? new QueueProgressDto(progress.Done, progress.Total) : null,
                 item.EnqueuedAt, item.StartedAt, item.FinishedAt,
-                item.WaitingFor is { } waiting ? new QueueWaitingForDto(waiting.Text, waiting.Item?.Value) : null,
+                item.WaitingFor is { } waiting
+                    ? new QueueWaitingForDto(waiting.Text, waiting.Item?.Value) { TestResources = waiting.TestResources?.ToDto() }
+                    : null,
                 item.SupersededBy?.Value,
                 [.. item.Events.Select(e => new QueueEventDto(e.At, e.Text))], item.EventsDropped, item.Reason)
             {

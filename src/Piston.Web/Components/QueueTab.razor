@@ -161,6 +161,17 @@
                                         <button type="button" class="queue-link" @onclick="() => Select(blocker)">Go to blocker</button>
                                     }
                                 </dd>
+                                @if (wait.TestResources is { } resources)
+                                {
+                                    <dt>Resources</dt><dd>@string.Join(", ", resources.Keys)</dd>
+                                    <dt>Blocked by</dt>
+                                    <dd>
+                                        @foreach (var resourceBlocker in resources.BlockedBy)
+                                        {
+                                            <div>@ResourceWaitText.Blocker(resourceBlocker)</div>
+                                        }
+                                    </dd>
+                                }
                             }
                             @if (selected.SupersededBy is { } replacement)
                             {
