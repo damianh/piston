@@ -42,7 +42,7 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
         void RequestShutdown()
         {
             Availability.SetStopped();
-            shutdown.TrySetResult();
+            _ = shutdown.TrySetResult();
         }
 
         try
@@ -95,7 +95,7 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
             finally
             {
                 Availability.SetStopped();
-                transportStopped.TrySetResult();
+                _ = transportStopped.TrySetResult();
                 await startupCancellation.CancelAsync().ConfigureAwait(false);
                 await engineTask.ConfigureAwait(false);
             }

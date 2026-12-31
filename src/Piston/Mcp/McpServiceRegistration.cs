@@ -36,7 +36,8 @@ public static class McpServiceRegistration
         {
             _ = services.AddSingleton(availability);
         }
-        else
+        // Without an explicit recorder, the stdio host's tools take it from availability once the engine is ready.
+        if (recorder is not null || availability is null)
         {
             _ = services.AddSingleton<IMcpCallRecorder>(recorder ?? NullMcpCallRecorder.Instance);
         }

@@ -130,7 +130,7 @@ public sealed class McpStdioHostTests : IDisposable
                 }
             },
         }, _ct);
-        await using var client = await ConnectAsync();
+        await using var client = await ConnectAsync(_ct);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         await _toServer.Writer.CompleteAsync();
         Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15), _ct));
@@ -147,7 +147,7 @@ public sealed class McpStdioHostTests : IDisposable
         {
             ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
         await WaitForStartupAsync(host);
         var endpoint = DashboardDiscovery.Inspect(solution, directory);
         Assert.Equal("connected", endpoint.State);
@@ -248,7 +248,7 @@ public sealed class McpStdioHostTests : IDisposable
                 throw new InvalidOperationException("No solution found in '/nowhere'.");
             },
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
 
         var tools = await client.ListToolsAsync(cancellationToken: _ct);
         var verify = Assert.Single(tools, t => t.Name == "verify");
@@ -256,7 +256,7 @@ public sealed class McpStdioHostTests : IDisposable
 
         gate.SetResult();
         await WaitForStartupAsync(host);
-        var (isError, text) = await CallAsync(client, "verify");
+        var (isError, text) = await CallAsync(client, "verify", ct: _ct);
         Assert.True(isError);
         Assert.Contains("Piston could not start: No solution found in '/nowhere'.", text);
         Assert.DoesNotContain("dotnet test", text);
@@ -279,7 +279,7 @@ public sealed class McpStdioHostTests : IDisposable
         {
             ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
         await WaitForStartupAsync(host);
 
         foreach (var tool in new[] { "verify", "run_tests", "get_test_run", "get_test_result", "get_test_results", "get_test_history", "clear_results" })
@@ -287,7 +287,7 @@ public sealed class McpStdioHostTests : IDisposable
             var args = tool == "get_test_result"
                 ? new Dictionary<string, object?> { ["test"] = "Missing.Test" }
                 : null;
-            var (isError, text) = await CallAsync(client, tool, args);
+            var (isError, text) = await CallAsync(client, tool, args, _ct);
             Assert.True(isError, tool);
             Assert.Contains($"Piston owned by another process (PID {Environment.ProcessId}, daemon", text);
             Assert.DoesNotContain("dotnet test", text);
@@ -323,9 +323,9 @@ public sealed class McpStdioHostTests : IDisposable
         {
             ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
         await WaitForStartupAsync(host);
-        var (isError, _) = await CallAsync(client, "verify");
+        var (isError, _) = await CallAsync(client, "verify", ct: _ct);
         Assert.True(isError);
         Assert.Equal(EngineAvailabilityState.OwnedElsewhere, host.Availability.State);
 
@@ -357,7 +357,7 @@ public sealed class McpStdioHostTests : IDisposable
             PresenceCheckInterval = TimeSpan.FromMilliseconds(50),
             DeletionGracePeriod = TimeSpan.FromSeconds(2),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
         await WaitForStartupAsync(host);
         Assert.Equal("mcp", Assert.Single(WorktreeOwnership.ListOwners(directory)).Owner!.Host);
 
@@ -368,7 +368,7 @@ public sealed class McpStdioHostTests : IDisposable
             await Task.Delay(25, _ct);
         }
 
-        var (isError, text) = await CallAsync(client, "get_test_run");
+        var (isError, text) = await CallAsync(client, "get_test_run", ct: _ct);
         Assert.True(isError);
         Assert.Contains("no longer exists", text);
 

@@ -704,7 +704,8 @@ static async Task<int> RunMcpAsync(
 
     var host = new McpStdioHost(new McpStdioHostOptions
     {
-        ResolveEngine = _ =>
+        // Discovery is synchronous file I/O; run it apart so shutdown need not wait for it.
+        ResolveEngine = ct => new ValueTask<(string, PistonOptions)>(Task.Run(() =>
         {
             var (solutionPath, config) = HostHelpers.ResolveSolution(solutionArg, configurationDirectory: configDirectory);
             if (config.Dashboard is false)
@@ -713,8 +714,8 @@ static async Task<int> RunMcpAsync(
             }
             var options = HostHelpers.BuildOptions(solutionPath, cliDebounceMs, cliFilter, cliCoverage, cliParallelism,
                 config, McpStdioHost.OwnerHost);
-            return ValueTask.FromResult((solutionPath, options));
-        },
+            return (solutionPath, options);
+        }, ct).WaitAsync(ct)),
         Input = stdin,
         Output = stdout,
     });
