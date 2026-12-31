@@ -45,6 +45,10 @@ public static class Program
 
         if (args[0] == "--hold-output")
         {
+            if (args.Length > 1)
+            {
+                File.WriteAllText(Path.Combine(args[1], $"output-holder-{Environment.ProcessId}"), "");
+            }
             await Task.Delay(TimeSpan.FromMinutes(1));
             return 0;
         }
@@ -60,6 +64,10 @@ public static class Program
             var holderStart = new ProcessStartInfo("dotnet") { UseShellExecute = false };
             holderStart.ArgumentList.Add(typeof(Program).Assembly.Location);
             holderStart.ArgumentList.Add("--hold-output");
+            if (args.Length > 1)
+            {
+                holderStart.ArgumentList.Add(args[1]);
+            }
             using var holder = Process.Start(holderStart)
                 ?? throw new InvalidOperationException("Could not start the output holder.");
             Console.WriteLine(holder.Id);

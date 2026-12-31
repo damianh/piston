@@ -62,6 +62,43 @@ public sealed partial class DogfoodSmokeTests : IDisposable
     }
 
     [DogfoodSmokeFact]
+    public async Task VerifyCommand_DoesNotWaitForAnOutputHoldingDescendant()
+    {
+        var host = SecurityElement.Escape(typeof(TestProcessHost.Program).Assembly.Location);
+        var root = SecurityElement.Escape(_root);
+        var project = Path.Combine(SolutionDir, "Pricing", "Pricing.csproj");
+        File.WriteAllText(project, $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputHolder>$([System.Diagnostics.Process]::Start('dotnet', '&quot;{{host}}&quot; --spawn-output-holder &quot;{{root}}&quot;'))</OutputHolder>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        var info = CreateStartInfo(_workspace, ["verify", Path.Combine("unit", "Orders.slnx"), "--timeout", "45"]);
+        info.Environment["MSBUILDENABLEALLPROPERTYFUNCTIONS"] = "1";
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Failed to start piston.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(55));
+            var output = await stdout + await stderr;
+            Assert.NotEmpty(Directory.GetFiles(_root, "output-holder-*"));
+            Assert.True(process.ExitCode == 0, output);
+            Assert.Contains("Verdict: Passed", output);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+        }
+    }
+
+    [DogfoodSmokeFact]
     public async Task VerifyCommand_TimeoutTerminatesStuckGraphAndReleasesWorktree()
     {
         var marker = Path.Combine(_root, "graph-entered");

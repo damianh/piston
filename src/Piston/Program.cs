@@ -754,7 +754,13 @@ static async Task<int> RunVerifyAsync(FileInfo? solutionArg, int timeoutSeconds)
         var stderr = process.StandardError.ReadToEndAsync(cts.Token);
         try
         {
-            await process.WaitForExitAsync(cts.Token);
+            await RedirectedProcessDrain.WaitForProcessExitAsync(process, cts.Token);
+            string? cleanupError = null;
+            await RedirectedProcessDrain.KillAndWaitAsync(worker, CancellationToken.None, message => cleanupError = message);
+            if (cleanupError is not null)
+            {
+                throw new InvalidOperationException(cleanupError);
+            }
             var output = await stdout;
             var error = await stderr;
             Console.Out.Write(output);
