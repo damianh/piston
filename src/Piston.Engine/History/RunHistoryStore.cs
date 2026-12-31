@@ -150,13 +150,20 @@ internal sealed class RunHistoryStore : IDisposable
                 var current = test.Attempts
                     .Select((a, i) => new TestHistoryEntry(run.RunId, at, a.Status, Math.Round(a.Duration.TotalMilliseconds, 3), source, i))
                     .Append(new TestHistoryEntry(run.RunId, at, test.Status, Math.Round(test.Duration.TotalMilliseconds, 3), source, test.Attempts.Count))
+                    .Select(entry => entry with { EngineInstanceId = run.EngineInstanceId, Sequence = run.Sequence })
                     .ToList();
+                var insertAt = entries.FindIndex(entry =>
+                    entry.EngineInstanceId == run.EngineInstanceId && entry.Sequence > run.Sequence);
+                if (insertAt < 0)
+                {
+                    insertAt = entries.Count;
+                }
                 if (current.Any(e => e.Status == TestStatus.Failed))
                 {
-                    classifications.Add(Classify(project, test.ResultKey, entries, current, siblings.GetValueOrDefault(key) ?? []) with { ProjectId = projectId });
+                    classifications.Add(Classify(project, test.ResultKey, entries[..insertAt], current, siblings.GetValueOrDefault(key) ?? []) with { ProjectId = projectId });
                 }
 
-                entries.AddRange(current);
+                entries.InsertRange(insertAt, current);
                 if (entries.Count > MaxEntriesPerTest)
                 {
                     entries.RemoveRange(0, entries.Count - MaxEntriesPerTest);
@@ -651,6 +658,8 @@ internal sealed class RunHistoryStore : IDisposable
                     DurationMs = e.DurationMs,
                     Source = e.Source,
                     Attempt = e.Attempt == 0 ? null : e.Attempt,
+                    EngineInstanceId = e.EngineInstanceId,
+                    Sequence = e.Sequence,
                 })],
             })
             .ToList();
@@ -695,7 +704,8 @@ internal sealed class RunHistoryStore : IDisposable
         foreach (var test in model.Tests ?? [])
         {
             _tests[(names[test.Project], names[test.Test])] = [.. (test.Runs ?? [])
-                .Select(e => new TestHistoryEntry(e.RunId, e.At, Status(e.Status), e.DurationMs, e.Source, e.Attempt ?? 0))];
+                .Select(e => new TestHistoryEntry(e.RunId, e.At, Status(e.Status), e.DurationMs, e.Source, e.Attempt ?? 0)
+                { EngineInstanceId = e.EngineInstanceId, Sequence = e.Sequence })];
         }
 
         foreach (var run in model.Runs ?? [])
@@ -810,6 +820,8 @@ internal sealed class RunHistoryStore : IDisposable
         public double DurationMs { get; set; }
         public string? Source { get; set; }
         public int? Attempt { get; set; }
+        public string? EngineInstanceId { get; set; }
+        public long? Sequence { get; set; }
     }
 
     private sealed class RunModel

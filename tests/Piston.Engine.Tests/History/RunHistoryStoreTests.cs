@@ -113,6 +113,46 @@ public sealed class RunHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Late_older_run_does_not_replace_newer_test_history()
+    {
+        var older = Run("old", TestStatus.Failed, attempts: [TestStatus.Failed]);
+        var newer = Run("new", TestStatus.Passed);
+        using (var store = Open())
+        {
+            _ = store.Record(newer);
+        }
+
+        using (var store = Open())
+        {
+            _ = store.Record(older);
+            Assert.Empty(store.GetLatestFailures());
+            Assert.Equal([older.RunId, older.RunId, newer.RunId],
+                Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+        }
+
+        using var reopened = Open();
+        Assert.Empty(reopened.GetLatestFailures());
+        Assert.Equal([older.RunId, older.RunId, newer.RunId],
+            Assert.Single(reopened.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+        Assert.NotNull(reopened.GetRun(older.RunId));
+        Assert.NotNull(reopened.GetRun(newer.RunId));
+    }
+
+    [Fact]
+    public void Late_older_pass_preserves_newer_failure_and_its_classification()
+    {
+        var older = Run("old", TestStatus.Passed);
+        var newer = Run("new", TestStatus.Failed);
+        using var store = Open();
+        _ = store.Record(newer);
+        _ = store.Record(older);
+
+        Assert.Equal(FailureKind.New, Assert.Single(store.GetLatestFailures()).Kind);
+        Assert.Equal([older.RunId, newer.RunId],
+            Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+    }
+
+    [Fact]
     public void Recording_a_run_twice_is_a_no_op()
     {
         using var store = Open();
