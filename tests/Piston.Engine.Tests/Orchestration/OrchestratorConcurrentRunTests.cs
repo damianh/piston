@@ -171,6 +171,52 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Late_history_reclassification_crosses_cleared_result_generations()
+    {
+        var (solution, projectA, projectB, impact) = CreateSolution();
+        var state = new PistonState();
+        var strategy = new GatedStrategy(projectA, projectB,
+            primaryOutcome: TestStatus.Passed, selectedOutcome: TestStatus.Failed);
+        var build = new CountingBuildService();
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 1));
+        var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
+        using var history = RunHistoryStore.Open(_root + "-history", solution);
+        await using var orchestrator = new PistonOrchestrator(
+            new StubFileWatcherService(), new ScheduledBuildService(build, scheduler, workspace),
+            new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
+            impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+        orchestrator.RunHistory = history;
+
+        try
+        {
+            await orchestrator.StartAsync(solution);
+            await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
+            var startup = orchestrator.AwaitRunAsync(state.CurrentRun!.RunId, _ct);
+            var selected = orchestrator.RunSelectedAsync(new TestSelection(
+                [TestProjectNames.ProjectId(_root, projectB)], ["B.Tests.Test1"]));
+            await strategy.SelectedStarted.Task.WaitAsync(Timeout, _ct);
+            _ = strategy.ReleaseSelected.TrySetResult();
+            var newer = await selected.WaitAsync(Timeout, _ct);
+            Assert.Equal(FailureKind.Unknown, Assert.Single(newer.FailureClassifications).Kind);
+
+            orchestrator.ClearResults(_root);
+            _ = strategy.ReleasePrimary.TrySetResult();
+            _ = await startup.WaitAsync(Timeout, _ct);
+
+            var retained = Assert.Single(state.RecentRuns, run => run.RunId == newer.RunId);
+            var timeline = Assert.Single(state.SessionTimeline, entry => entry.RunId == newer.RunId);
+            Assert.True(retained.NoEarlierResults);
+            Assert.Equal(FailureKind.Flaky, Assert.Single(retained.FailureClassifications).Kind);
+            Assert.Equal(retained.FailureClassifications, timeline.FailureClassifications);
+            Assert.Equal(FailureKind.Flaky, Assert.Single(history.GetLatestFailures()).Kind);
+        }
+        finally
+        {
+            strategy.ReleaseAll();
+        }
+    }
+
+    [Fact]
     public async Task AffectedSelectionCanUseExpressSlotDuringBulkRun()
     {
         var (solution, projectA, projectB, impact) = CreateSolution();

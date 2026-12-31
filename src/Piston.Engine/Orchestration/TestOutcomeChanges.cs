@@ -2,6 +2,7 @@
 // See LICENSE in the project root for license information.
 
 using Piston.Engine.Models;
+using Piston.Engine.Services;
 
 namespace Piston.Engine.Orchestration;
 
@@ -10,10 +11,19 @@ internal static class TestOutcomeChanges
 {
     private sealed record Outcome(TestSuite Suite, TestResult Test, long Sequence);
 
+    private static bool IsUnfinished(TestRunProjectOutcome project) =>
+        project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled;
+
+    private static bool HasUnfinishedSolutionTarget(TestRunRecord run) =>
+        run.Projects.Any(project => IsUnfinished(project) && !TestProjectNames.IsProjectFile(project.ProjectPath));
+
+    internal static bool AffectsAll(TestRunRecord run) =>
+        run.IsFullScope && !run.Projects.Any(IsUnfinished);
+
     internal static bool Affects(TestRunRecord run, TestOutcomeReference outcome)
     {
-        if (run.IsFullScope && !run.Projects.Any(project => project.ProjectId == outcome.ProjectId
-            && project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled))
+        if (run.IsFullScope && !HasUnfinishedSolutionTarget(run)
+            && !run.Projects.Any(project => project.ProjectId == outcome.ProjectId && IsUnfinished(project)))
         {
             return true;
         }
@@ -118,7 +128,7 @@ internal static class TestOutcomeChanges
             .Select(project => project.ProjectId).ToHashSet(StringComparer.Ordinal) ?? [];
 
         bool IsAffected(string project, TestResult test) =>
-            lateRun is { IsFullScope: true } && !unfinishedProjects.Contains(project)
+            lateRun is { IsFullScope: true } && !HasUnfinishedSolutionTarget(lateRun) && !unfinishedProjects.Contains(project)
             || lateKeys.Contains((project, test.ResultKey))
             || lateWithoutFramework.Contains((project, test.FullyQualifiedName))
             || test.TargetFramework is null && lateNames.Contains((project, test.FullyQualifiedName));
@@ -195,7 +205,8 @@ internal static class TestOutcomeChanges
                 || run.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
                 || run.Projects.Any(project => project.Status == ProjectRunStatus.Completed)))
             {
-                foreach (var project in run.Projects.Where(project => project.Status == ProjectRunStatus.Completed))
+                var preservesAll = HasUnfinishedSolutionTarget(run);
+                foreach (var project in run.Projects.Where(project => project.Status == ProjectRunStatus.Completed && !preservesAll))
                 {
                     completedBaselines[project.ProjectId] = run.Sequence;
                 }
@@ -204,7 +215,9 @@ internal static class TestOutcomeChanges
                     .Where(project => project.Status is ProjectRunStatus.Superseded or ProjectRunStatus.Cancelled)
                     .Select(project => project.ProjectId)
                     .ToHashSet(StringComparer.Ordinal);
-                current = [.. previous.Where(suite => unfinished.Contains(suite.Key)), .. run.Suites];
+                current = preservesAll
+                    ? PistonOrchestrator.MergeTestSuites(previous, run.Suites)
+                    : [.. previous.Where(suite => unfinished.Contains(suite.Key)), .. run.Suites];
             }
             else
             {

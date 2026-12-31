@@ -4149,12 +4149,14 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
             }
 
             var inRunHistory = false;
+            var historyRecorded = false;
             var history = RunHistory;
             if (history is not null)
             {
                 try
                 {
                     var failures = history.Record(finished);
+                    historyRecorded = finished.Tests.Any(test => test.Status is TestStatus.Passed or TestStatus.Failed or TestStatus.Skipped);
                     if (failures.Count > 0)
                     {
                         finished = finished with { FailureClassifications = failures };
@@ -4170,10 +4172,13 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
 
             var beforePublication = _state.Snapshot;
             var lateArrival = ShouldReconcile(finished, finalUpdate is not null, beforePublication);
+            var refreshHistory = historyRecorded
+                && (beforePublication.RecentRuns.Any(record => record.Sequence > finished.Sequence)
+                    || beforePublication.SessionTimeline.Any(entry => entry.Sequence > finished.Sequence));
             IReadOnlyDictionary<string, IReadOnlyList<FailureClassification>> classificationsByRun =
                 new Dictionary<string, IReadOnlyList<FailureClassification>>(StringComparer.Ordinal);
             var retainedRunIds = new HashSet<string>(StringComparer.Ordinal);
-            if (lateArrival && history is not null)
+            if (refreshHistory && history is not null)
             {
                 var affectedRunIds = beforePublication.RecentRuns.Append(finished)
                     .Where(record => record.Sequence >= finished.Sequence)
@@ -4208,7 +4213,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                         _restoredBaseline)
                     : candidates;
                 var reconciledById = reconciled.ToDictionary(record => record.RunId, StringComparer.Ordinal);
-                if (lateArrival && history is not null)
+                if (refreshHistory)
                 {
                     foreach (var (runId, record) in reconciledById.ToArray())
                     {
@@ -4248,28 +4253,32 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                             return entry;
                         }
 
-                        if (!lateArrival || entry.Sequence <= finished.Sequence)
+                        if ((!lateArrival && !refreshHistory) || entry.Sequence <= finished.Sequence)
                         {
                             return entry;
                         }
 
                         if (!reconciledById.TryGetValue(entry.RunId, out var record))
                         {
-                            if (entry.ResultsGeneration == finished.ResultsGeneration
+                            if (lateArrival && entry.ResultsGeneration == finished.ResultsGeneration
                                 && entry.Passed + entry.Failed + entry.Skipped > 0)
                             {
                                 entry = ReconcileTimelineWithoutDetails(entry, finished);
                             }
 
-                            return UpdateTimelineHistory(entry, entry.RunId, history is not null, retainedRunIds, classificationsByRun);
+                            return refreshHistory
+                                ? UpdateTimelineHistory(entry, entry.RunId, true, retainedRunIds, classificationsByRun)
+                                : entry;
                         }
 
-                        if (record.ResultsGeneration == finished.ResultsGeneration)
+                        if (lateArrival && record.ResultsGeneration == finished.ResultsGeneration)
                         {
                             entry = UpdateTimelineOutcome(entry, record);
                         }
 
-                        return UpdateTimelineHistory(entry, entry.RunId, history is not null, retainedRunIds, classificationsByRun);
+                        return refreshHistory
+                            ? UpdateTimelineHistory(entry, entry.RunId, true, retainedRunIds, classificationsByRun)
+                            : entry;
                     })
                     .ToList();
 
@@ -4332,12 +4341,13 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
     {
         var fixedTests = entry.FixedTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
         var newlyFailing = entry.NewlyFailingTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
+        var affectsAll = TestOutcomeChanges.AffectsAll(late);
         return entry with
         {
             NewlyFailingTests = newlyFailing,
-            NewlyFailingCount = entry.NewlyFailingCount - (entry.NewlyFailingTests.Count - newlyFailing.Length),
+            NewlyFailingCount = affectsAll ? 0 : entry.NewlyFailingCount - (entry.NewlyFailingTests.Count - newlyFailing.Length),
             FixedTests = fixedTests,
-            FixedCount = entry.FixedCount - (entry.FixedTests.Count - fixedTests.Length),
+            FixedCount = affectsAll ? 0 : entry.FixedCount - (entry.FixedTests.Count - fixedTests.Length),
             NoEarlierResults = true,
         };
     }

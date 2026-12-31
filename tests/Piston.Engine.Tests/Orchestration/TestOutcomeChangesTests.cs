@@ -114,7 +114,7 @@ public sealed class TestOutcomeChangesTests
         var full = Run("full", 2, TestStatus.Passed) with
         {
             Scope = TestRunScope.Full,
-            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Superseded, 0)],
+            Projects = [new TestRunProjectOutcome("Tests.csproj", ProjectRunStatus.Superseded, 0) { ProjectId = "Tests" }],
             Suites = [new TestSuite("Other", [Test("B.Other", TestStatus.Passed)], DateTimeOffset.UnixEpoch, TimeSpan.Zero)],
         };
         var newer = Run("newer", 3, TestStatus.Passed);
@@ -122,6 +122,45 @@ public sealed class TestOutcomeChangesTests
         var reconciled = TestOutcomeChanges.Reconcile([older, full, newer], [], 0, 1, 0);
 
         Assert.Equal([new("Tests", "A.Fails")], reconciled[2].FixedTests);
+    }
+
+    [Theory]
+    [InlineData(ProjectRunStatus.Cancelled)]
+    [InlineData(ProjectRunStatus.Superseded)]
+    public void Interrupted_solution_target_preserves_unrelated_suites(ProjectRunStatus status)
+    {
+        var older = Run("older", 1, TestStatus.Failed);
+        var full = Run("full", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Projects = [new TestRunProjectOutcome("solution.slnx", status, 0)],
+            Suites = Suites(Test("B.Other", TestStatus.Passed)),
+        };
+        var newer = Run("newer", 3, TestStatus.Passed);
+
+        var reconciled = TestOutcomeChanges.Reconcile([older, full, newer], [], 0, 1, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[2].FixedTests);
+        Assert.False(TestOutcomeChanges.Affects(full, new("Tests", "A.Fails")));
+        Assert.True(TestOutcomeChanges.Affects(full, new("Tests", "B.Other")));
+    }
+
+    [Fact]
+    public void Interrupted_solution_target_preserves_unrelated_evicted_outcomes()
+    {
+        var omitted = Run("omitted", 1, TestStatus.Failed);
+        var late = Run("late", 2, TestStatus.Passed) with
+        {
+            Scope = TestRunScope.Full,
+            Projects = [new TestRunProjectOutcome("solution.slnx", ProjectRunStatus.Cancelled, 0)],
+            Suites = Suites(Test("B.Other", TestStatus.Passed)),
+        };
+        var newer = Run("newer", 3, TestStatus.Passed) with { FixedTests = [new("Tests", "A.Fails")] };
+
+        var reconciled = TestOutcomeChanges.Reconcile([late, newer],
+            [SessionTimelineEntry.From(omitted, false), SessionTimelineEntry.From(newer, false)], 0, 2, 0);
+
+        Assert.Equal([new("Tests", "A.Fails")], reconciled[1].FixedTests);
     }
 
     [Fact]
@@ -177,7 +216,7 @@ public sealed class TestOutcomeChangesTests
         var full = Run("full", 2, TestStatus.Passed) with
         {
             Scope = TestRunScope.Full,
-            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Completed, 0)],
+            Projects = [new TestRunProjectOutcome("Tests.csproj", ProjectRunStatus.Completed, 0) { ProjectId = "Tests" }],
             Suites = Suites(Test("B.Other", TestStatus.Passed)),
         };
         var newer = Run("newer", 3, TestStatus.Failed);
@@ -200,7 +239,7 @@ public sealed class TestOutcomeChangesTests
         var full = Run("full", 2, TestStatus.Passed) with
         {
             Scope = TestRunScope.Full,
-            Projects = [new TestRunProjectOutcome("Tests", status, 0)],
+            Projects = [new TestRunProjectOutcome("Tests.csproj", status, 0) { ProjectId = "Tests" }],
             Suites = Suites(Test("B.Other", TestStatus.Passed)),
         };
         var omitted = Run("omitted", missingAfter ? 3 : 1, TestStatus.Failed);
@@ -338,7 +377,7 @@ public sealed class TestOutcomeChangesTests
             Status = TestRunStatus.Incomplete,
             Scope = TestRunScope.Full,
             Suites = [],
-            Projects = [new TestRunProjectOutcome("Tests", ProjectRunStatus.Crashed, 0)],
+            Projects = [new TestRunProjectOutcome("Tests.csproj", ProjectRunStatus.Crashed, 0) { ProjectId = "Tests" }],
         };
         var newer = Run("newer", 3, TestStatus.Passed);
 
@@ -363,20 +402,26 @@ public sealed class TestOutcomeChangesTests
         Assert.Equal([new("Tests", "A.Fails")], reconciled[1].NewlyFailingTests);
     }
 
-    [Fact]
-    public void Evicted_timeline_retains_counts_beyond_capped_lists()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evicted_timeline_handles_counts_beyond_capped_lists(bool full)
     {
         var outcomes = Enumerable.Range(0, 300).Select(i => new TestOutcomeReference("Tests", $"Test{i:D3}")).ToArray();
         var newer = Run("newer", 2, TestStatus.Passed) with { FixedTests = outcomes, NewlyFailingTests = outcomes };
-        var late = Run("late", 1, TestStatus.Passed) with { Suites = Suites(Test("Test000", TestStatus.Passed)) };
+        var late = Run("late", 1, TestStatus.Passed) with
+        {
+            Scope = full ? TestRunScope.Full : null,
+            Suites = Suites(Test("Test000", TestStatus.Passed)),
+        };
 
         var result = PistonOrchestrator.ReconcileTimelineWithoutDetails(SessionTimelineEntry.From(newer, false), late);
 
         Assert.True(result.NoEarlierResults);
-        Assert.Equal(299, result.FixedCount);
-        Assert.Equal(299, result.NewlyFailingCount);
-        Assert.Equal(199, result.FixedTests.Count);
-        Assert.Equal(199, result.NewlyFailingTests.Count);
+        Assert.Equal(full ? 0 : 299, result.FixedCount);
+        Assert.Equal(full ? 0 : 299, result.NewlyFailingCount);
+        Assert.Equal(full ? 0 : 199, result.FixedTests.Count);
+        Assert.Equal(full ? 0 : 199, result.NewlyFailingTests.Count);
     }
 
     [Theory]
