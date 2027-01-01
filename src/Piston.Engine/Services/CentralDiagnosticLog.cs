@@ -218,8 +218,10 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         RemoveEmptyWorktreeFolders(worktrees, report);
     }
 
+    // Links are skipped, so pruning never follows one to delete files outside the base directory.
     private static IEnumerable<DirectoryInfo> OwnedFolders(DirectoryInfo parent) =>
-        parent.EnumerateDirectories().Where(directory => OwnedFolderName().IsMatch(directory.Name));
+        parent.EnumerateDirectories().Where(directory =>
+            OwnedFolderName().IsMatch(directory.Name) && !directory.Attributes.HasFlag(FileAttributes.ReparsePoint));
 
     // A worktree folder holding only its worktree.json goes, then its repository folder if nothing else is left.
     private static void RemoveEmptyWorktreeFolders(List<DirectoryInfo> worktrees, Action<string> report)
@@ -252,12 +254,19 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         }
     }
 
+    // Only deletes a file no engine holds open: live writers keep a lock (a sharing lock on Windows, a shared
+    // flock on Unix, where an unlocked delete would silently unlink a live engine's file).
     private static bool TryDelete(FileInfo file, Action<string> report)
     {
         try
         {
-            file.Delete();
-            return true;
+            if (Execution.ExclusiveFileLock.TryRemoveUnheld(file.FullName))
+            {
+                return true;
+            }
+
+            report($"Skipped central diagnostics file {file.FullName}: a running engine holds it open.");
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

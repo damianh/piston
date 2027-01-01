@@ -107,6 +107,20 @@ public sealed class CentralDiagnosticLogTests : IDisposable
     }
 
     [Fact]
+    public void Prune_SkipsFilesALiveEngineHoldsOpen()
+    {
+        var worktree = Directory.CreateDirectory(Path.Combine(_root.FullName, Repo, Worktree)).FullName;
+        var live = Create(worktree, "20261201T000000Z-1.events.jsonl", 10, Now.AddDays(-15));
+
+        using (new FileStream(live, FileMode.Open, FileAccess.Write, FileShare.Read))
+        {
+            CentralDiagnosticLog.Prune(_root.FullName, TimeSpan.FromDays(14), maxTotalBytes: 0, Now, _ => { });
+        }
+
+        Assert.True(File.Exists(live));
+    }
+
+    [Fact]
     public void Prune_LeavesFoldersItDoesNotOwn()
     {
         var unrelated = Directory.CreateDirectory(Path.Combine(_root.FullName, "unrelated", "empty")).FullName;
