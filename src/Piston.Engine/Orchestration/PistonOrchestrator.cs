@@ -3835,7 +3835,8 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                                          if (scope is null || !before.Scope.HasSameInputs(scope))
                                          {
                                              DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("recheck-unavailable", DiagnosticSeverity.Warning,
-                                                 $"Cannot recheck '{outcome.ProjectPath}': {issue ?? "project input scope changed."}") { Project = outcome.ProjectPath });
+                                                 $"Cannot recheck '{outcome.ProjectPath}': {issue ?? "project input scope changed."}")
+                                             { Project = outcome.ProjectPath });
                                              return outcome with { SourceBefore = before.Fingerprint, SourceAfter = null, SourceGeneration = generation };
                                          }
 
@@ -3851,7 +3852,8 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                                      catch (Exception ex) when (ex is not OutOfMemoryException)
                                      {
                                          DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("recheck-unavailable", DiagnosticSeverity.Warning,
-                                             $"Cannot recheck '{outcome.ProjectPath}': {ex.GetType().Name}: {ex.Message}") { Project = outcome.ProjectPath });
+                                             $"Cannot recheck '{outcome.ProjectPath}': {ex.GetType().Name}: {ex.Message}")
+                                         { Project = outcome.ProjectPath });
                                          return outcome with { SourceBefore = before.Fingerprint, SourceAfter = null, SourceGeneration = generation };
                                      }
                                  }).ToArray();

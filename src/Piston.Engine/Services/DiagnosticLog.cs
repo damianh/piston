@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Globalization;
 using System.Text;
 using Piston.Engine.Models;
 
@@ -273,12 +274,14 @@ internal sealed class DiagnosticLog : IDisposable
     }
 
     private static string Format(DateTime timestampUtc, string category, string message) =>
-        RetentionLimits.TruncateHead($"[{timestampUtc:HH:mm:ss.fff}] [{category}] {message}",
+        RetentionLimits.TruncateHead(
+            string.Create(CultureInfo.InvariantCulture, $"[{timestampUtc:HH:mm:ss.fff}] [{category}] {message}"),
             RetentionLimits.MaxDiagnosticLogLineLength)!;
 
     // Central logs outlive a day and a process, so their entries carry the full UTC date.
     private static string FormatCentral(DateTime timestampUtc, string category, string message) =>
-        RetentionLimits.TruncateHead($"[{timestampUtc:yyyy-MM-dd'T'HH:mm:ss.fff'Z'}] [{category}] {message}",
+        RetentionLimits.TruncateHead(
+            string.Create(CultureInfo.InvariantCulture, $"[{timestampUtc:yyyy-MM-dd'T'HH:mm:ss.fff'Z'}] [{category}] {message}"),
             RetentionLimits.MaxDiagnosticLogLineLength)!;
 
     public void Dispose()

@@ -596,7 +596,7 @@ Each engine process then writes to
 `<PISTON_LOG_DIRECTORY>/<repository>-<hash>/<worktree>-<hash>/` (the same folders as run history):
 
 - `<yyyyMMddTHHmmssZ>-<pid>.log`: everything `.piston/diagnostics.log` gets, with full UTC timestamps. It rotates at
-  10 MiB to `<…>-<pid>.1.log`, `<…>-<pid>.2.log` and so on.
+  10 MiB into new files `<…>-<pid>.1.log`, `<…>-<pid>.2.log` and so on; each event's `log` names the file that was current when it was written.
 - `<yyyyMMddTHHmmssZ>-<pid>.events.jsonl`: one JSON object per line for each problem or lifecycle event, with `ts`,
   `kind`, `severity` (`info`, `warning`, `error`), `message`, and where they apply `runId`, `project`, `test` and
   `durationMs` (the run's duration), plus `pid`, `solution`, `worktree` and `log` (the matching log file).
@@ -609,9 +609,9 @@ Event kinds:
 | `engine-started`, `engine-stopped` | info | The engine took ownership of the worktree, and shut down cleanly. A start without a stop means the process crashed or was killed. |
 | `run-incomplete` | warning | A run finished without results from every selected project. |
 | `run-faulted` | error | A run threw an unexpected exception. |
-| `run-cancelled` | info | A run was superseded or cancelled other than by the user. |
+| `run-cancelled` | info | A run was cancelled or superseded. Build cancellations you request are excluded. |
 | `build-failed` | info | A run's build failed. |
-| `project-superseded`, `project-cancelled` | info | A project's results were discarded because a newer run replaced them. |
+| `project-superseded` | info | A project's results were discarded because a newer run replaced them. |
 | `project-crashed`, `project-failed` | error | A test host crashed, or a project produced no results because of a runner error. |
 | `project-timed-out` | warning | A test ran past the test timeout (`test` names it). |
 | `possibly-hanging-test` | warning | A test ran past the hang warning threshold. |
@@ -625,7 +625,7 @@ Event kinds:
 | `process-tree-kill-failed` | warning | Piston could not terminate a test process tree. |
 
 When an engine starts it deletes this feature's files older than 14 days, then the oldest until the rest total at most
-500 MB, and removes folders left empty. It never deletes other files in the directory. A directory inside the worktree
+500 MB, and removes its folders left empty. It only touches `<name>-<hash>/<name>-<hash>` folders and its own file names, never other content in the directory. A directory inside the worktree, including through a link,
 is refused, because writing there would change the source fingerprint. The logs contain command lines and test output,
 so treat the directory like the logs themselves.
 

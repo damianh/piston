@@ -22,6 +22,7 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
     private StreamWriter? _events;
     private long _logBytes;
     private int _rotations;
+    private string _currentLogPath;
 
     private CentralDiagnosticLog(DiagnosticLogLocation location, long maxFileBytes, StreamWriter log, StreamWriter events)
     {
@@ -29,6 +30,7 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         _maxFileBytes = Math.Max(1, maxFileBytes);
         _log = log;
         _events = events;
+        _currentLogPath = location.LogPath;
     }
 
     public DiagnosticLogLocation Location => _location;
@@ -45,7 +47,10 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         TimeSpan? maxAge = null,
         long maxTotalBytes = RetentionLimits.MaxCentralDiagnosticsBytes)
     {
-        var relative = Path.GetRelativePath(location.WorktreePath, location.Directory);
+        // Canonical, so a link from outside into the worktree cannot slip past the check.
+        var relative = Path.GetRelativePath(
+            Execution.WorktreeIdentity.CanonicalizePath(location.WorktreePath),
+            Execution.WorktreeIdentity.CanonicalizePath(location.Directory));
         if (relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative))
         {
             // Inside the checkout, log writes would change the source fingerprint and trigger runs that log more.
@@ -114,7 +119,7 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
             writer.WriteNumber("pid", Environment.ProcessId);
             writer.WriteString("solution", _location.SolutionPath);
             writer.WriteString("worktree", _location.WorktreePath);
-            writer.WriteString("log", Path.GetFileName(_location.LogPath));
+            writer.WriteString("log", Path.GetFileName(_currentLogPath));
             writer.WriteEndObject();
         }
 
@@ -129,24 +134,25 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
         }
     }
 
-    // The live file keeps its name; earlier content moves to <stem>.1.log, <stem>.2.log, … in order.
+    // Each chunk keeps the name it was written under (<stem>.log, then <stem>.1.log, <stem>.2.log, …), so the
+    // log file an event names still holds that event's context after later rotations.
     private void Rotate()
     {
         _log?.Dispose();
         _log = null;
-        var rotated = Path.Combine(_location.Directory, $"{_location.FileStem}.{++_rotations}{DiagnosticLogLocation.LogExtension}");
+        var next = Path.Combine(_location.Directory, $"{_location.FileStem}.{++_rotations}{DiagnosticLogLocation.LogExtension}");
         try
         {
-            File.Move(_location.LogPath, rotated, overwrite: true);
-            _log = OpenWriter(_location.LogPath);
+            _log = OpenWriter(next);
+            _currentLogPath = next;
             _logBytes = 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             try
             {
-                _log = new StreamWriter(new FileStream(_location.LogPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-                _logBytes = new FileInfo(_location.LogPath).Length;
+                _log = new StreamWriter(new FileStream(_currentLogPath, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+                _logBytes = new FileInfo(_currentLogPath).Length;
             }
             catch (Exception reopen) when (reopen is IOException or UnauthorizedAccessException)
             {
@@ -158,7 +164,9 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
     /// <summary>
     /// Deletes this feature's files (never anything else) older than <paramref name="maxAge"/>, then the oldest
     /// until the rest fit in <paramref name="maxTotalBytes"/>, and removes worktree folders left without logs.
-    /// Files a live engine holds open cannot be deleted on Windows and are skipped.
+    /// Only <c>&lt;repository&gt;-&lt;hash&gt;/&lt;worktree&gt;-&lt;hash&gt;</c> folders are touched, so other
+    /// content in the base directory is left alone. Files a live engine holds open cannot be deleted on Windows
+    /// and are skipped.
     /// </summary>
     internal static void Prune(string baseDirectory, TimeSpan maxAge, long maxTotalBytes, DateTime nowUtc, Action<string> report)
     {
@@ -167,11 +175,13 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
             return;
         }
 
+        List<DirectoryInfo> worktrees;
         List<FileInfo> files;
         try
         {
-            files = [.. new DirectoryInfo(baseDirectory)
-                .EnumerateFiles("*", SearchOption.AllDirectories)
+            worktrees = [.. OwnedFolders(new DirectoryInfo(baseDirectory)).SelectMany(OwnedFolders)];
+            files = [.. worktrees
+                .SelectMany(worktree => worktree.EnumerateFiles())
                 .Where(file => DiagnosticFileName().IsMatch(file.Name))];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -205,33 +215,40 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
             }
         }
 
-        RemoveEmptyWorktreeFolders(baseDirectory, report);
+        RemoveEmptyWorktreeFolders(worktrees, report);
     }
 
-    private static void RemoveEmptyWorktreeFolders(string baseDirectory, Action<string> report)
+    private static IEnumerable<DirectoryInfo> OwnedFolders(DirectoryInfo parent) =>
+        parent.EnumerateDirectories().Where(directory => OwnedFolderName().IsMatch(directory.Name));
+
+    // A worktree folder holding only its worktree.json goes, then its repository folder if nothing else is left.
+    private static void RemoveEmptyWorktreeFolders(List<DirectoryInfo> worktrees, Action<string> report)
     {
-        try
+        foreach (var worktree in worktrees)
         {
-            foreach (var directory in Directory.EnumerateDirectories(baseDirectory, "*", SearchOption.AllDirectories)
-                         .OrderByDescending(path => path.Length)
-                         .ToList())
+            try
             {
-                var entries = Directory.EnumerateFileSystemEntries(directory).ToList();
-                if (entries.Count == 1 && Path.GetFileName(entries[0]) == DiagnosticLogLocation.WorktreeInfoFileName)
+                var entries = worktree.EnumerateFileSystemInfos().ToList();
+                if (entries is not ([] or [FileInfo { Name: DiagnosticLogLocation.WorktreeInfoFileName }]))
                 {
-                    File.Delete(entries[0]);
-                    entries.Clear();
+                    continue;
                 }
 
-                if (entries.Count == 0)
+                foreach (var entry in entries)
                 {
-                    Directory.Delete(directory);
+                    entry.Delete();
+                }
+
+                worktree.Delete();
+                if (worktree.Parent is { } repository && !repository.EnumerateFileSystemInfos().Any())
+                {
+                    repository.Delete();
                 }
             }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            report($"Cannot remove empty central diagnostics folders in {baseDirectory}: {ex.Message}");
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                report($"Cannot remove empty central diagnostics folder {worktree.FullName}: {ex.Message}");
+            }
         }
     }
 
@@ -273,6 +290,10 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
 
     [GeneratedRegex(@"^\d{8}T\d{6}Z-\d+(\.\d+\.log|\.log|\.events\.jsonl)$", RegexOptions.CultureInvariant)]
     private static partial Regex DiagnosticFileName();
+
+    // Folder names from HistoryLocation: a sanitised label and a 16-hex-digit hash.
+    [GeneratedRegex(@"^.+-[0-9a-f]{16}$", RegexOptions.CultureInvariant)]
+    private static partial Regex OwnedFolderName();
 
     public void Dispose()
     {

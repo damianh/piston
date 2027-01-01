@@ -567,12 +567,13 @@ public sealed class PistonEngine : IEngine, IQueueSource, IQueueController, IAsy
             CloseHistory();
             _coverageStore?.Dispose();
             await _scheduler.DisposeAsync().ConfigureAwait(false);
-            // Released after the orchestrator so no run executes without ownership.
-            _ownership?.Dispose();
-            _ownership = null;
+            // Closed while ownership is held, so a replacement owner's fresh log is never written to.
             _diagnosticLog.Event("Engine", new DiagnosticEvent(
                 "engine-stopped", DiagnosticSeverity.Info, $"Engine stopped (pid {Environment.ProcessId})."));
             _diagnosticLog.Dispose();
+            // Released after the orchestrator so no run executes without ownership.
+            _ownership?.Dispose();
+            _ownership = null;
             _disposed = true;
         }
         finally

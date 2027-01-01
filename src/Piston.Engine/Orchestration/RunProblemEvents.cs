@@ -43,10 +43,6 @@ internal static class RunProblemEvents
                     events.Add(Event("project-superseded", DiagnosticSeverity.Info,
                         $"{name} was superseded in run {run.RunId}.", project.ProjectPath));
                     break;
-                case ProjectRunStatus.Cancelled when !run.CancelledByUser:
-                    events.Add(Event("project-cancelled", DiagnosticSeverity.Info,
-                        $"{name} was cancelled in run {run.RunId}.", project.ProjectPath));
-                    break;
                 case ProjectRunStatus.Crashed:
                     events.Add(Event("project-crashed", DiagnosticSeverity.Error,
                         $"{name} crashed in run {run.RunId}.", project.ProjectPath));
@@ -54,6 +50,10 @@ internal static class RunProblemEvents
                 case ProjectRunStatus.Failed:
                     events.Add(Event("project-failed", DiagnosticSeverity.Error,
                         $"{name} produced no results in run {run.RunId}.", project.ProjectPath));
+                    break;
+                case ProjectRunStatus.TimedOut when project.TimedOut is { Stopped: true } stopped:
+                    events.Add(Event("project-stopped", DiagnosticSeverity.Info,
+                        $"{name} was {stopped.Describe()} in run {run.RunId}.", project.ProjectPath, stopped.Test));
                     break;
                 case ProjectRunStatus.TimedOut:
                     events.Add(Event("project-timed-out", DiagnosticSeverity.Warning,

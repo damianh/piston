@@ -39,6 +39,7 @@ public sealed class RunProblemEventsTests
             [
                 new("/p/A.Tests.csproj", ProjectRunStatus.Superseded, 0),
                 new("/p/B.Tests.csproj", ProjectRunStatus.TimedOut, 1, TimedOut: new TestTimeout("B.Slow", TimeSpan.FromMinutes(5))),
+                new("/p/E.Tests.csproj", ProjectRunStatus.TimedOut, 1, TimedOut: new TestTimeout("E.Long", null, Stopped: true)),
                 new("/p/C.Tests.csproj", ProjectRunStatus.Completed, 0, NoTestsReason: "no test framework"),
                 new("/p/D.Tests.csproj", ProjectRunStatus.Completed, 4),
             ],
@@ -49,7 +50,7 @@ public sealed class RunProblemEventsTests
         var events = RunProblemEvents.From(run);
 
         Assert.Equal(
-            ["run-incomplete", "project-superseded", "project-timed-out", "no-tests", "possibly-hanging-test", "runner-error"],
+            ["run-incomplete", "project-superseded", "project-timed-out", "project-stopped", "no-tests", "possibly-hanging-test", "runner-error"],
             events.Select(e => e.Kind));
         Assert.All(events, e => Assert.Equal(("r1", TimeSpan.FromMinutes(13)), (e.RunId!, e.Duration!.Value)));
         var timedOut = events.Single(e => e.Kind == "project-timed-out");
