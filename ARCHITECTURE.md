@@ -783,6 +783,18 @@ controller-state recovery. `.piston.json` is the actual optional configuration
 file; `.piston/config.json` and a user-global configuration hierarchy are not
 implemented. The engine also writes a diagnostic log under `.piston`.
 
+`DiagnosticLog` buffers entries until the engine owns the worktree, then writes
+`.piston/diagnostics.log` (truncated on open). When `PISTON_LOG_DIRECTORY` (or
+`PistonOptions.LogDirectory`) is set, it also opens a `CentralDiagnosticLog` at the
+`DiagnosticLogLocation` `<base>/<repository>-<hash>/<worktree>-<hash>/`, reusing
+`HistoryLocation`'s folders: a per-process `<yyyyMMddTHHmmssfffZ>-<pid>.log` with full
+UTC timestamps and a `.events.jsonl` of `DiagnosticEvent`s. Components record
+problems with `DiagnosticLog.Event`, which writes the message to both logs and the
+event to the JSON-lines file; `CompleteRun` derives a finished run's events with
+`RunProblemEvents`. Opening prunes this feature's files by age and total size
+(`RetentionLimits`) and refuses a directory inside the worktree. Central
+diagnostics are off by default and never fail the engine.
+
 CLI solution resolution uses an explicit argument first, then `solution` from
 the current directory's `.piston.json` (relative to that config), then unique
 solution discovery in the current directory. The selecting config is retained

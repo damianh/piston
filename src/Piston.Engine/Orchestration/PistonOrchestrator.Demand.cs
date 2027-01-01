@@ -251,7 +251,7 @@ public sealed partial class PistonOrchestrator
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            DiagnosticLog.Instance?.Write("Orchestrator", $"Queued startup run failed: {ex}");
+            DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("queued-run-failed", DiagnosticSeverity.Error, $"Queued startup run failed: {ex}"));
         }
         finally
         {
@@ -383,7 +383,7 @@ public sealed partial class PistonOrchestrator
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            DiagnosticLog.Instance?.Write("Orchestrator", $"Queued file-change run failed: {ex}");
+            DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("queued-run-failed", DiagnosticSeverity.Error, $"Queued file-change run failed: {ex}"));
         }
         finally
         {

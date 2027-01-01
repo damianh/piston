@@ -500,7 +500,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 && !(ex is OperationCanceledException
                     && (ct.IsCancellationRequested || resetGeneration != Interlocked.Read(ref _resetGeneration))))
             {
-                DiagnosticLog.Instance?.Write("Orchestrator", $"Graph load failed; falling back to full runs: {ex.Message}");
+                DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("graph-load-failed", DiagnosticSeverity.Warning, $"Graph load failed; falling back to full runs: {ex.Message}"));
             }
             finally
             {
@@ -3840,8 +3840,9 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                                          var (scope, issue) = _impactAnalyzer.GetProjectClosureScope(outcome.ProjectPath);
                                          if (scope is null || !before.Scope.HasSameInputs(scope))
                                          {
-                                             DiagnosticLog.Instance?.Write("Orchestrator",
-                                                 $"Cannot recheck '{outcome.ProjectPath}': {issue ?? "project input scope changed."}");
+                                             DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("recheck-unavailable", DiagnosticSeverity.Warning,
+                                                 $"Cannot recheck '{outcome.ProjectPath}': {issue ?? "project input scope changed."}")
+                                             { Project = outcome.ProjectPath });
                                              return outcome with { SourceBefore = before.Fingerprint, SourceAfter = null, SourceGeneration = generation };
                                          }
 
@@ -3856,8 +3857,9 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                                      }
                                      catch (Exception ex) when (ex is not OutOfMemoryException)
                                      {
-                                         DiagnosticLog.Instance?.Write("Orchestrator",
-                                             $"Cannot recheck '{outcome.ProjectPath}': {ex.GetType().Name}: {ex.Message}");
+                                         DiagnosticLog.Instance?.Event("Orchestrator", new DiagnosticEvent("recheck-unavailable", DiagnosticSeverity.Warning,
+                                             $"Cannot recheck '{outcome.ProjectPath}': {ex.GetType().Name}: {ex.Message}")
+                                         { Project = outcome.ProjectPath });
                                          return outcome with { SourceBefore = before.Fingerprint, SourceAfter = null, SourceGeneration = generation };
                                      }
                                  }).ToArray();
@@ -4315,6 +4317,14 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 _state.LastBuild,
                 _state.TestSuites,
                 _state.LastRun));
+        }
+
+        if (DiagnosticLog.Instance is { } diagnostics)
+        {
+            foreach (var problem in RunProblemEvents.From(finished))
+            {
+                diagnostics.Event("Orchestrator", problem);
+            }
         }
 
         _state.NotifyChanged();

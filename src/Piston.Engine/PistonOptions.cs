@@ -127,6 +127,12 @@ public sealed class PistonOptions
     public string? HistoryDirectory { get; init; }
 
     /// <summary>
+    /// Absolute base directory for central diagnostics (per-process logs and problem events). Null uses
+    /// <c>PISTON_LOG_DIRECTORY</c>; central diagnostics are off when neither is set.
+    /// </summary>
+    public string? LogDirectory { get; init; }
+
+    /// <summary>
     /// Recorded in the worktree ownership details so tools can tell a <c>piston mcp</c> session from a daemon.
     /// </summary>
     public string? OwnerHost { get; init; }
