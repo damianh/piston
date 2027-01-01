@@ -595,9 +595,9 @@ outside your worktrees. Central diagnostics are off unless it is set.
 Each engine process then writes to
 `<PISTON_LOG_DIRECTORY>/<repository>-<hash>/<worktree>-<hash>/` (the same folders as run history):
 
-- `<yyyyMMddTHHmmssZ>-<pid>.log`: everything `.piston/diagnostics.log` gets, with full UTC timestamps. It rotates at
+- `<yyyyMMddTHHmmssfffZ>-<pid>.log`: everything `.piston/diagnostics.log` gets, with full UTC timestamps. It rotates at
   10 MiB into new files `<…>-<pid>.1.log`, `<…>-<pid>.2.log` and so on; each event's `log` names the file that was current when it was written.
-- `<yyyyMMddTHHmmssZ>-<pid>.events.jsonl`: one JSON object per line for each problem or lifecycle event, with `ts`,
+- `<yyyyMMddTHHmmssfffZ>-<pid>.events.jsonl`: one JSON object per line for each problem or lifecycle event, with `ts`,
   `kind`, `severity` (`info`, `warning`, `error`), `message`, and where they apply `runId`, `project`, `test` and
   `durationMs` (the run's duration), plus `pid`, `solution`, `worktree` and `log` (the matching log file).
 - `worktree.json`: the repository, worktree and solution the hashed folder names stand for.

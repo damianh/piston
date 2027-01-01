@@ -12,7 +12,7 @@ namespace Piston.Engine.Services;
 /// with one log and one events file per process so a restart never overwrites earlier evidence.
 /// </summary>
 /// <remarks>
-/// <c>&lt;base&gt;/&lt;repository&gt;-&lt;hash&gt;/&lt;worktree&gt;-&lt;hash&gt;/&lt;yyyyMMddTHHmmssZ&gt;-&lt;pid&gt;.log</c>
+/// <c>&lt;base&gt;/&lt;repository&gt;-&lt;hash&gt;/&lt;worktree&gt;-&lt;hash&gt;/&lt;yyyyMMddTHHmmssfffZ&gt;-&lt;pid&gt;.log</c>
 /// and <c>….events.jsonl</c>, plus <c>worktree.json</c> naming the repository, worktree and solution.
 /// </remarks>
 internal sealed record DiagnosticLogLocation(
@@ -51,7 +51,7 @@ internal sealed record DiagnosticLogLocation(
     public static DiagnosticLogLocation Resolve(string baseDirectory, string solutionPath, DateTimeOffset startedAt, int processId)
     {
         var folders = HistoryLocation.Resolve(baseDirectory, solutionPath);
-        var stem = startedAt.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)
+        var stem = startedAt.UtcDateTime.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture)
             + "-" + processId.ToString(CultureInfo.InvariantCulture);
         return new DiagnosticLogLocation(
             baseDirectory,

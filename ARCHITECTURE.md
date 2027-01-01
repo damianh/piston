@@ -787,7 +787,7 @@ implemented. The engine also writes a diagnostic log under `.piston`.
 `.piston/diagnostics.log` (truncated on open). When `PISTON_LOG_DIRECTORY` (or
 `PistonOptions.LogDirectory`) is set, it also opens a `CentralDiagnosticLog` at the
 `DiagnosticLogLocation` `<base>/<repository>-<hash>/<worktree>-<hash>/`, reusing
-`HistoryLocation`'s folders: a per-process `<yyyyMMddTHHmmssZ>-<pid>.log` with full
+`HistoryLocation`'s folders: a per-process `<yyyyMMddTHHmmssfffZ>-<pid>.log` with full
 UTC timestamps and a `.events.jsonl` of `DiagnosticEvent`s. Components record
 problems with `DiagnosticLog.Event`, which writes the message to both logs and the
 event to the JSON-lines file; `CompleteRun` derives a finished run's events with

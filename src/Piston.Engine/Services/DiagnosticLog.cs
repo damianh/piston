@@ -296,9 +296,25 @@ internal sealed class DiagnosticLog : IDisposable
         lock (_lock)
         {
             _buffer = null;
-            _writer?.Dispose();
+            // Best-effort like every write: a failing flush must not stop the other writer closing or
+            // keep the engine from releasing worktree ownership.
+            try
+            {
+                _writer?.Dispose();
+            }
+            catch
+            {
+            }
+
             _writer = null;
-            _centralLog?.Dispose();
+            try
+            {
+                _centralLog?.Dispose();
+            }
+            catch
+            {
+            }
+
             _centralLog = null;
         }
 

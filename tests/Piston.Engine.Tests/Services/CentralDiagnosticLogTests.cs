@@ -33,8 +33,8 @@ public sealed class CentralDiagnosticLogTests : IDisposable
         var second = DiagnosticLogLocation.Resolve(_root.FullName, solution, Now, 11);
 
         Assert.Equal(first.Directory, second.Directory);
-        Assert.Equal("20261231T120000Z-10.log", Path.GetFileName(first.LogPath));
-        Assert.Equal("20261231T120000Z-10.events.jsonl", Path.GetFileName(first.EventsPath));
+        Assert.Equal("20261231T120000000Z-10.log", Path.GetFileName(first.LogPath));
+        Assert.Equal("20261231T120000000Z-10.events.jsonl", Path.GetFileName(first.EventsPath));
         Assert.NotEqual(first.LogPath, second.LogPath);
     }
 
@@ -42,9 +42,9 @@ public sealed class CentralDiagnosticLogTests : IDisposable
     public void Prune_DeletesOldThenOldestOwnFiles_AndLeavesOtherFiles()
     {
         var worktree = Directory.CreateDirectory(Path.Combine(_root.FullName, Repo, Worktree)).FullName;
-        var expired = Create(worktree, "20261201T000000Z-1.log", 10, Now.AddDays(-15));
-        var oldest = Create(worktree, "20261220T000000Z-2.events.jsonl", 60, Now.AddDays(-5));
-        var newer = Create(worktree, "20261230T000000Z-3.1.log", 60, Now.AddDays(-1));
+        var expired = Create(worktree, "20261201T000000000Z-1.log", 10, Now.AddDays(-15));
+        var oldest = Create(worktree, "20261220T000000000Z-2.events.jsonl", 60, Now.AddDays(-5));
+        var newer = Create(worktree, "20261230T000000000Z-3.1.log", 60, Now.AddDays(-1));
         var foreign = Create(worktree, "notes.log", 10, Now.AddDays(-30));
 
         CentralDiagnosticLog.Prune(_root.FullName, TimeSpan.FromDays(14), maxTotalBytes: 100, Now, _ => { });
@@ -60,7 +60,7 @@ public sealed class CentralDiagnosticLogTests : IDisposable
     {
         var worktree = Directory.CreateDirectory(Path.Combine(_root.FullName, Repo, Worktree)).FullName;
         _ = Create(worktree, DiagnosticLogLocation.WorktreeInfoFileName, 2, Now);
-        _ = Create(worktree, "20261201T000000Z-1.log", 10, Now.AddDays(-15));
+        _ = Create(worktree, "20261201T000000000Z-1.log", 10, Now.AddDays(-15));
 
         CentralDiagnosticLog.Prune(_root.FullName, TimeSpan.FromDays(14), long.MaxValue, Now, _ => { });
 
@@ -107,10 +107,25 @@ public sealed class CentralDiagnosticLogTests : IDisposable
     }
 
     [Fact]
+    public void Open_NeverOverwritesAnEarlierEnginesFiles()
+    {
+        var location = DiagnosticLogLocation.Resolve(
+            Path.Combine(_root.FullName, "logs"), Path.Combine(_root.FullName, "worktree", "app.slnx"), Now, 7);
+        using (var first = CentralDiagnosticLog.Open(location, 1024, Now, _ => { }))
+        {
+            first.WriteLine("first engine");
+        }
+
+        _ = Assert.Throws<IOException>(() => CentralDiagnosticLog.Open(location, 1024, Now, _ => { }));
+
+        Assert.Contains("first engine", File.ReadAllText(location.LogPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Prune_SkipsFilesALiveEngineHoldsOpen()
     {
         var worktree = Directory.CreateDirectory(Path.Combine(_root.FullName, Repo, Worktree)).FullName;
-        var live = Create(worktree, "20261201T000000Z-1.events.jsonl", 10, Now.AddDays(-15));
+        var live = Create(worktree, "20261201T000000000Z-1.events.jsonl", 10, Now.AddDays(-15));
 
         using (new FileStream(live, FileMode.Open, FileAccess.Write, FileShare.Read))
         {
@@ -126,7 +141,7 @@ public sealed class CentralDiagnosticLogTests : IDisposable
         var unrelated = Directory.CreateDirectory(Path.Combine(_root.FullName, "unrelated", "empty")).FullName;
         var lookalike = Directory.CreateDirectory(Path.Combine(_root.FullName, "other", Worktree)).FullName;
         var info = Create(lookalike, DiagnosticLogLocation.WorktreeInfoFileName, 2, Now);
-        var oldLog = Create(lookalike, "20261201T000000Z-1.log", 10, Now.AddDays(-15));
+        var oldLog = Create(lookalike, "20261201T000000000Z-1.log", 10, Now.AddDays(-15));
 
         CentralDiagnosticLog.Prune(_root.FullName, TimeSpan.FromDays(14), long.MaxValue, Now, _ => { });
 

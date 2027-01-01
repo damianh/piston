@@ -294,10 +294,11 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
     }
 
     // Read sharing lets scanners tail the files; no delete sharing, so another engine's pruning skips live files.
+    // CreateNew, so an earlier engine's files are never overwritten, even one that started in the same millisecond.
     private static StreamWriter OpenWriter(string path) =>
-        new(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+        new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
 
-    [GeneratedRegex(@"^\d{8}T\d{6}Z-\d+(\.\d+\.log|\.log|\.events\.jsonl)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\d{8}T\d{9}Z-\d+(\.\d+\.log|\.log|\.events\.jsonl)$", RegexOptions.CultureInvariant)]
     private static partial Regex DiagnosticFileName();
 
     // Folder names from HistoryLocation: a sanitised label and a 16-hex-digit hash.
@@ -306,9 +307,15 @@ internal sealed partial class CentralDiagnosticLog : IDisposable
 
     public void Dispose()
     {
-        _log?.Dispose();
-        _log = null;
-        _events?.Dispose();
-        _events = null;
+        try
+        {
+            _log?.Dispose();
+        }
+        finally
+        {
+            _log = null;
+            _events?.Dispose();
+            _events = null;
+        }
     }
 }
