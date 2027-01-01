@@ -156,11 +156,11 @@ public interface IWorkExecutor
 /// <summary>External machine resources that must be acquired before taking a worker slot.</summary>
 public interface IExternalResources
 {
-    /// <summary>Human-readable explanation shown while waiting.</summary>
-    string Description { get; }
+    /// <summary>Initial waiting reason, or null when acquisition must confirm that the item is blocked.</summary>
+    string? Description { get; }
 
-    /// <summary>Acquires the external resources and returns a lease.</summary>
-    ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken);
+    /// <summary>Acquires the external resources and returns a lease. Reports concrete blockers, when known.</summary>
+    ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken);
 }
 
 /// <summary>Describes a unit of work submitted to the scheduler.</summary>
@@ -204,6 +204,8 @@ public sealed record WorkRequest(WorkKind Kind, WorkLane Lane, IWorkspace Worksp
     internal string? ConcurrencyGroup { get; init; }
 
     internal int ConcurrencyLimit { get; init; } = 1;
+
+    internal bool RunNextBypassesConcurrencyLimitWhilePaused { get; init; }
 
     /// <summary>Prerequisite item identifiers.</summary>
     public IReadOnlyList<WorkId> DependsOn { get; init; } = [];
@@ -356,7 +358,10 @@ public sealed record SchedulerOptions
 public sealed record WorkProgress(int Done, int Total);
 
 /// <summary>Reason an item is waiting.</summary>
-public sealed record WaitingFor(string Text, WorkId? Item = null);
+public sealed record WaitingFor(string Text, WorkId? Item = null)
+{
+    public TestResourceWait? TestResources { get; init; }
+}
 
 /// <summary>One timestamped item timeline entry.</summary>
 public sealed record QueueEvent(DateTimeOffset At, string Text);
@@ -386,6 +391,9 @@ public sealed record QueueItem(
 {
     /// <summary>The inputs captured for this item, not a guarantee that they are still current.</summary>
     public WorkInputStamp? InputStamp { get; init; }
+
+    /// <summary>A user cancellation was accepted and the item has not finished yet.</summary>
+    public bool IsCancelling { get; init; }
 }
 
 /// <summary>Counts currently available and occupied worker capacity.</summary>

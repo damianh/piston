@@ -30,10 +30,12 @@ public static class QueueView
         _ => state,
     };
 
-    public static string State(QueueItemDto item) =>
-        item is { State: "Ready", Position: > 0 }
-            ? $"Ready, queue position {item.Position.ToString(CultureInfo.InvariantCulture)}"
-            : State(item.State);
+    public static string State(QueueItemDto item) => item switch
+    {
+        { IsCancelling: true } => "Cancelling",
+        { State: "Ready", Position: > 0 } => $"Ready, queue position {item.Position.ToString(CultureInfo.InvariantCulture)}",
+        _ => State(item.State),
+    };
 
     public static string Symbol(QueueItemDto item) =>
         item is { State: "Ready", Position: > 0 }
@@ -74,7 +76,7 @@ public static class QueueView
         : Kind(item.Kind);
 
     public static string Why(QueueItemDto item) =>
-        item.WaitingFor?.Text ?? item.Reason ?? item.Origin.Trigger ?? State(item.State);
+        item.IsCancelling ? State(item) : item.WaitingFor?.Text ?? item.Reason ?? item.Origin.Trigger ?? State(item.State);
 
     public static string InputStamp(QueueInputStampDto? stamp) => stamp is null
         ? "Not captured"

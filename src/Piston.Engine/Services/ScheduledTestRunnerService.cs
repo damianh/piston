@@ -592,14 +592,17 @@ internal sealed class ScheduledTestRunnerService(
     internal sealed class ProjectResources(ITestResourceGate gate, string project, TestRunCallbacks callbacks)
         : IExternalResources
     {
-        public string Description => "Waiting for machine-wide test resources.";
+        public string? Description => null;
         public TestResourceLease? Lease { get; private set; }
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             var needs = gate.Resolve(project);
-            var lease = await gate.AcquireAsync(
-                needs, wait => callbacks.OnProjectWaiting?.Invoke(project, wait), cancellationToken).ConfigureAwait(false);
+            var lease = await gate.AcquireAsync(needs, wait =>
+            {
+                onWaiting(new WaitingFor("Waiting for exclusive test resources.") { TestResources = wait });
+                callbacks.OnProjectWaiting?.Invoke(project, wait);
+            }, cancellationToken).ConfigureAwait(false);
             try
             {
                 callbacks.OnProjectResourcesAcquired?.Invoke(project);

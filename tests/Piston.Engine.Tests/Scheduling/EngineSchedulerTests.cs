@@ -465,6 +465,57 @@ public sealed class EngineSchedulerTests
     }
 
     [Fact]
+    public async Task UserCancellationAcknowledgesBeforeCallbacksUnwindButKeepsTheLease()
+    {
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+        var resources = new DelayedReleaseResources();
+        var started = NewSignal();
+        var cancellationReached = NewSignal();
+        var release = NewSignal();
+        var work = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+            new DelegateWorkExecutor((context, ct) =>
+            {
+                // Leave the registration attached so the executor can return before the callback.
+                _ = ct.Register(() =>
+                {
+                    _ = cancellationReached.TrySetResult();
+                    release.Task.GetAwaiter().GetResult();
+                });
+                _ = started.TrySetResult();
+                return cancellationReached.Task;
+            })) with
+        { External = resources });
+
+        try
+        {
+            await started.Task.WaitAsync(_ct);
+            var cancel = scheduler.TryCancelAsync(work.Id, "Cancelled by user.", WorkCancellationOrigin.User);
+            await cancellationReached.Task.WaitAsync(_ct);
+            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(5), _ct));
+            Assert.False(work.Completion.IsCompleted);
+            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+            var item = Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id);
+            Assert.True(item.IsCancelling);
+            Assert.Contains(item.Events, entry => entry.Text == "Cancellation requested.");
+            Assert.False(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+            _ = await Assert.ThrowsAsync<TimeoutException>(() => resources.Disposing.Task.WaitAsync(TimeSpan.FromMilliseconds(100), _ct));
+
+            _ = release.TrySetResult();
+            await resources.Disposing.Task.WaitAsync(_ct);
+            Assert.False(work.Completion.IsCompleted);
+            Assert.Equal(1, scheduler.Snapshot.Workers.Busy);
+        }
+        finally
+        {
+            _ = release.TrySetResult();
+            _ = resources.Release.TrySetResult();
+        }
+
+        Assert.Equal(WorkState.Cancelled, (await work.Completion.WaitAsync(_ct)).State);
+        Assert.False(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
+    }
+
+    [Fact]
     public async Task AcceptedUserCancellationIsNotOverwrittenByALaterCancellation()
     {
         await using var scheduler = new EngineScheduler();
@@ -547,6 +598,7 @@ public sealed class EngineSchedulerTests
         {
             Assert.True(await scheduler.TryCancelAsync(
                 work.Id, "Cancelled by user.", WorkCancellationOrigin.User).WaitAsync(_ct));
+            Assert.True(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
             scheduler.Reset();
             await scheduler.SettledAsync().WaitAsync(_ct);
         }
@@ -1437,6 +1489,59 @@ public sealed class EngineSchedulerTests
         _ = await waiting.Completion.WaitAsync(_ct);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExternalCheckReportsOnlyConfirmedWaitsEvenIfAnotherItemBlocksDispatch(bool holdsLocalClaim)
+    {
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: holdsLocalClaim ? 2 : 1, expressSlots: 0));
+        var external = new GateExternalResources(initialReason: null);
+        var claim = new ResourceClaim(new ResourceKey(Workspace.Id, "project-output"), ResourceMode.Exclusive);
+        var waiting = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+            new DelegateWorkExecutor((_, _) => Task.CompletedTask)) with
+        { External = external, Claims = [claim] });
+        var blockerStarted = NewSignal();
+        var releaseBlocker = NewSignal();
+
+        try
+        {
+            await external.Started.Task.WaitAsync(_ct);
+            Assert.Equal(WorkState.Ready, Assert.Single(scheduler.Snapshot.Items, item => item.Id == waiting.Id).State);
+
+            var blocker = scheduler.Submit(Request(WorkKind.Build, WorkLane.Interactive,
+                new DelegateWorkExecutor(async (context, ct) =>
+                {
+                    _ = blockerStarted.TrySetResult();
+                    await releaseBlocker.Task.WaitAsync(ct);
+                })) with
+            { Claims = holdsLocalClaim ? [claim] : [] });
+            await blockerStarted.Task.WaitAsync(_ct);
+
+            const string externalReason = "Waiting for exclusive test resources.";
+            var realWait = new TestResourceWait(TestResourceWaitState.Waiting, ["port:5432"], true,
+                [new TestResourceBlocker("port:5432", TestResourceBlockerKind.Held, 17, "/other", "Other.csproj", DateTimeOffset.UnixEpoch)],
+                0, DateTimeOffset.UnixEpoch, null);
+            external.ReportWait(new WaitingFor(externalReason) { TestResources = realWait });
+            await scheduler.SettledAsync().WaitAsync(_ct);
+
+            var item = Assert.Single(scheduler.Snapshot.Items, item => item.Id == waiting.Id);
+            Assert.Equal(WorkState.WaitingForResource, item.State);
+            Assert.Equal(realWait, item.WaitingFor?.TestResources);
+            Assert.Equal(holdsLocalClaim ? "Waiting for project-output." : externalReason, item.WaitingFor?.Text);
+            _ = Assert.Single(item.Events, entry => entry.Text == externalReason);
+
+            _ = external.Release.TrySetResult();
+            _ = releaseBlocker.TrySetResult();
+            Assert.Equal(WorkState.Done, (await blocker.Completion.WaitAsync(_ct)).State);
+            Assert.Equal(WorkState.Done, (await waiting.Completion.WaitAsync(_ct)).State);
+        }
+        finally
+        {
+            _ = external.Release.TrySetResult();
+            _ = releaseBlocker.TrySetResult();
+        }
+    }
+
     [Fact]
     public async Task WorkerAndClaimsRemainHeldUntilExternalLeaseIsReleased()
     {
@@ -1470,6 +1575,60 @@ public sealed class EngineSchedulerTests
         Assert.Equal(WorkState.Done, (await first.Completion.WaitAsync(_ct)).State);
         await secondStarted.Task.WaitAsync(_ct);
         _ = await second.Completion.WaitAsync(_ct);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellationDuringLeaseReleaseDoesNotSignalTheExecutionToken(bool runBeforeRelease)
+    {
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 0));
+        var allowAcquire = NewSignal();
+        var releaseWorker = NewSignal();
+        var resources = new DelayedReleaseResources(allowAcquire.Task);
+        var executed = NewSignal();
+        var work = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+            new DelegateWorkExecutor((_, _) =>
+            {
+                _ = executed.TrySetResult();
+                return Task.CompletedTask;
+            })) with
+        { External = resources });
+        try
+        {
+            var token = await resources.Acquiring.Task.WaitAsync(_ct);
+            if (!runBeforeRelease)
+            {
+                var workerStarted = NewSignal();
+                _ = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
+                    new DelegateWorkExecutor((context, ct) =>
+                    {
+                        _ = workerStarted.TrySetResult();
+                        return releaseWorker.Task.WaitAsync(ct);
+                    })));
+                await workerStarted.Task.WaitAsync(_ct);
+            }
+
+            _ = allowAcquire.TrySetResult();
+            await resources.Disposing.Task.WaitAsync(_ct);
+            Assert.Equal(runBeforeRelease, executed.Task.IsCompleted);
+
+            Assert.True(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+            Assert.False(token.IsCancellationRequested);
+            Assert.False(work.Completion.IsCompleted);
+            Assert.True(Assert.Single(scheduler.Snapshot.Items, item => item.Id == work.Id).IsCancelling);
+            Assert.False(await scheduler.TryCancelAsync(work.Id, origin: WorkCancellationOrigin.User).WaitAsync(_ct));
+        }
+        finally
+        {
+            _ = allowAcquire.TrySetResult();
+            _ = resources.Release.TrySetResult();
+            _ = releaseWorker.TrySetResult();
+        }
+
+        var result = await work.Completion.WaitAsync(_ct);
+        Assert.Equal(WorkState.Cancelled, result.State);
+        Assert.Equal(WorkCancellationOrigin.User, result.CancellationOrigin);
     }
 
     [Fact]
@@ -2189,6 +2348,7 @@ public sealed class EngineSchedulerTests
         var parentCancelled = NewSignal();
         var releaseParent = NewSignal();
         var childStarted = NewSignal();
+        var childCancelling = NewSignal();
         var releaseChild = NewSignal();
         var parent = scheduler.Submit(Request(WorkKind.Plan, WorkLane.Bulk,
             new DelegateWorkExecutor(async (context, ct) =>
@@ -2209,10 +2369,15 @@ public sealed class EngineSchedulerTests
         await parentStarted.Task.WaitAsync(_ct);
         scheduler.SetPaused(true);
         var child = scheduler.Submit(Request(WorkKind.TestProject, WorkLane.Bulk,
-            new DelegateWorkExecutor(async (context, ct) =>
+            new DelegateWorkExecutor((context, ct) =>
             {
+                _ = ct.Register(() =>
+                {
+                    _ = childCancelling.TrySetResult();
+                    releaseChild.Task.GetAwaiter().GetResult();
+                });
                 _ = childStarted.TrySetResult();
-                await releaseChild.Task.WaitAsync(ct);
+                return childCancelling.Task;
             })) with
         { Automatic = true, AutomaticParent = parent.Id });
         try
@@ -2221,8 +2386,11 @@ public sealed class EngineSchedulerTests
             Assert.True(await scheduler.TryUpdateSharedDemandAsync(parent.Id, WorkLane.Interactive, explicitDemand: true));
             await childStarted.Task.WaitAsync(_ct);
 
-            Assert.True(await scheduler.TryCancelAsync(parent.Id, origin: WorkCancellationOrigin.User));
+            var cancel = scheduler.TryCancelAsync(parent.Id, origin: WorkCancellationOrigin.User);
+            await childCancelling.Task.WaitAsync(_ct);
+            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(5), _ct));
             await parentCancelled.Task.WaitAsync(_ct);
+            _ = releaseChild.TrySetResult();
             await WaitForStateAsync(scheduler, child.Id, WorkState.Held);
             Assert.False(parent.Completion.IsCompleted);
             Assert.Equal(WorkLane.Bulk, Assert.Single(scheduler.Snapshot.Items, item => item.Id == child.Id).Lane);
@@ -2417,15 +2585,17 @@ public sealed class EngineSchedulerTests
     private static TaskCompletionSource NewSignal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private sealed class GateExternalResources : IExternalResources
+    private sealed class GateExternalResources(string? initialReason = "Waiting for a test resource.") : IExternalResources
     {
         public TaskCompletionSource Started { get; } = NewSignal();
         public TaskCompletionSource Release { get; } = NewSignal();
 
-        public string Description => "Waiting for a test resource.";
+        public string? Description => initialReason;
+        public Action<WaitingFor> ReportWait { get; private set; } = null!;
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
+            ReportWait = onWaiting;
             _ = Started.TrySetResult();
             await Release.Task.WaitAsync(cancellationToken);
             return new NoopLease();
@@ -2438,7 +2608,7 @@ public sealed class EngineSchedulerTests
         public TaskCompletionSource Release { get; } = NewSignal();
         public string Description => "Waiting for a test resource.";
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             _ = Started.TrySetResult();
             await Release.Task;
@@ -2456,18 +2626,27 @@ public sealed class EngineSchedulerTests
     {
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
+        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IAsyncDisposable>(null!);
     }
 
-    private sealed class DelayedReleaseResources : IExternalResources, IAsyncDisposable
+    private sealed class DelayedReleaseResources(Task? allowAcquire = null) : IExternalResources, IAsyncDisposable
     {
+        public TaskCompletionSource<CancellationToken> Acquiring { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Disposing { get; } = NewSignal();
         public TaskCompletionSource Release { get; } = NewSignal();
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IAsyncDisposable>(this);
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
+        {
+            _ = Acquiring.TrySetResult(cancellationToken);
+            if (allowAcquire is not null)
+            {
+                await allowAcquire.WaitAsync(cancellationToken);
+            }
+
+            return this;
+        }
 
         public async ValueTask DisposeAsync()
         {
@@ -2480,7 +2659,7 @@ public sealed class EngineSchedulerTests
     {
         public string Description => "Waiting for a test resource.";
 
-        public ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken) =>
+        public ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken) =>
             ValueTask.FromResult<IAsyncDisposable>(this);
 
         public ValueTask DisposeAsync() => ValueTask.FromException(new InvalidOperationException("release failed"));

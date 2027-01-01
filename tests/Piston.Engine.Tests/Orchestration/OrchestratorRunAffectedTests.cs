@@ -1302,6 +1302,7 @@ public sealed class OrchestratorRunAffectedTests : IDisposable
             Assert.Contains(fileA, completed.ChangedFiles);
             Assert.Contains(secondFile, completed.ChangedFiles);
             Assert.Equal(globalChange || unknownChange ? projects : [projectA], completed.Context!.TestProjects);
+            await orchestrator.AwaitPipelinesDrainedAsync(_ct).WaitAsync(TimeSpan.FromSeconds(10), _ct);
             Assert.Equal(pauseMode != 0 || globalChange || unknownChange ? 2 : 1, strategy.CallsFor(projectB));
             Assert.Equal(0, state.PausedChangeCount);
         }

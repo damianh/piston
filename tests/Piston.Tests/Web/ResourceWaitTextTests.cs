@@ -43,6 +43,15 @@ public sealed class ResourceWaitTextTests
     }
 
     [Fact]
+    public void BlockerWithProjectPathDistinguishesSameNamedProjectsInOneWorktree()
+    {
+        var blocker = new TestResourceBlockerDto("port:5432", "Held", 42, "/other", "/other/One/Tests.csproj", T0);
+        var other = blocker with { Project = "/other/Two/Tests.csproj" };
+        Assert.Contains("/other/One/Tests.csproj", ResourceWaitText.Blocker(blocker, includeProjectPath: true), StringComparison.Ordinal);
+        Assert.Contains("/other/Two/Tests.csproj", ResourceWaitText.Blocker(other, includeProjectPath: true), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SameNamedProjects_KeepSeparateWaitsKeyedByProjectId()
     {
         var waits = ResourceWaitText.ByProjectId(new Dictionary<string, TestResourceWaitDto>

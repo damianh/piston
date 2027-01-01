@@ -114,11 +114,34 @@ public sealed class ProtocolRouterTests
         Assert.Equal("abc", item["inputStamp"]!["fingerprint"]!["value"]!.GetValue<string>());
         Assert.Equal(9, item["inputStamp"]!["generation"]!.GetValue<long>());
 
-        engine.PublishQueue(engine.Queue with { Version = 1, Paused = true });
+        var waiting = Assert.Single(engine.Queue.Items);
+        engine.PublishQueue(engine.Queue with
+        {
+            Version = 1,
+            Paused = true,
+            Items =
+            [
+                waiting with
+                {
+                    IsCancelling = true,
+                    WaitingFor = new WaitingFor("Waiting for exclusive test resources.")
+                    {
+                        TestResources = new TestResourceWait(TestResourceWaitState.Waiting, ["port:5432"], true,
+                            [new TestResourceBlocker("port:5432", TestResourceBlockerKind.Held, 17, @"C:\other", "Other.csproj", DateTimeOffset.UnixEpoch)],
+                            0, DateTimeOffset.UnixEpoch, null),
+                    },
+                },
+            ],
+        });
         var update = JsonRpcSerializer.DeserializeNotification(await client.ReceiveAsync(cts.Token));
         Assert.Equal(ProtocolMethods.EngineQueueSnapshot, update.Method);
         Assert.Equal(1, update.Params!["version"]!.GetValue<long>());
         Assert.True(update.Params["paused"]!.GetValue<bool>());
+        var updated = update.Params["items"]![0]!;
+        Assert.True(updated["isCancelling"]!.GetValue<bool>());
+        var blocker = updated["waitingFor"]!["testResources"]!["blockedBy"]![0]!;
+        Assert.Equal("port:5432", blocker["resource"]!.GetValue<string>());
+        Assert.Equal(@"C:\other", blocker["worktree"]!.GetValue<string>());
 
         await cts.CancelAsync();
         await routerTask;

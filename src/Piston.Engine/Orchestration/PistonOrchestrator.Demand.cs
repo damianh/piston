@@ -166,6 +166,9 @@ public sealed partial class PistonOrchestrator
             NeedsWorker = false,
             Automatic = automatic,
             ContinueOnPause = coordinatePause,
+            // Let the active file-change run retire the changes it covered before another one reads them.
+            ConcurrencyGroup = trigger == TestRunTrigger.FileChange ? "file-change-pipeline" : null,
+            RunNextBypassesConcurrencyLimitWhilePaused = trigger == TestRunTrigger.FileChange && coordinatePause,
             External = new PipelineAdmission(this, resetBarrier, waitForFileChange: trigger != TestRunTrigger.FileChange,
                 trigger == TestRunTrigger.Targeted || concurrentVerification ? resolveSelection : null, () => admissionStamp,
                 afterReset: resetBarrier is not null && SchedulerCoordinatesOutputs()
@@ -789,7 +792,8 @@ public sealed partial class PistonOrchestrator
             return true;
         }
 
-        if (_paused && trigger is (TestRunTrigger.Forced or TestRunTrigger.Targeted)
+        // While paused, the scheduler only dispatches file-change demands promoted by Run next.
+        if (_paused && trigger is (TestRunTrigger.Forced or TestRunTrigger.Targeted or TestRunTrigger.FileChange)
             && SchedulerCoordinatesOutputs() && _resetCompletion is null
             && _pipelineTokens.Count > 0 && _pipelineTokens.All(_pauseCoordinatedRuns.Contains))
         {
@@ -824,7 +828,7 @@ public sealed partial class PistonOrchestrator
             ? "Waiting for the current pipeline to finish."
             : "Waiting for reset and the current pipeline to finish.";
 
-        public async ValueTask<IAsyncDisposable> AcquireAsync(CancellationToken cancellationToken)
+        public async ValueTask<IAsyncDisposable> AcquireAsync(Action<WaitingFor> onWaiting, CancellationToken cancellationToken)
         {
             if (resetBarrier is not null)
             {
