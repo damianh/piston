@@ -29,9 +29,7 @@ public sealed class McpStdioHostTests : IDisposable
     {
         var host = new McpStdioHost(new McpStdioHostOptions
         {
-            SolutionPath = options.SolutionPath,
-            EngineOptions = options.EngineOptions,
-            StartupError = options.StartupError,
+            ResolveEngine = options.ResolveEngine,
             PresenceCheckInterval = options.PresenceCheckInterval,
             DeletionGracePeriod = options.DeletionGracePeriod,
             Input = _toServer.Reader.AsStream(),
@@ -42,25 +40,115 @@ public sealed class McpStdioHostTests : IDisposable
         return (host, host.RunAsync(ct));
     }
 
-    private Task<McpClient> ConnectAsync() => McpClient.CreateAsync(
-        new StreamClientTransport(_toServer.Writer.AsStream(), _toClient.Reader.AsStream()));
+    private Task<McpClient> ConnectAsync(CancellationToken ct = default) => McpClient.CreateAsync(
+        new StreamClientTransport(_toServer.Writer.AsStream(), _toClient.Reader.AsStream()),
+        cancellationToken: ct == default ? _ct : ct);
+
+    private static Func<CancellationToken, ValueTask<(string, PistonOptions)>> Resolve(
+        string solution, ExecutionCoordinationDirectory directory) =>
+        _ => ValueTask.FromResult((solution, new PistonOptions
+        {
+            SolutionPath = solution,
+            ExecutionCoordinationDirectory = directory.BaseDirectory,
+            OwnerHost = McpStdioHost.OwnerHost,
+        }));
+
+    private async Task WaitForStartupAsync(McpStdioHost host)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        while (host.Availability.State == EngineAvailabilityState.Starting)
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
+    [Fact]
+    public async Task InitializeAndListTools_DoNotWaitForEngineStartup()
+    {
+        var solution = CreateWorktree("slow-startup");
+        var directory = new ExecutionCoordinationDirectory(Path.Combine(_root, "coordination"));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        var (host, run) = Start(new McpStdioHostOptions
+        {
+            ResolveEngine = async ct =>
+            {
+                await gate.Task.WaitAsync(ct);
+                return await Resolve(solution, directory)(ct);
+            },
+        }, shutdown.Token);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            await using var client = await ConnectAsync(timeout.Token);
+            Assert.Contains(await client.ListToolsAsync(cancellationToken: timeout.Token), t => t.Name == "verify");
+            foreach (var tool in new[] { "verify", "get_coverage" })
+            {
+                var (isError, text) = await CallAsync(client, tool, ct: timeout.Token);
+                Assert.True(isError);
+                Assert.Contains("Piston is starting. Retry this tool shortly.", text);
+            }
+            Assert.Empty(WorktreeOwnership.ListOwners(directory));
+
+            gate.SetResult();
+            await WaitForStartupAsync(host);
+            var (readyError, readyText) = await CallAsync(client, "get_test_results", ct: _ct);
+            Assert.False(readyError, readyText);
+            Assert.Contains(solution, readyText);
+        }
+        finally
+        {
+            await shutdown.CancelAsync();
+            Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
+        }
+        Assert.Empty(WorktreeOwnership.ListOwners(directory));
+    }
+
+    [Fact]
+    public async Task InputEofDuringStartup_CancelsAndDrainsResolution()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (host, run) = Start(new McpStdioHostOptions
+        {
+            ResolveEngine = async ct =>
+            {
+                entered.SetResult();
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                    throw new InvalidOperationException("Startup unexpectedly resumed.");
+                }
+                finally
+                {
+                    if (ct.IsCancellationRequested)
+                    {
+                        cancelled.SetResult();
+                    }
+                }
+            },
+        }, _ct);
+        await using var client = await ConnectAsync(_ct);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        await _toServer.Writer.CompleteAsync();
+        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15), _ct));
+        Assert.True(cancelled.Task.IsCompletedSuccessfully);
+        Assert.Equal(EngineAvailabilityState.Stopped, host.Availability.State);
+    }
 
     [Fact]
     public async Task Dashboard_StartsAndStopsWithTheSession()
     {
         var solution = CreateWorktree("dashboard");
         var directory = new ExecutionCoordinationDirectory(Path.Combine(_root, "dashboard-coordination"));
-        var (_, run) = Start(new McpStdioHostOptions
+        var (host, run) = Start(new McpStdioHostOptions
         {
-            SolutionPath = solution,
-            EngineOptions = new PistonOptions
-            {
-                SolutionPath = solution,
-                ExecutionCoordinationDirectory = directory.BaseDirectory,
-                OwnerHost = McpStdioHost.OwnerHost,
-            },
+            ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
+        await WaitForStartupAsync(host);
         var endpoint = DashboardDiscovery.Inspect(solution, directory);
         Assert.Equal("connected", endpoint.State);
         {
@@ -109,9 +197,9 @@ public sealed class McpStdioHostTests : IDisposable
     private static async Task<(bool IsError, string Text)> CallAsync(
         McpClient client,
         string tool,
-        Dictionary<string, object?>? arguments = null)
+        Dictionary<string, object?>? arguments = null, CancellationToken ct = default)
     {
-        var result = await client.CallToolAsync(tool, arguments ?? new Dictionary<string, object?>());
+        var result = await client.CallToolAsync(tool, arguments ?? new Dictionary<string, object?>(), cancellationToken: ct);
         return (result.IsError == true, string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text)));
     }
 
@@ -132,19 +220,18 @@ public sealed class McpStdioHostTests : IDisposable
         using var cts = new CancellationTokenSource();
         var (host, run) = Start(new McpStdioHostOptions
         {
-            SolutionPath = solution,
-            EngineOptions = new PistonOptions { SolutionPath = solution, ExecutionCoordinationDirectory = coordination },
+            ResolveEngine = Resolve(solution, new ExecutionCoordinationDirectory(coordination)),
             Log = message =>
             {
-                if (message.StartsWith("[piston] Starting engine", StringComparison.Ordinal))
+                if (message.StartsWith("[piston] Worktree ownership acquired.", StringComparison.Ordinal))
                 {
                     cts.Cancel();
                 }
             },
         }, cts.Token);
 
-        Assert.True(cts.IsCancellationRequested);
         Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(30), _ct));
+        Assert.True(cts.IsCancellationRequested);
         Assert.Equal(EngineAvailabilityState.Stopped, host.Availability.State);
         Assert.Empty(WorktreeOwnership.ListOwners(new ExecutionCoordinationDirectory(coordination)));
     }
@@ -152,14 +239,24 @@ public sealed class McpStdioHostTests : IDisposable
     [Fact]
     public async Task StartupError_EveryToolReportsIt_AndInputEofExits()
     {
-        var (_, run) = Start(new McpStdioHostOptions { StartupError = "No solution found in '/nowhere'." }, _ct);
-        var client = await ConnectAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (host, run) = Start(new McpStdioHostOptions
+        {
+            ResolveEngine = async ct =>
+            {
+                await gate.Task.WaitAsync(ct);
+                throw new InvalidOperationException("No solution found in '/nowhere'.");
+            },
+        }, _ct);
+        var client = await ConnectAsync(_ct);
 
         var tools = await client.ListToolsAsync(cancellationToken: _ct);
         var verify = Assert.Single(tools, t => t.Name == "verify");
         Assert.Contains("explicit consent", verify.Description);
 
-        var (isError, text) = await CallAsync(client, "verify");
+        gate.SetResult();
+        await WaitForStartupAsync(host);
+        var (isError, text) = await CallAsync(client, "verify", ct: _ct);
         Assert.True(isError);
         Assert.Contains("Piston could not start: No solution found in '/nowhere'.", text);
         Assert.DoesNotContain("dotnet test", text);
@@ -180,17 +277,17 @@ public sealed class McpStdioHostTests : IDisposable
 
         var (host, run) = Start(new McpStdioHostOptions
         {
-            SolutionPath = solution,
-            EngineOptions = new PistonOptions { SolutionPath = solution, ExecutionCoordinationDirectory = coordination },
+            ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
+        await WaitForStartupAsync(host);
 
         foreach (var tool in new[] { "verify", "run_tests", "get_test_run", "get_test_result", "get_test_results", "get_test_history", "clear_results" })
         {
             var args = tool == "get_test_result"
                 ? new Dictionary<string, object?> { ["test"] = "Missing.Test" }
                 : null;
-            var (isError, text) = await CallAsync(client, tool, args);
+            var (isError, text) = await CallAsync(client, tool, args, _ct);
             Assert.True(isError, tool);
             Assert.Contains($"Piston owned by another process (PID {Environment.ProcessId}, daemon", text);
             Assert.DoesNotContain("dotnet test", text);
@@ -224,11 +321,11 @@ public sealed class McpStdioHostTests : IDisposable
 
         var (host, run) = Start(new McpStdioHostOptions
         {
-            SolutionPath = solution,
-            EngineOptions = new PistonOptions { SolutionPath = solution, ExecutionCoordinationDirectory = coordination },
+            ResolveEngine = Resolve(solution, directory),
         }, _ct);
-        var client = await ConnectAsync();
-        var (isError, _) = await CallAsync(client, "verify");
+        var client = await ConnectAsync(_ct);
+        await WaitForStartupAsync(host);
+        var (isError, _) = await CallAsync(client, "verify", ct: _ct);
         Assert.True(isError);
         Assert.Equal(EngineAvailabilityState.OwnedElsewhere, host.Availability.State);
 
@@ -256,17 +353,12 @@ public sealed class McpStdioHostTests : IDisposable
 
         var (host, run) = Start(new McpStdioHostOptions
         {
-            SolutionPath = solution,
-            EngineOptions = new PistonOptions
-            {
-                SolutionPath = solution,
-                ExecutionCoordinationDirectory = coordination,
-                OwnerHost = McpStdioHost.OwnerHost,
-            },
+            ResolveEngine = Resolve(solution, directory),
             PresenceCheckInterval = TimeSpan.FromMilliseconds(50),
             DeletionGracePeriod = TimeSpan.FromSeconds(2),
         }, _ct);
-        var client = await ConnectAsync();
+        var client = await ConnectAsync(_ct);
+        await WaitForStartupAsync(host);
         Assert.Equal("mcp", Assert.Single(WorktreeOwnership.ListOwners(directory)).Owner!.Host);
 
         await DeleteDirectoryWithRetryAsync(Path.GetDirectoryName(solution)!);
@@ -276,7 +368,7 @@ public sealed class McpStdioHostTests : IDisposable
             await Task.Delay(25, _ct);
         }
 
-        var (isError, text) = await CallAsync(client, "get_test_run");
+        var (isError, text) = await CallAsync(client, "get_test_run", ct: _ct);
         Assert.True(isError);
         Assert.Contains("no longer exists", text);
 

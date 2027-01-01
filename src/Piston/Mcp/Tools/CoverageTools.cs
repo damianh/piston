@@ -15,8 +15,10 @@ using Piston.Engine.Models;
 namespace Piston.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, EngineAvailability? availability = null)
+public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
 {
+    private IEngine Engine => engine ?? availability!.Runtime.Engine;
+    private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
     public const string GetCoverageTool = "get_coverage";
     public const string GetChangedLineCoverageTool = "get_changed_line_coverage";
     public const string ExportCoverageTool = "export_coverage";
@@ -57,12 +59,12 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         try
         {
             ThrowIfCoverageFailed();
-            var read = engine.State.CaptureResultsRead();
+            var read = Engine.State.CaptureResultsRead();
             if (!read.Available)
             {
                 throw new McpException("Coverage results are being updated. Try again when the run finishes.");
             }
-            var report = engine.GetCoverageReport()
+            var report = Engine.GetCoverageReport()
                 ?? throw new McpException(DisabledCoverage);
             var solutionDirectory = SolutionDirectory();
             if (report.Files.Count == 0 || report.LinesTotal == 0)
@@ -78,7 +80,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
             if (string.IsNullOrWhiteSpace(file))
             {
                 json = Summary(report, solutionDirectory, Math.Clamp(maxFiles, 0, 1000));
-                if (engine.State.ImpactBackfill is { } backfill)
+                if (Engine.State.ImpactBackfill is { } backfill)
                 {
                     // Until it finishes, tests not yet measured on their own are selected per project.
                     json["impactBackfill"] = new JsonObject
@@ -95,7 +97,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
             }
             else
             {
-                var coverage = engine.GetFileCoverage(file)
+                var coverage = Engine.GetFileCoverage(file)
                     ?? throw new McpException($"No coverage for '{file}'. It may not be compiled into a tested assembly, or no run has measured it yet.");
                 if (coverage.File.LinesTotal == 0)
                 {
@@ -118,7 +120,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         finally
         {
             sw.Stop();
-            recorder.Record(GetCoverageTool, file, summary, sw.Elapsed.TotalMilliseconds, succeeded);
+            Recorder.Record(GetCoverageTool, file, summary, sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
 
@@ -147,7 +149,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         try
         {
             // The flag, not the report: reading the report waits on the lock a run holds while storing coverage.
-            if (!engine.State.CoverageEnabled)
+            if (!Engine.State.CoverageEnabled)
             {
                 throw new McpException(DisabledCoverage);
             }
@@ -158,7 +160,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
             ChangedLineCoverageResult result;
             try
             {
-                result = await ChangedLineVerdicts.GetAsync(engine, solutionDirectory, @base, baseRef, ct).ConfigureAwait(false);
+                result = await ChangedLineVerdicts.GetAsync(Engine, solutionDirectory, @base, baseRef, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
@@ -175,7 +177,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         finally
         {
             sw.Stop();
-            recorder.Record(GetChangedLineCoverageTool, baseRef, summary, sw.Elapsed.TotalMilliseconds, succeeded);
+            Recorder.Record(GetChangedLineCoverageTool, baseRef, summary, sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
 
@@ -291,7 +293,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         var (basis, changed, warnings) = await ChangedFilesAsync(solutionDirectory, files, @base, baseRef, ct).ConfigureAwait(false);
         var plan = changed.Count == 0
             ? NothingChanged
-            : engine.PlanAffected(changed) ?? throw new McpException("This engine cannot plan affected tests.");
+            : Engine.PlanAffected(changed) ?? throw new McpException("This engine cannot plan affected tests.");
         var json = AffectedPlan(basis, changed, plan, solutionDirectory);
         json["warnings"] = Strings(warnings);
         return (json, plan);
@@ -346,7 +348,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         finally
         {
             sw.Stop();
-            recorder.Record(PlanAffectedTestsTool, Describe(files, @base, baseRef), summary,
+            Recorder.Record(PlanAffectedTestsTool, Describe(files, @base, baseRef), summary,
                 sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
@@ -392,7 +394,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         finally
         {
             sw.Stop();
-            recorder.Record(RunAffectedTestsTool, Describe(files, @base, baseRef), summary,
+            Recorder.Record(RunAffectedTestsTool, Describe(files, @base, baseRef), summary,
                 sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
@@ -403,7 +405,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600)));
         try
         {
-            return await engine.RunAffectedAsync(changed, timeout.Token).ConfigureAwait(false);
+            return await Engine.RunAffectedAsync(changed, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -616,7 +618,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
             }
 
             ThrowIfCoverageFailed();
-            var read = engine.State.CaptureResultsRead();
+            var read = Engine.State.CaptureResultsRead();
             if (!read.Available)
             {
                 throw new McpException("Coverage results are being updated. Try again when the run finishes.");
@@ -628,7 +630,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
             CoverageExport export;
             try
             {
-                export = CoverageExporter.Export(engine, exportFormat)
+                export = CoverageExporter.Export(Engine, exportFormat)
                     ?? throw new McpException(DisabledCoverage);
             }
             catch (InvalidOperationException ex)
@@ -660,7 +662,7 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         finally
         {
             sw.Stop();
-            recorder.Record(ExportCoverageTool, $"{format} {outputPath}".Trim(), summary, sw.Elapsed.TotalMilliseconds, succeeded);
+            Recorder.Record(ExportCoverageTool, $"{format} {outputPath}".Trim(), summary, sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
 
@@ -684,21 +686,21 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
 
     private void ThrowIfCoverageFailed()
     {
-        if (engine.State.CoverageError is { } error)
+        if (Engine.State.CoverageError is { } error)
         {
             throw new McpException($"Coverage is unavailable: {error}");
         }
     }
 
     private IReadOnlyList<ProjectCoverageStatus> CoverageIssues() =>
-        [.. engine.State.ProjectCoverage.Values
+        [.. Engine.State.ProjectCoverage.Values
             .Where(project => project.Status != CoverageCollectionStatus.Measured)
             .OrderBy(project => project.ProjectPath, StringComparer.Ordinal)];
 
     private void AddCoverageIssues(JsonObject json, string? solutionDirectory)
     {
         var issues = CoverageIssues();
-        var inventoryPending = engine.State.HasCoverageData && engine.State.ProjectCoverage.Count == 0;
+        var inventoryPending = Engine.State.HasCoverageData && Engine.State.ProjectCoverage.Count == 0;
         if (issues.Count == 0 && !inventoryPending)
         {
             return;
@@ -723,5 +725,5 @@ public sealed class CoverageTools(IEngine engine, IMcpCallRecorder recorder, Eng
         solutionDirectory is null ? path : Path.GetRelativePath(solutionDirectory, path).Replace('\\', '/');
 
     private string? SolutionDirectory() =>
-        engine.State.SolutionPath is { } solutionPath ? Path.GetDirectoryName(Path.GetFullPath(solutionPath)) : null;
+        Engine.State.SolutionPath is { } solutionPath ? Path.GetDirectoryName(Path.GetFullPath(solutionPath)) : null;
 }

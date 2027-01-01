@@ -323,6 +323,12 @@ public sealed class EngineClientService : IAsyncDisposable
         string method, object? @params, CancellationToken cancellationToken) =>
         (await SendForResponseAsync(method, @params, cancellationToken).ConfigureAwait(false))?.Result;
 
+    public async Task<string?> GetDaemonVersionAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await SendRequestAsync(ProtocolMethods.DaemonVersion, null, cancellationToken).ConfigureAwait(false);
+        return result?.GetValue<string>();
+    }
+
     /// <summary>
     /// Sends a request and returns its response, including any error, or <see langword="null"/> when the
     /// daemon is unreachable or does not reply in time.

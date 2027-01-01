@@ -1,6 +1,13 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Net.WebSockets;
+using System.Reflection;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
 using Piston.Engine;
 using Piston.Engine.Models;
 using Piston.Engine.Scheduling;
@@ -19,6 +26,51 @@ public sealed class ProtocolRouterTests
 
     private static string UniquePipeName() =>
         $"piston-router-{Guid.NewGuid():N}";
+
+    [Fact]
+    public async Task BrowserWebSocket_CanReadVersionButNotProcessInfo()
+    {
+        await using var router = new ProtocolRouter(new StubEngine());
+
+        var builder = WebApplication.CreateSlimBuilder();
+        _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var app = builder.Build();
+        _ = app.UseWebSockets();
+        _ = app.Map("/ws", async context =>
+        {
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            await router.AddWebSocketSessionAsync(socket, context.RequestAborted);
+        });
+        await app.StartAsync(_ct);
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+
+        using var client = new ClientWebSocket();
+        await client.ConnectAsync(new Uri(address.Replace("http://", "ws://", StringComparison.Ordinal) + "/ws"), _ct);
+        var buffer = new byte[64 * 1024];
+        _ = await client.ReceiveAsync(buffer.AsMemory(), _ct);
+
+        var version = await SendRequestAsync(client, buffer, "version", ProtocolMethods.DaemonVersion);
+        Assert.Null(version.Error);
+        var expectedVersion = typeof(ProtocolRouter).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Assert.NotNull(expectedVersion);
+        Assert.Equal(expectedVersion, version.Result?.GetValue<string>());
+
+        var processInfo = await SendRequestAsync(client, buffer, "info", ProtocolMethods.DaemonInfo);
+        Assert.Equal(JsonRpcErrorCodes.MethodNotFound, processInfo.Error?.Code);
+
+        await client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", _ct);
+    }
+
+    private async Task<JsonRpcResponse> SendRequestAsync(
+        ClientWebSocket client, byte[] buffer, string id, string method)
+    {
+        var request = JsonRpcSerializer.Serialize(new JsonRpcRequest(id, method));
+        await client.SendAsync(request, WebSocketMessageType.Text, true, _ct);
+        var received = await client.ReceiveAsync(buffer.AsMemory(), _ct);
+        return Assert.IsType<JsonRpcResponse>(
+            JsonRpcSerializer.DeserializeMessage(buffer.AsMemory(0, received.Count)));
+    }
 
     [Fact]
     public async Task QueueIsIncludedOnConnectAndChangesAreBroadcast()

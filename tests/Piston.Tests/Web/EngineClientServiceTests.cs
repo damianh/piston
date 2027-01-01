@@ -22,6 +22,59 @@ public sealed class EngineClientServiceTests
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task GetDaemonVersion_ReadsVersionFromDaemon()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var app = builder.Build();
+        _ = app.UseWebSockets();
+        _ = app.Map("/ws", async context =>
+        {
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            var buffer = new byte[4096];
+            while (socket.State == WebSocketState.Open && !context.RequestAborted.IsCancellationRequested)
+            {
+                using var message = new MemoryStream();
+                ValueWebSocketReceiveResult received;
+                do
+                {
+                    received = await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
+                    if (received.MessageType == WebSocketMessageType.Close)
+                    {
+                        return;
+                    }
+
+                    await message.WriteAsync(buffer.AsMemory(0, received.Count), context.RequestAborted);
+                }
+                while (!received.EndOfMessage);
+
+                var request = (JsonRpcRequest)JsonRpcSerializer.DeserializeMessage(message.ToArray());
+                var result = request.Method == ProtocolMethods.DaemonVersion
+                    ? JsonSerializer.SerializeToNode("2026.1101.2", JsonRpcSerializer.Options)
+                    : null;
+                await socket.SendAsync(
+                    JsonRpcSerializer.Serialize(new JsonRpcResponse(request.Id, result)),
+                    WebSocketMessageType.Text, true, context.RequestAborted);
+            }
+        });
+        await app.StartAsync(_ct);
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        await using var client = new EngineClientService();
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.ConnectionStateChanged += () =>
+        {
+            if (client.IsConnected)
+            {
+                _ = connected.TrySetResult();
+            }
+        };
+        await client.StartAsync(address.Replace("http://", "ws://", StringComparison.Ordinal) + "/ws");
+        await connected.Task.WaitAsync(_ct);
+
+        Assert.Equal("2026.1101.2", await client.GetDaemonVersionAsync(_ct));
+    }
+
+    [Fact]
     public async Task QueueNotificationsIgnoreOlderSnapshots()
     {
         var builder = WebApplication.CreateSlimBuilder();

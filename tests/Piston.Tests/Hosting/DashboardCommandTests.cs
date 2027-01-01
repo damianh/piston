@@ -84,7 +84,15 @@ public sealed class DashboardCommandTests
                 await using var client = await McpClient.CreateAsync(new StreamClientTransport(
                     process.StandardInput.BaseStream, process.StandardOutput.BaseStream), cancellationToken: _ct)
                     .WaitAsync(TimeSpan.FromSeconds(30), _ct);
+                // The handshake completes before the engine starts; the dashboard follows shortly after.
+                using var ready = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+                ready.CancelAfter(TimeSpan.FromSeconds(30));
                 var endpoint = DashboardDiscovery.Inspect(root, new ExecutionCoordinationDirectory(coordination));
+                while (endpoint.State != "connected" && !process.HasExited)
+                {
+                    await Task.Delay(50, ready.Token);
+                    endpoint = DashboardDiscovery.Inspect(root, new ExecutionCoordinationDirectory(coordination));
+                }
                 Assert.Equal("connected", endpoint.State);
                 Assert.StartsWith("http://127.0.0.1:", endpoint.Url);
             }

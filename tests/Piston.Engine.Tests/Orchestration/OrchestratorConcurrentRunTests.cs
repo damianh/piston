@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using Piston.Engine.History;
 using Piston.Engine.Models;
 using Piston.Engine.Orchestration;
 using Piston.Engine.Scheduling;
@@ -77,6 +78,137 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             {
                 Assert.Equal(TestStatus.Passed, Assert.Single(results, test => test.FullyQualifiedName == "B.Tests.Other").Status);
             }
+        }
+        finally
+        {
+            strategy.ReleaseAll();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, true)]
+    public async Task Late_filtered_startup_outcome_reconciles_newer_run_and_timeline(
+        bool historyEnabled, bool olderPasses, bool clearDuringStartup)
+    {
+        var (solution, projectA, projectB, impact) = CreateSolution();
+        var state = new PistonState();
+        var strategy = new GatedStrategy(projectA, projectB,
+            primaryOutcome: olderPasses ? TestStatus.Passed : TestStatus.Failed,
+            selectedOutcome: olderPasses ? TestStatus.Failed : TestStatus.Passed);
+        var build = new CountingBuildService();
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 1));
+        var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
+        using var history = historyEnabled ? RunHistoryStore.Open(_root + "-history", solution) : null;
+        await using var orchestrator = new PistonOrchestrator(
+            new StubFileWatcherService(), new ScheduledBuildService(build, scheduler, workspace),
+            new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
+            impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+        orchestrator.RunHistory = history;
+
+        try
+        {
+            await orchestrator.StartAsync(solution);
+            await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
+            var startupId = state.CurrentRun!.RunId;
+            var startup = orchestrator.AwaitRunAsync(startupId, _ct);
+            if (clearDuringStartup)
+            {
+                orchestrator.ClearResults(_root);
+            }
+
+            var selected = orchestrator.RunSelectedAsync(new TestSelection(
+                [TestProjectNames.ProjectId(_root, projectB)], ["B.Tests.Test1"]));
+            await strategy.SelectedStarted.Task.WaitAsync(Timeout, _ct);
+            _ = strategy.ReleaseSelected.TrySetResult();
+            var newer = await selected.WaitAsync(Timeout, _ct);
+            Assert.True(newer.NoEarlierResults);
+
+            _ = strategy.ReleasePrimary.TrySetResult();
+            var older = Assert.IsType<TestRunRecord>(await startup.WaitAsync(Timeout, _ct));
+            Assert.True(older.NoEarlierResults);
+            Assert.Empty(older.NewlyFailingTests);
+            Assert.Empty(older.FixedTests);
+
+            var retainedNewer = Assert.Single(state.RecentRuns, run => run.RunId == newer.RunId);
+            var timelineNewer = Assert.Single(state.SessionTimeline, entry => entry.RunId == newer.RunId);
+            var expectedTest = new TestOutcomeReference("B.Tests", "B.Tests.Test1")
+            {
+                ProjectId = TestProjectNames.ProjectId(_root, projectB),
+            };
+            Assert.False(retainedNewer.NoEarlierResults);
+            Assert.Equal(olderPasses ? [expectedTest] : [], retainedNewer.NewlyFailingTests);
+            Assert.Equal(olderPasses ? [] : [expectedTest], retainedNewer.FixedTests);
+            Assert.False(timelineNewer.NoEarlierResults);
+            Assert.Equal(retainedNewer.NewlyFailingTests, timelineNewer.NewlyFailingTests);
+            Assert.Equal(retainedNewer.FixedTests, timelineNewer.FixedTests);
+
+            if (historyEnabled && olderPasses)
+            {
+                Assert.Equal(FailureKind.Unknown, Assert.Single(newer.FailureClassifications).Kind);
+                Assert.Equal(FailureKind.Flaky, Assert.Single(retainedNewer.FailureClassifications).Kind);
+                Assert.Equal(retainedNewer.FailureClassifications, timelineNewer.FailureClassifications);
+                Assert.Equal(FailureKind.Flaky, Assert.Single(history!.GetLatestFailures()).Kind);
+            }
+            else
+            {
+                Assert.Empty(retainedNewer.FailureClassifications);
+                Assert.Empty(timelineNewer.FailureClassifications);
+                if (historyEnabled)
+                {
+                    Assert.DoesNotContain(history!.GetLatestFailures(), result => result.Test == "B.Tests.Test1");
+                }
+            }
+        }
+        finally
+        {
+            strategy.ReleaseAll();
+        }
+    }
+
+    [Fact]
+    public async Task Late_history_reclassification_crosses_cleared_result_generations()
+    {
+        var (solution, projectA, projectB, impact) = CreateSolution();
+        var state = new PistonState();
+        var strategy = new GatedStrategy(projectA, projectB,
+            primaryOutcome: TestStatus.Passed, selectedOutcome: TestStatus.Failed);
+        var build = new CountingBuildService();
+        await using var scheduler = new EngineScheduler(new SchedulerOptions(workers: 1, expressSlots: 1));
+        var workspace = new InPlaceWorkspace(new WorkspaceId(_root), _root, solution, _root, 0);
+        using var history = RunHistoryStore.Open(_root + "-history", solution);
+        await using var orchestrator = new PistonOrchestrator(
+            new StubFileWatcherService(), new ScheduledBuildService(build, scheduler, workspace),
+            new ScheduledTestRunnerService(strategy, scheduler, workspace, resources: null),
+            impact, state, null, null, false, NullActivityEventSink.Instance, scheduler, workspace);
+        orchestrator.RunHistory = history;
+
+        try
+        {
+            await orchestrator.StartAsync(solution);
+            await strategy.PrimaryStarted.Task.WaitAsync(Timeout, _ct);
+            var startup = orchestrator.AwaitRunAsync(state.CurrentRun!.RunId, _ct);
+            var selected = orchestrator.RunSelectedAsync(new TestSelection(
+                [TestProjectNames.ProjectId(_root, projectB)], ["B.Tests.Test1"]));
+            await strategy.SelectedStarted.Task.WaitAsync(Timeout, _ct);
+            _ = strategy.ReleaseSelected.TrySetResult();
+            var newer = await selected.WaitAsync(Timeout, _ct);
+            Assert.Equal(FailureKind.Unknown, Assert.Single(newer.FailureClassifications).Kind);
+
+            orchestrator.ClearResults(_root);
+            _ = strategy.ReleasePrimary.TrySetResult();
+            _ = await startup.WaitAsync(Timeout, _ct);
+
+            var retained = Assert.Single(state.RecentRuns, run => run.RunId == newer.RunId);
+            var timeline = Assert.Single(state.SessionTimeline, entry => entry.RunId == newer.RunId);
+            Assert.True(retained.NoEarlierResults);
+            Assert.Equal(FailureKind.Flaky, Assert.Single(retained.FailureClassifications).Kind);
+            Assert.Equal(retained.FailureClassifications, timeline.FailureClassifications);
+            Assert.Equal(FailureKind.Flaky, Assert.Single(history.GetLatestFailures()).Kind);
         }
         finally
         {
@@ -1519,7 +1651,9 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
 
     private sealed class GatedStrategy(
         string projectA, string projectB, bool wholeProjectSelection = false, bool reportAfterCancellation = false,
-        int gatedPrimaryCall = 1, bool gateFilteredPrimary = false, int gatedProjectBCall = 1)
+        int gatedPrimaryCall = 1, bool gateFilteredPrimary = false, int gatedProjectBCall = 1,
+        string? gatedPrimaryProject = null, TestStatus primaryOutcome = TestStatus.Passed,
+        TestStatus selectedOutcome = TestStatus.Failed)
         : ITestExecutionStrategy
     {
         private int _primaryCalls;
@@ -1542,7 +1676,7 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
         {
             var selected = request.ProjectPath == projectB
                 && (request.Filter is not null || wholeProjectSelection && Interlocked.Increment(ref _projectBCalls) == gatedProjectBCall);
-            var primary = request.ProjectPath == projectA && (request.Filter is null || gateFilteredPrimary)
+            var primary = request.ProjectPath == (gatedPrimaryProject ?? projectA) && (request.Filter is null || gateFilteredPrimary)
                 && Interlocked.Increment(ref _primaryCalls) == gatedPrimaryCall;
             var name = Path.GetFileNameWithoutExtension(request.ProjectPath);
             var running = Result($"{name}.Test1", TestStatus.Running);
@@ -1573,7 +1707,7 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
 
             var tests = new List<TestResult>
             {
-                Result($"{name}.Test1", selected ? TestStatus.Failed : TestStatus.Passed),
+                Result($"{name}.Test1", selected ? selectedOutcome : primaryOutcome),
             };
             if (request.ProjectPath == projectB && !selected)
             {

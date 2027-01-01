@@ -287,7 +287,7 @@ async Task SmokeMcpAsync(string? command = null, string[]? arguments = null,
         _ = await client.ListToolsAsync(cancellationToken: timeout.Token);
         phase = "verify";
         LogSmokePhase("DONE: list tools; START: verify");
-        var result = await client.CallToolAsync("verify", cancellationToken: timeout.Token);
+        var result = await CallMcpAfterStartupAsync(client, "verify", timeout.Token);
         phase = "shutdown";
         LogSmokePhase("DONE: verify; START: MCP shutdown");
         text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(c => c.Text));
@@ -319,6 +319,20 @@ async Task SmokeMcpAsync(string? command = null, string[]? arguments = null,
     }
 
     Console.WriteLine("MCP smoke test passed.");
+}
+
+static async Task<CallToolResult> CallMcpAfterStartupAsync(McpClient client, string tool, CancellationToken ct)
+{
+    while (true)
+    {
+        var result = await client.CallToolAsync(tool, cancellationToken: ct);
+        if (result.IsError != true || !result.Content.OfType<TextContentBlock>()
+            .Any(c => c.Text.Contains("Piston is starting. Retry this tool shortly.", StringComparison.Ordinal)))
+        {
+            return result;
+        }
+        await Task.Delay(100, ct);
+    }
 }
 
 static void LogSmokePhase(string message) => Console.WriteLine($"[{DateTime.UtcNow:O}] {message}");
@@ -469,7 +483,7 @@ async Task SmokeDistributionAsync()
                 _ = await client.ListToolsAsync(cancellationToken: timeout.Token);
                 phase = "baseline verify";
                 LogSmokePhase("DONE: list tools; START: baseline verify");
-                var baseline = await client.CallToolAsync("verify", cancellationToken: timeout.Token);
+                var baseline = await CallMcpAfterStartupAsync(client, "verify", timeout.Token);
                 LogSmokePhase("DONE: baseline verify");
                 var baselineText = string.Join('\n', baseline.Content.OfType<TextContentBlock>().Select(c => c.Text));
                 if (baseline.IsError == true || !baselineText.Contains("Verdict: TestsFailed", StringComparison.Ordinal)

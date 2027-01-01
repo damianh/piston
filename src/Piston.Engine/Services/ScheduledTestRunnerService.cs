@@ -30,6 +30,7 @@ internal sealed class ScheduledTestRunnerService(
     private readonly Lock _discoveryLock = new();
     private readonly Dictionary<DiscoveryKey, SharedDiscovery> _discoveries = [];
     private readonly SharedTestCoordinator _sharedTests = new(strategy, scheduler, workspace, resources);
+    internal Action<WorkOrigin, ProjectTestResult>? ProjectCompleted { get; set; }
 
     internal bool CoordinatesOutputs(EngineScheduler otherScheduler, IWorkspace otherWorkspace) =>
         ReferenceEquals(scheduler, otherScheduler)
@@ -84,6 +85,18 @@ internal sealed class ScheduledTestRunnerService(
         string solutionPath, IReadOnlyList<string>? testProjectPaths, string? filter, bool collectCoverage,
         TestRunCallbacks callbacks, CancellationToken ct)
     {
+        if (ProjectCompleted is { } observer)
+        {
+            var original = callbacks.OnProjectCompleted;
+            callbacks = callbacks with
+            {
+                OnProjectCompleted = result =>
+                {
+                    original?.Invoke(result);
+                    observer(callbacks.Origin, result);
+                },
+            };
+        }
         var targets = testProjectPaths is { Count: > 0 } ? testProjectPaths : [solutionPath];
         var scheduled = targets.Select((target, index) => (target, index))
             .OrderByDescending(item => callbacks.FailedProjects?.Contains(item.target) == true);
@@ -94,6 +107,7 @@ internal sealed class ScheduledTestRunnerService(
         {
             completed = await Task.WhenAll(tasks).ConfigureAwait(false);
         }
+
         catch
         {
             RunnerTemporaryDirectories.CleanUp(tasks

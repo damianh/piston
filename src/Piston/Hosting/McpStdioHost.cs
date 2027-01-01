@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,23 +30,23 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
     private ProtocolRouter? _router;
     private readonly CancellationTokenSource _dashboardLifetime = new();
     private Task _routerTask = Task.CompletedTask;
-    private McpCallTracker? _callTracker;
 
-    public EngineAvailability Availability { get; } = new();
+    public EngineAvailability Availability { get; } = new(starting: true);
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
+        var startupTime = Stopwatch.StartNew();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        PistonEngine? engine = null;
-        WorktreePresenceMonitor? monitor = null;
+        var transportStopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var startupCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        void RequestShutdown()
+        {
+            Availability.SetStopped();
+            _ = shutdown.TrySetResult();
+        }
+
         try
         {
-            engine = await StartEngineAsync().ConfigureAwait(false);
-            if (engine is not null)
-            {
-                monitor = StartPresenceMonitor(engine, shutdown);
-            }
-
             var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
             {
                 ContentRootPath = AppContext.BaseDirectory,
@@ -54,108 +55,133 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
             _ = builder.Logging
                 .AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace)
                 .SetMinimumLevel(LogLevel.Warning);
-            _ = builder.Services.AddSingleton<IEngine>(engine ?? (IEngine)new UnavailableEngine());
-            _ = builder.Services.AddPistonMcpTools(_callTracker, availability: Availability)
+            _ = builder.Services.AddPistonMcpTools(availability: Availability)
                 .WithStreamServerTransport(
                     options.Input ?? Console.OpenStandardInput(),
                     options.Output ?? Console.OpenStandardOutput());
 
             using var host = builder.Build();
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
-            using var stoppingRegistration = lifetime.ApplicationStopping.Register(() => shutdown.TrySetResult());
-            using var cancelRegistration = ct.Register(() => shutdown.TrySetResult());
+            using var stoppingRegistration = lifetime.ApplicationStopping.Register(RequestShutdown);
+            using var cancelRegistration = ct.Register(RequestShutdown);
             using var parentWatchCts = new CancellationTokenSource();
             var parentWatch = options.MonitorParentProcess
                 ? WatchParentAsync(shutdown, parentWatchCts.Token)
                 : Task.CompletedTask;
 
             await host.StartAsync(CancellationToken.None).ConfigureAwait(false);
-            _log("[piston] MCP server listening on stdio.");
-
-            await shutdown.Task.ConfigureAwait(false);
-            _log("[piston] Shutting down.");
-            Availability.SetStopped();
-            await parentWatchCts.CancelAsync().ConfigureAwait(false);
-            await parentWatch.ConfigureAwait(false);
-
-            using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            _log($"[piston] MCP server listening on stdio. ({startupTime.ElapsedMilliseconds} ms)");
+            // Start on a worker even when discovery or engine startup has synchronous work before its first await.
+            var engineTask = Task.Run(() => RunEngineAsync(shutdown, transportStopped.Task, startupTime, startupCancellation.Token));
             try
             {
-                await host.StopAsync(stopCts.Token).ConfigureAwait(false);
+                await shutdown.Task.ConfigureAwait(false);
+                _log("[piston] Shutting down.");
+                Availability.SetStopped();
+                await startupCancellation.CancelAsync().ConfigureAwait(false);
+                await parentWatchCts.CancelAsync().ConfigureAwait(false);
+                await parentWatch.ConfigureAwait(false);
+
+                using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    await host.StopAsync(stopCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stopCts.IsCancellationRequested)
+                {
+                    _log("[piston] MCP transport did not stop within 5s.");
+                }
             }
-            catch (OperationCanceledException)
+            finally
             {
-                _log("[piston] MCP transport did not stop within 5s.");
+                Availability.SetStopped();
+                _ = transportStopped.TrySetResult();
+                await startupCancellation.CancelAsync().ConfigureAwait(false);
+                await engineTask.ConfigureAwait(false);
             }
         }
         finally
         {
-            monitor?.Dispose();
-            await StopDashboardAsync(engine).ConfigureAwait(false);
             _dashboardLifetime.Dispose();
-            if (engine is not null)
-            {
-                // Cancels runs (killing build/test process trees), drains them, then releases ownership.
-                engine.Stop();
-                await engine.DisposeAsync().ConfigureAwait(false);
-            }
         }
 
         _log("[piston] Stopped.");
         return 0;
     }
 
-    private async Task<PistonEngine?> StartEngineAsync()
+    private async Task RunEngineAsync(
+        TaskCompletionSource shutdown, Task transportStopped, Stopwatch startupTime, CancellationToken ct)
     {
-        if (options.StartupError is { } startupError)
-        {
-            Availability.SetFaulted(startupError);
-            _log($"[piston] {Availability.Reason}");
-            return null;
-        }
-
-        var solutionPath = options.SolutionPath
-            ?? throw new InvalidOperationException("SolutionPath is required without a StartupError.");
-        var engineOptions = options.EngineOptions
-            ?? throw new InvalidOperationException("EngineOptions is required without a StartupError.");
-
         PistonEngine? engine = null;
+        WorktreePresenceMonitor? monitor = null;
         try
         {
+            ct.ThrowIfCancellationRequested();
+            var (solutionPath, engineOptions) = await options.ResolveEngine(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            _log($"[piston] Starting engine for: {solutionPath} (solution resolved at {startupTime.ElapsedMilliseconds} ms)");
+            ct.ThrowIfCancellationRequested();
             var activity = new ActivityEventSinkProxy();
-            engine = new PistonEngine(engineOptions, activity);
-            _log($"[piston] Starting engine for: {solutionPath}");
-            var startingEngine = engine;
-            await engine.StartAsync(solutionPath, () => StartDashboardAsync(startingEngine, activity))
-                .ConfigureAwait(false);
-            return engine;
+            var startingEngine = new PistonEngine(engineOptions, activity);
+            engine = startingEngine;
+            McpCallTracker? callTracker = null;
+            await engine.StartAsync(solutionPath, async () =>
+            {
+                ct.ThrowIfCancellationRequested();
+                _log($"[piston] Worktree ownership acquired. ({startupTime.ElapsedMilliseconds} ms)");
+                callTracker = await StartDashboardAsync(startingEngine, solutionPath, activity, ct).ConfigureAwait(false);
+                _log($"[piston] Dashboard ready. ({startupTime.ElapsedMilliseconds} ms)");
+                ct.ThrowIfCancellationRequested();
+            }).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            monitor = StartPresenceMonitor(engine, solutionPath, shutdown);
+            if (Availability.TrySetReady(engine, callTracker ?? throw new InvalidOperationException("The dashboard did not start.")))
+            {
+                _log($"[piston] Engine ready. ({startupTime.ElapsedMilliseconds} ms)");
+            }
+            await transportStopped.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
         }
         catch (WorktreeOwnershipConflictException ex)
         {
             Availability.SetOwnedElsewhere(ex.Worktree, ex.Owner);
+            _log($"[piston] {Availability.Reason} ({startupTime.ElapsedMilliseconds} ms)");
         }
         catch (Exception ex)
         {
-            Availability.SetFaulted($"{ex.GetType().Name}: {ex.Message}");
+            Availability.SetFaulted(engine is null && ex is InvalidOperationException
+                ? ex.Message : $"{ex.GetType().Name}: {ex.Message}");
+            _log($"[piston] {Availability.Reason} ({startupTime.ElapsedMilliseconds} ms)");
         }
-
-        _log($"[piston] {Availability.Reason}");
-        if (engine is not null)
+        finally
         {
-            await StopDashboardAsync(engine).ConfigureAwait(false);
-            await engine.DisposeAsync().ConfigureAwait(false);
+            monitor?.Dispose();
+            try
+            {
+                await StopDashboardAsync(engine).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (engine is not null)
+                {
+                    engine.Stop();
+                    await engine.DisposeAsync().ConfigureAwait(false);
+                }
+            }
         }
-        return null;
     }
 
-    private async Task StartDashboardAsync(PistonEngine engine, ActivityEventSinkProxy activity)
+    private async Task<McpCallTracker> StartDashboardAsync(
+        PistonEngine engine, string solutionPath, ActivityEventSinkProxy activity, CancellationToken ct)
     {
         _router = new ProtocolRouter(engine);
         _router.SetMachineOverviewProvider(
-            ct => MachineExecutionOverviewReader.ReadAsync(engine.ExecutionCoordinationDirectory, ct));
+            token => MachineExecutionOverviewReader.ReadAsync(engine.ExecutionCoordinationDirectory, token));
         activity.SetSink(_router);
-        _callTracker = new McpCallTracker(_router.Emit, options.SolutionPath!);
-        _router.SetMcpCallTracker(_callTracker);
+        var callTracker = new McpCallTracker(_router.Emit, solutionPath);
+        _router.SetMcpCallTracker(callTracker);
         try
         {
             if (UserSettingsStore.ResolveDefaultPath() is { } path)
@@ -173,9 +199,10 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
         }
         _routerTask = _router.RunAsync(_dashboardLifetime.Token);
         _dashboard = new DashboardHost();
-        await _dashboard.StartAsync(_router, "http://127.0.0.1:0", () => engine.OwnerInfo, _dashboardLifetime.Token).ConfigureAwait(false);
+        await _dashboard.StartAsync(_router, "http://127.0.0.1:0", () => engine.OwnerInfo, ct).ConfigureAwait(false);
         engine.PublishDashboardUrl(_dashboard.Url);
         _log($"[piston] Dashboard: {_dashboard.Url}");
+        return callTracker;
     }
 
     private async Task StopDashboardAsync(PistonEngine? engine)
@@ -206,9 +233,8 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
         }
     }
 
-    private WorktreePresenceMonitor StartPresenceMonitor(PistonEngine engine, TaskCompletionSource shutdown)
+    private WorktreePresenceMonitor StartPresenceMonitor(PistonEngine engine, string solutionPath, TaskCompletionSource shutdown)
     {
-        var solutionPath = options.SolutionPath!;
         var worktreeRoot = WorktreeIdentity.FromSolutionPath(solutionPath).RootPath;
         var monitor = new WorktreePresenceMonitor(solutionPath, worktreeRoot, root =>
         {
@@ -259,19 +285,4 @@ public sealed class McpStdioHost(McpStdioHostOptions options)
     [DllImport("libc", EntryPoint = "getppid")]
     private static extern int GetParentProcessId();
 
-    /// <summary>Resolves for DI when no engine runs; tools never reach it because the availability gate fails first.</summary>
-    private sealed class UnavailableEngine : IEngine
-    {
-        public PistonState State { get; } = new();
-
-        public Task StartAsync(string solutionPath) => throw Unavailable();
-        public Task ForceRunAsync() => throw Unavailable();
-        public void Stop() { }
-        public void SetFilter(string? filter) => throw Unavailable();
-        public void ClearResults() => throw Unavailable();
-        public Task ResetAsync() => throw Unavailable();
-        public void Dispose() { }
-
-        private static InvalidOperationException Unavailable() => new("No Piston engine is running in this process.");
-    }
 }

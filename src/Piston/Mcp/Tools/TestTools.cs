@@ -15,8 +15,10 @@ using Piston.Engine.Services;
 namespace Piston.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineAvailability? availability = null)
+public sealed class TestTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
 {
+    private IEngine Engine => engine ?? availability!.Runtime.Engine;
+    private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
     public const string RunTestsTool = "run_tests";
     public const string VerifyTool = "verify";
     public const string GetTestResultsTool = "get_test_results";
@@ -45,9 +47,9 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
             var timeout = TimeSpan.FromMinutes(10);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(timeout);
-            var run = await engine.RequestRunAsync().WaitAsync(cts.Token).ConfigureAwait(false);
+            var run = await Engine.RequestRunAsync().WaitAsync(cts.Token).ConfigureAwait(false);
 
-            var state = engine.State;
+            var state = Engine.State;
             result = $"Solution: {solution}" + Environment.NewLine +
                      $"Phase: {state.Phase}, " +
                      $"Passed: {state.TotalPassed}, Failed: {state.TotalFailed}, Skipped: {state.TotalSkipped}, " +
@@ -67,7 +69,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         finally
         {
             sw.Stop();
-            recorder.Record(RunTestsTool, null, succeeded ? result! : null, sw.Elapsed.TotalMilliseconds, succeeded);
+            Recorder.Record(RunTestsTool, null, succeeded ? result! : null, sw.Elapsed.TotalMilliseconds, succeeded);
         }
 
         return result;
@@ -95,7 +97,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         try
         {
             var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600));
-            var verification = await engine.VerifyAsync(timeout, ct).ConfigureAwait(false);
+            var verification = await Engine.VerifyAsync(timeout, ct).ConfigureAwait(false);
             var result = VerificationReport.Format(verification, solution);
             logSummary = $"Verdict: {verification.Verdict}; source: {verification.Source}; attempts: {verification.Attempts}";
             succeeded = true;
@@ -104,7 +106,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         finally
         {
             sw.Stop();
-            recorder.Record(VerifyTool, timeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Recorder.Record(VerifyTool, timeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 logSummary, sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
@@ -115,7 +117,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
     {
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
-        var state = engine.State;
+        var state = Engine.State;
         var sb = new StringBuilder();
         _ = sb.AppendLine($"Solution: {state.SolutionPath ?? "(unknown)"}");
         _ = sb.AppendLine($"Phase: {state.Phase}");
@@ -183,7 +185,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
 
         var result = sb.ToString();
         sw.Stop();
-        recorder.Record(GetTestResultsTool, null, $"{state.TotalPassed} passed, {state.TotalFailed} failed", sw.Elapsed.TotalMilliseconds, true);
+        Recorder.Record(GetTestResultsTool, null, $"{state.TotalPassed} passed, {state.TotalFailed} failed", sw.Elapsed.TotalMilliseconds, true);
         return result;
     }
 
@@ -199,7 +201,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
     {
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
-        var state = engine.State;
+        var state = Engine.State;
         var key = runId?.Trim() ?? "";
         var run = key switch
         {
@@ -217,13 +219,13 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
                 _ => $"Test run '{key}' was not found; only the {PistonState.MaxRecentRuns} most recent runs are retained in memory.",
             };
             sw.Stop();
-            recorder.Record(GetTestRunTool, runId, message, sw.Elapsed.TotalMilliseconds, false);
+            Recorder.Record(GetTestRunTool, runId, message, sw.Elapsed.TotalMilliseconds, false);
             throw new McpException(message);
         }
 
         var result = TestRunJson.Serialize(run);
         sw.Stop();
-        recorder.Record(GetTestRunTool, runId, $"{run.RunId} {run.Status}", sw.Elapsed.TotalMilliseconds, true);
+        Recorder.Record(GetTestRunTool, runId, $"{run.RunId} {run.Status}", sw.Elapsed.TotalMilliseconds, true);
         return result;
     }
 
@@ -247,7 +249,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         }
 
         var key = runId?.Trim() ?? "";
-        var state = engine.State;
+        var state = Engine.State;
         IReadOnlyList<TestRunRecord> candidates = key switch
         {
             "active" => state.CurrentRun is { } active ? [active] : [],
@@ -266,7 +268,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
             var message = key.Length == 0 || key == "latest"
                 ? $"No retained result was found for '{query}'."
                 : $"Test '{query}' was not found in run '{key}'.";
-            recorder.Record(GetTestResultTool, query, message, sw.Elapsed.TotalMilliseconds, false);
+            Recorder.Record(GetTestResultTool, query, message, sw.Elapsed.TotalMilliseconds, false);
             throw new McpException(message);
         }
 
@@ -330,7 +332,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         };
         var resultText = response.ToJsonString();
         sw.Stop();
-        recorder.Record(GetTestResultTool, query, $"{selectedRun.RunId}: {matches.Count} match(es)", sw.Elapsed.TotalMilliseconds, true);
+        Recorder.Record(GetTestResultTool, query, $"{selectedRun.RunId}: {matches.Count} match(es)", sw.Elapsed.TotalMilliseconds, true);
         return resultText;
     }
 
@@ -348,7 +350,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
         var key = test?.Trim() ?? "";
-        var histories = key.Length == 0 ? engine.GetFlakyTests() : engine.GetTestHistory(key, string.IsNullOrWhiteSpace(projectId) ? null : projectId.Trim());
+        var histories = key.Length == 0 ? Engine.GetFlakyTests() : Engine.GetTestHistory(key, string.IsNullOrWhiteSpace(projectId) ? null : projectId.Trim());
         string result;
         if (histories is null)
         {
@@ -386,7 +388,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         }
 
         sw.Stop();
-        recorder.Record(GetTestHistoryTool, key, histories is null ? "history off" : $"{histories.Count} test(s)", sw.Elapsed.TotalMilliseconds, histories is not null);
+        Recorder.Record(GetTestHistoryTool, key, histories is null ? "history off" : $"{histories.Count} test(s)", sw.Elapsed.TotalMilliseconds, histories is not null);
         return result;
     }
 
@@ -395,7 +397,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
     private string GuardSolution(string? expectedSolution)
     {
         availability?.ThrowIfUnavailable();
-        var actual = engine.State.SolutionPath;
+        var actual = Engine.State.SolutionPath;
         if (!string.IsNullOrWhiteSpace(expectedSolution) && !SolutionMatches(actual, TryGetWorktreeRoot(actual), expectedSolution))
         {
             throw new McpException(
@@ -545,10 +547,10 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
         var effectiveFilter = string.IsNullOrEmpty(filter) ? null : filter;
-        engine.SetFilter(effectiveFilter);
+        Engine.SetFilter(effectiveFilter);
         var result = $"Filter set to: {effectiveFilter ?? "(none)"}";
         sw.Stop();
-        recorder.Record(SetTestFilterTool, filter, result, sw.Elapsed.TotalMilliseconds, true);
+        Recorder.Record(SetTestFilterTool, filter, result, sw.Elapsed.TotalMilliseconds, true);
         return result;
     }
 
@@ -557,10 +559,10 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
     {
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
-        engine.ClearResults();
+        Engine.ClearResults();
         const string Result = "Results cleared.";
         sw.Stop();
-        recorder.Record(ClearResultsTool, null, Result, sw.Elapsed.TotalMilliseconds, true);
+        Recorder.Record(ClearResultsTool, null, Result, sw.Elapsed.TotalMilliseconds, true);
         return Result;
     }
 
@@ -580,10 +582,10 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         {
             var projectPath = string.IsNullOrWhiteSpace(project)
                 ? null
-                : engine.State.SolutionPath is { } solution
+                : Engine.State.SolutionPath is { } solution
                     ? Path.GetFullPath(project, Path.GetDirectoryName(Path.GetFullPath(solution))!)
                     : Path.GetFullPath(project);
-            var stopped = engine.StopTest(projectPath);
+            var stopped = Engine.StopTest(projectPath);
             result = stopped.Stopped
                 ? $"Stopped {stopped.ProjectPath}{(stopped.TestName is { } test ? $" (running {test})" : "")}. " +
                   "Its result is published when the run completes."
@@ -596,7 +598,7 @@ public sealed class TestTools(IEngine engine, IMcpCallRecorder recorder, EngineA
         finally
         {
             sw.Stop();
-            recorder.Record(StopTestTool, project, result, sw.Elapsed.TotalMilliseconds, succeeded);
+            Recorder.Record(StopTestTool, project, result, sw.Elapsed.TotalMilliseconds, succeeded);
         }
     }
 }
