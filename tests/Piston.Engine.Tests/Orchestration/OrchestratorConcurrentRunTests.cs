@@ -1069,7 +1069,7 @@ public sealed class OrchestratorConcurrentRunTests : IDisposable
             watcher.TriggerChange(new FileChangeBatch([new FileChangeEvent(file, WatcherChangeTypes.Changed, now)], now));
         }
 
-        Task delayed = Task.CompletedTask;
+        var delayed = Task.CompletedTask;
         try
         {
             await orchestrator.StartAsync(solution);
