@@ -1,6 +1,8 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Piston.Engine.History;
 using Piston.Engine.Models;
 using Xunit;
@@ -113,6 +115,92 @@ public sealed class RunHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Late_older_run_does_not_replace_newer_test_history()
+    {
+        var older = Run("old", TestStatus.Failed, attempts: [TestStatus.Failed]);
+        var newer = Run("new", TestStatus.Passed);
+        using (var store = Open())
+        {
+            _ = store.Record(newer);
+        }
+
+        using (var store = Open())
+        {
+            _ = store.Record(older);
+            Assert.Empty(store.GetLatestFailures());
+            Assert.Equal([newer.RunId, older.RunId], store.GetRuns().Select(run => run.RunId));
+            Assert.Equal([older.RunId, older.RunId, newer.RunId],
+                Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+        }
+
+        using var reopened = Open();
+        Assert.Empty(reopened.GetLatestFailures());
+        Assert.Equal([newer.RunId, older.RunId], reopened.GetRuns().Select(run => run.RunId));
+        Assert.Equal([older.RunId, older.RunId, newer.RunId],
+            Assert.Single(reopened.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+        Assert.NotNull(reopened.GetRun(older.RunId));
+        Assert.NotNull(reopened.GetRun(newer.RunId));
+    }
+
+    [Fact]
+    public void Late_older_pass_preserves_newer_failure_and_its_classification()
+    {
+        var older = Run("old", TestStatus.Passed);
+        var newer = Run("new", TestStatus.Failed);
+        using var store = Open();
+        var initiallyUnknown = Assert.Single(store.Record(newer));
+        _ = store.Record(older);
+
+        Assert.Equal(FailureKind.Unknown, initiallyUnknown.Kind);
+        Assert.Equal(FailureKind.New, Assert.Single(store.GetFailureClassifications(newer.RunId)).Kind);
+        Assert.Equal(FailureKind.New, Assert.Single(store.GetLatestFailures()).Kind);
+        Assert.Equal([older.RunId, newer.RunId],
+            Assert.Single(store.GetTestHistory(Test)).Runs.Select(entry => entry.RunId));
+    }
+
+    [Fact]
+    public void Reopening_repairs_completion_order_from_existing_entry_metadata()
+    {
+        var older = Run("old", TestStatus.Failed);
+        var newer = Run("new", TestStatus.Passed);
+        using (var store = Open())
+        {
+            _ = store.Record(newer);
+            _ = store.Record(older);
+        }
+
+        var path = HistoryLocation.Resolve(BaseDirectory, _solution).FilePath;
+        var model = JsonNode.Parse(File.ReadAllText(path))!;
+        var runs = model["Runs"]!.AsArray();
+        var old = runs[0]!.DeepClone();
+        var recent = runs[1]!.DeepClone();
+        runs.Clear();
+        runs.Add(recent);
+        runs.Add(old);
+        foreach (var run in runs)
+        {
+            _ = run!.AsObject().Remove("EngineInstanceId");
+            _ = run.AsObject().Remove("Sequence");
+        }
+        File.WriteAllText(path, model.ToJsonString());
+
+        using var reopened = Open();
+        Assert.Equal([newer.RunId, older.RunId], reopened.GetRuns().Select(run => run.RunId));
+    }
+
+    [Fact]
+    public void History_entry_equality_does_not_depend_on_internal_ordering_metadata()
+    {
+        using var store = Open();
+        _ = store.Record(Run("source", TestStatus.Passed));
+        var entry = Assert.Single(Assert.Single(store.GetTestHistory(Test)).Runs);
+        var roundTrip = JsonSerializer.Deserialize<TestHistoryEntry>(JsonSerializer.Serialize(entry));
+
+        Assert.Equal(entry, roundTrip);
+        Assert.Equal(entry.GetHashCode(), roundTrip!.GetHashCode());
+    }
+
+    [Fact]
     public void Recording_a_run_twice_is_a_no_op()
     {
         using var store = Open();
@@ -165,6 +253,79 @@ public sealed class RunHistoryStoreTests : IDisposable
         var runs = store.GetRuns();
         Assert.Equal(RunHistoryStore.MaxStoredRuns, runs.Count);
         Assert.Equal($"run-{_sequence}", runs[0].RunId);
+    }
+
+    [Fact]
+    public void Reclassification_reports_unknown_when_per_test_history_was_evicted()
+    {
+        using var store = Open();
+        var firstFailed = Run("s1", TestStatus.Failed);
+        _ = store.Record(firstFailed);
+        for (var i = 0; i < RunHistoryStore.MaxEntriesPerTest; i++)
+        {
+            _ = store.Record(Run($"s{i + 2}", TestStatus.Passed));
+        }
+
+        Assert.NotNull(store.GetRun(firstFailed.RunId));
+        var classification = Assert.Single(store.GetFailureClassifications(firstFailed.RunId));
+        Assert.Equal(FailureKind.Unknown, classification.Kind);
+        Assert.Contains("evicted", classification.Evidence, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(RunHistoryStore.MaxEntriesPerTest - 1)]
+    [InlineData(RunHistoryStore.MaxEntriesPerTest)]
+    public void Reclassification_recovers_retry_evidence_after_history_eviction(int laterRuns)
+    {
+        using var store = Open();
+        var retried = Run("original", TestStatus.Passed, attempts: [TestStatus.Failed], freshness: ResultFreshness.Stale);
+        _ = store.Record(retried);
+        for (var i = 0; i < laterRuns; i++)
+        {
+            _ = store.Record(Run($"later-{i}", TestStatus.Passed));
+        }
+
+        var classification = Assert.Single(store.GetFailureClassifications(retried.RunId));
+        Assert.Equal(FailureKind.Flaky, classification.Kind);
+        Assert.NotNull(classification.Flakiness);
+    }
+
+    [Fact]
+    public void Late_older_run_does_not_evict_a_newer_run()
+    {
+        var older = Run("old", TestStatus.Failed);
+        using (var store = Open())
+        {
+            for (var i = 0; i < RunHistoryStore.MaxStoredRuns; i++)
+            {
+                _ = store.Record(Run($"s{i}", TestStatus.Passed));
+            }
+        }
+
+        using (var store = Open())
+        {
+            _ = store.Record(older);
+            Assert.Null(store.GetRun(older.RunId));
+            Assert.Equal(RunHistoryStore.MaxStoredRuns, store.GetRuns().Count);
+            Assert.Equal($"run-{_sequence}", store.GetRuns()[0].RunId);
+        }
+
+        using var reopened = Open();
+        Assert.Null(reopened.GetRun(older.RunId));
+        Assert.Equal(RunHistoryStore.MaxStoredRuns, reopened.GetRuns().Count);
+        Assert.Equal($"run-{_sequence}", reopened.GetRuns()[0].RunId);
+    }
+
+    [Fact]
+    public void Sequence_numbers_from_different_engines_are_not_compared()
+    {
+        using var store = Open();
+        var first = Run("first", TestStatus.Passed);
+        var second = Run("second", TestStatus.Failed) with { EngineInstanceId = "other", Sequence = 0 };
+        _ = store.Record(first);
+        _ = store.Record(second);
+
+        Assert.Equal([second.RunId, first.RunId], store.GetRuns().Select(run => run.RunId));
     }
 
     [Fact]

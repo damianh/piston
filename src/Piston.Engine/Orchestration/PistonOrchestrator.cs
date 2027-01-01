@@ -47,6 +47,8 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
     private TaskCompletionSource? _resetGraphReady;
     private QueuedResetRun? _queuedResetRun;
     private long _resetGeneration;
+    private long _resultsGeneration;
+    private IReadOnlyList<TestSuite> _restoredBaseline = [];
     private Task _resetSelectionTail = Task.CompletedTask;
     private readonly List<(TestSelection Selection, Task<TestRunRecord> Result, WorkTicket? Ticket)> _resetSelections = [];
     private readonly HashSet<WorkId> _scheduledDemand = [];
@@ -1529,6 +1531,8 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
 
                 lock (_runRecordsLock)
                 {
+                    _ = Interlocked.Increment(ref _resultsGeneration);
+                    _restoredBaseline = [];
                     if (ResultsStore is { } savedResultsStore)
                     {
                         savedResultsStore.Clear();
@@ -1605,6 +1609,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
             var freshnessReason =
                 $"Restored from the previous Piston session (saved {saved.SavedAt:O}); not re-verified since restart.";
             var suites = saved.TestSuites.Select(s => s with { Restored = true }).ToList();
+            _restoredBaseline = suites;
             var lastRun = saved.LastRun is null
                 ? null
                 : saved.LastRun with
@@ -3603,7 +3608,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 RememberPublishedResults(suites, projectResults, solutionDir, ctx.Run,
                     string.IsNullOrWhiteSpace(effectiveFilter));
                 var verified = snapshot.LastFileChangeTime is { } changeTime
-                    ? newSuites.Where(s => s.Timestamp >= changeTime).SelectMany(s => s.Tests).Count()
+                    ? suites.Where(s => !s.Restored && s.Timestamp >= changeTime).SelectMany(s => s.Tests).Count()
                     : suites.Where(s => !s.Restored).SelectMany(s => s.Tests).Count();
                 var statuses = new Dictionary<string, ProjectRunStatus>(snapshot.ProjectStatuses, StringComparer.Ordinal);
                 foreach (var (project, status) in ctx.InterruptedWork)
@@ -3737,7 +3742,8 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 _startupProjectsPending = false;
                 _unfinishedStartupProjects = null;
                 _startupRunPending = false;
-                if (HasQueuedStartupLocked() && !ReferenceEquals(_queuedStartup!.Started, ctx.Cts))
+                if (HasQueuedStartupLocked()
+                    && (_queuedStartup!.Started is not { } started || !_pipelineTokens.Contains(started)))
                 {
                     _queuedStartup!.CoveredBy = finished;
                     _scheduler!.CancelIfActive(_queuedStartup.Ticket.Id, "The startup scope was covered by another run.");
@@ -4013,6 +4019,7 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
     private TestRunRecord CreateRunRecord(TestRunTrigger trigger, long? resetGeneration = null) => new()
     {
         ResetGeneration = resetGeneration ?? Interlocked.Read(ref _resetGeneration),
+        ResultsGeneration = Interlocked.Read(ref _resultsGeneration),
         RunId = Guid.NewGuid().ToString("N"),
         SolutionPath = _state.SolutionPath,
         EngineInstanceId = _engineInstanceId,
@@ -4136,12 +4143,20 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 return finished;
             }
 
+            if (finalUpdate is not null)
+            {
+                finished = finished with { ResultsGeneration = _resultsGeneration };
+            }
+
             var inRunHistory = false;
-            if (RunHistory is { } history)
+            var historyRecorded = false;
+            var history = RunHistory;
+            if (history is not null)
             {
                 try
                 {
                     var failures = history.Record(finished);
+                    historyRecorded = finished.Tests.Any(test => test.Status is TestStatus.Passed or TestStatus.Failed or TestStatus.Skipped);
                     if (failures.Count > 0)
                     {
                         finished = finished with { FailureClassifications = failures };
@@ -4155,6 +4170,27 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                 }
             }
 
+            var beforePublication = _state.Snapshot;
+            var lateArrival = ShouldReconcile(finished, finalUpdate is not null, beforePublication);
+            var refreshHistory = historyRecorded
+                && (beforePublication.RecentRuns.Any(record => record.Sequence > finished.Sequence)
+                    || beforePublication.SessionTimeline.Any(entry => entry.Sequence > finished.Sequence));
+            IReadOnlyDictionary<string, IReadOnlyList<FailureClassification>> classificationsByRun =
+                new Dictionary<string, IReadOnlyList<FailureClassification>>(StringComparer.Ordinal);
+            var retainedRunIds = new HashSet<string>(StringComparer.Ordinal);
+            if (refreshHistory && history is not null)
+            {
+                var affectedRunIds = beforePublication.RecentRuns.Append(finished)
+                    .Where(record => record.Sequence >= finished.Sequence)
+                    .Select(record => record.RunId)
+                    .Concat(beforePublication.SessionTimeline
+                        .Where(entry => entry.Sequence > finished.Sequence)
+                        .Select(entry => entry.RunId))
+                    .Distinct(StringComparer.Ordinal);
+                retainedRunIds = affectedRunIds.Where(runId => history.GetRun(runId) is not null).ToHashSet(StringComparer.Ordinal);
+                classificationsByRun = history.GetFailureClassifications(retainedRunIds);
+            }
+
             _state.UpdateSnapshot(snapshot =>
             {
                 var currentIsTracked = snapshot.CurrentRun is { } current
@@ -4165,14 +4201,89 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                     snapshot = finalUpdate?.Invoke(snapshot, finished) ?? snapshot;
                 }
                 _ = _activeRunViews.Remove(finished.RunId);
-                var recent = snapshot.RecentRuns.Append(finished)
+
+                var candidates = snapshot.RecentRuns.Append(finished)
+                    .GroupBy(record => record.RunId, StringComparer.Ordinal)
+                    .Select(group => group.Last())
+                    .OrderBy(record => record.Sequence)
+                    .ToArray();
+                var reconciled = lateArrival
+                    ? TestOutcomeChanges.Reconcile(candidates, snapshot.SessionTimeline,
+                        snapshot.SessionTimelineDroppedRuns, finished.Sequence, finished.ResultsGeneration,
+                        _restoredBaseline)
+                    : candidates;
+                var reconciledById = reconciled.ToDictionary(record => record.RunId, StringComparer.Ordinal);
+                if (refreshHistory)
+                {
+                    foreach (var (runId, record) in reconciledById.ToArray())
+                    {
+                        if (record.Sequence < finished.Sequence || !retainedRunIds.Contains(runId))
+                        {
+                            continue;
+                        }
+
+                        var classifications = classificationsByRun.GetValueOrDefault(runId, []);
+                        if (!record.FailureClassifications.SequenceEqual(classifications))
+                        {
+                            reconciledById[runId] = record with { FailureClassifications = classifications };
+                        }
+                    }
+                }
+
+                finished = reconciledById.GetValueOrDefault(finished.RunId, finished);
+                var recent = reconciledById.Values
                     .OrderByDescending(record => record.Sequence)
                     .Take(PistonState.MaxRecentRuns)
                     .Select((record, index) => index == 0 ? record : DropExecutionLogs(record))
                     .ToList();
+                var lastRun = snapshot.LastRun is { } previousLast
+                    ? reconciledById.GetValueOrDefault(previousLast.RunId, previousLast)
+                    : null;
+                if (lastRun is null || lastRun.Sequence < finished.Sequence)
+                {
+                    lastRun = finished;
+                }
+
+                var timeline = snapshot.SessionTimeline.Append(SessionTimelineEntry.From(finished, inRunHistory))
+                    .OrderBy(entry => entry.Sequence)
+                    .Select(entry =>
+                    {
+                        if (entry.RunId == finished.RunId)
+                        {
+                            return entry;
+                        }
+
+                        if ((!lateArrival && !refreshHistory) || entry.Sequence <= finished.Sequence)
+                        {
+                            return entry;
+                        }
+
+                        if (!reconciledById.TryGetValue(entry.RunId, out var record))
+                        {
+                            if (lateArrival && entry.ResultsGeneration == finished.ResultsGeneration
+                                && entry.Passed + entry.Failed + entry.Skipped > 0)
+                            {
+                                entry = ReconcileTimelineWithoutDetails(entry, finished);
+                            }
+
+                            return refreshHistory
+                                ? UpdateTimelineHistory(entry, entry.RunId, true, retainedRunIds, classificationsByRun)
+                                : entry;
+                        }
+
+                        if (lateArrival && record.ResultsGeneration == finished.ResultsGeneration)
+                        {
+                            entry = UpdateTimelineOutcome(entry, record);
+                        }
+
+                        return refreshHistory
+                            ? UpdateTimelineHistory(entry, entry.RunId, true, retainedRunIds, classificationsByRun)
+                            : entry;
+                    })
+                    .ToList();
 
                 // Runs can finish out of request order, so trim the oldest requests by sequence.
-                var skip = Math.Max(0, snapshot.SessionTimeline.Count + 1 - PistonState.MaxSessionTimelineEntries);
+                var skip = Math.Max(0, timeline.Count - PistonState.MaxSessionTimelineEntries);
                 snapshot = snapshot with
                 {
                     Phase = ownsCurrent && phase is { } terminalPhase
@@ -4180,11 +4291,9 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
                     CurrentRun = ownsCurrent ? null : snapshot.CurrentRun,
                     ActiveRuns = [.. _activeRunViews.Values.Select(view => view.CurrentRun!)
                         .OrderByDescending(active => active.Sequence)],
-                    LastRun = snapshot.LastRun is null || snapshot.LastRun.Sequence < finished.Sequence
-                        ? finished : snapshot.LastRun,
+                    LastRun = lastRun,
                     RecentRuns = recent,
-                    SessionTimeline = [.. snapshot.SessionTimeline.Append(SessionTimelineEntry.From(finished, inRunHistory))
-                        .OrderBy(e => e.Sequence).Skip(skip)],
+                    SessionTimeline = [.. timeline.Skip(skip)],
                     SessionTimelineDroppedRuns = snapshot.SessionTimelineDroppedRuns + skip,
                     SessionTimelineRevision = snapshot.SessionTimelineRevision + 1,
                 };
@@ -4216,6 +4325,69 @@ public sealed partial class PistonOrchestrator : IPistonOrchestrator, IAsyncDisp
         run.Suites.All(s => s.ExecutionLog is null)
             ? run
             : run with { Suites = [.. run.Suites.Select(s => s with { ExecutionLog = null })] };
+
+    internal static bool ShouldReconcile(TestRunRecord run, bool publishesResults, EngineSnapshot snapshot) =>
+        publishesResults
+        && (snapshot.RecentRuns.Any(record => record.Sequence > run.Sequence
+                && record.ResultsGeneration == run.ResultsGeneration
+                && record.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
+                && (record.Tests.Any() || record.IsFullScope))
+            || snapshot.SessionTimeline.Any(entry => entry.Sequence > run.Sequence
+                && entry.ResultsGeneration == run.ResultsGeneration
+                && entry.Status is TestRunStatus.Completed or TestRunStatus.Incomplete
+                && (entry.Passed + entry.Failed + entry.Skipped > 0 || entry.IsFullScope)));
+
+    internal static SessionTimelineEntry ReconcileTimelineWithoutDetails(SessionTimelineEntry entry, TestRunRecord late)
+    {
+        var fixedTests = entry.FixedTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
+        var newlyFailing = entry.NewlyFailingTests.Where(test => !TestOutcomeChanges.Affects(late, test)).ToArray();
+        var affectsAll = TestOutcomeChanges.AffectsAll(late);
+        return entry with
+        {
+            NewlyFailingTests = newlyFailing,
+            NewlyFailingCount = affectsAll ? 0 : entry.NewlyFailingCount - (entry.NewlyFailingTests.Count - newlyFailing.Length),
+            FixedTests = fixedTests,
+            FixedCount = affectsAll ? 0 : entry.FixedCount - (entry.FixedTests.Count - fixedTests.Length),
+            NoEarlierResults = true,
+        };
+    }
+
+    private static SessionTimelineEntry UpdateTimelineOutcome(
+        SessionTimelineEntry entry, TestRunRecord run, bool? inRunHistory = null) =>
+        entry with
+        {
+            NewlyFailingTests = [.. run.NewlyFailingTests.Take(SessionTimelineEntry.MaxListItems)],
+            NewlyFailingCount = run.NewlyFailingTests.Count,
+            FixedTests = [.. run.FixedTests.Take(SessionTimelineEntry.MaxListItems)],
+            FixedCount = run.FixedTests.Count,
+            FailureClassifications = [.. run.FailureClassifications.Take(SessionTimelineEntry.MaxListItems)],
+            InRunHistory = inRunHistory ?? entry.InRunHistory,
+            NoEarlierResults = run.NoEarlierResults,
+        };
+
+    internal static SessionTimelineEntry UpdateTimelineHistory(
+        SessionTimelineEntry entry,
+        string runId,
+        bool historyEnabled,
+        IReadOnlySet<string> retainedRunIds,
+        IReadOnlyDictionary<string, IReadOnlyList<FailureClassification>> classificationsByRun)
+    {
+        if (!historyEnabled)
+        {
+            return entry;
+        }
+
+        if (!retainedRunIds.Contains(runId))
+        {
+            return entry with { InRunHistory = false };
+        }
+
+        return entry with
+        {
+            FailureClassifications = [.. classificationsByRun.GetValueOrDefault(runId, []).Take(SessionTimelineEntry.MaxListItems)],
+            InRunHistory = true,
+        };
+    }
 
     private static string? DescribeIncomplete(
         IReadOnlyList<TestRunProjectOutcome> outcomes,
