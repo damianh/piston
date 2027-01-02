@@ -15,7 +15,9 @@ using Piston.Engine.Models;
 namespace Piston.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
+public sealed class CoverageTools(
+    IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null,
+    McpOperations? operations = null)
 {
     private IEngine Engine => engine ?? availability!.Runtime.Engine;
     private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
@@ -360,13 +362,32 @@ public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? reco
         "this waits for a run in progress and reuses it (reused: true) when it tested these files on the present " +
         "source; otherwise it runs the plan. Pass the files you edited, or omit files to use git changes (see base): " +
         "e.g. base=branch covers what changed since the branch left main. A full-scope plan runs every test. " +
-        "Selection is a heuristic: use verify for full verification.")]
+        "Selection is a heuristic: use verify for full verification. Long requests return Status: Pending and an " +
+        "operation ID; call get_mcp_operation to resume.")]
     public async Task<string> RunAffectedTestsAsync(
         [Description("Changed files, absolute or relative to the solution directory. Omit to use git changes.")] string[]? files = null,
         [Description("When files is omitted: " + BaseRefDescription)] string? baseRef = null,
         [Description("When files is omitted: " + BaseDescription)] string? @base = null,
         [Description("How long to wait for a result in seconds (default 600). On timeout the run continues.")] int timeoutSeconds = 600,
         CancellationToken ct = default)
+    {
+        availability?.ThrowIfUnavailable();
+        var key = files is { Length: > 0 }
+            ? JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds, Engine.State.TestFilter })
+            : Guid.NewGuid().ToString("N");
+        var decision = new McpOperations.Decision();
+        var result = operations is null
+            ? await RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, ct).ConfigureAwait(false)
+            : await operations.StartAsync("affected:" + key, verification: false,
+                token => RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, token, decision),
+                ct, () => decision.IsDecided).ConfigureAwait(false);
+        availability?.ThrowIfUnavailable();
+        return result;
+    }
+
+    private async Task<string> RunAffectedTestsCoreAsync(
+        string[]? files, string? baseRef, string? @base, int timeoutSeconds, CancellationToken ct,
+        McpOperations.Decision? decision = null)
     {
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
@@ -377,9 +398,17 @@ public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? reco
             var solutionDirectory = SolutionDirectory()
                 ?? throw new McpException("No solution is loaded.");
             var (basis, changed, warnings) = await ChangedFilesAsync(solutionDirectory, files, @base, baseRef, ct).ConfigureAwait(false);
-            var affected = changed.Count == 0
-                ? new AffectedRun(NothingChanged, null, Reused: false)
-                : await RunAffectedAsync(changed, timeoutSeconds, ct).ConfigureAwait(false);
+            AffectedRun affected;
+            if (changed.Count == 0)
+            {
+                decision?.Start();
+                decision?.Track(Task.CompletedTask);
+                affected = new AffectedRun(NothingChanged, null, Reused: false);
+            }
+            else
+            {
+                affected = await RunAffectedAsync(changed, timeoutSeconds, ct, decision).ConfigureAwait(false);
+            }
 
             var json = AffectedPlan(basis, changed, affected.Plan, solutionDirectory);
             json["warnings"] = Strings(warnings);
@@ -399,18 +428,23 @@ public sealed class CoverageTools(IEngine? engine = null, IMcpCallRecorder? reco
         }
     }
 
-    private async Task<AffectedRun> RunAffectedAsync(IReadOnlyList<string> changed, int timeoutSeconds, CancellationToken ct)
+    private async Task<AffectedRun> RunAffectedAsync(
+        IReadOnlyList<string> changed, int timeoutSeconds, CancellationToken ct, McpOperations.Decision? decision)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600)));
         try
         {
-            return await Engine.RunAffectedAsync(changed, timeout.Token).ConfigureAwait(false);
+            decision?.Start();
+            var task = Engine.RunAffectedAsync(changed, timeout.Token);
+            decision?.Track(task);
+            return await task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new McpException(
-                $"No result within {timeoutSeconds}s; a run in progress continues. Use get_test_run(\"active\") to follow it.");
+                $"No result within {timeoutSeconds}s; the request stopped waiting. Any test run already started " +
+                "continues. Retry run_affected_tests, or use get_test_run(\"active\") if a run is in progress.");
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
         {

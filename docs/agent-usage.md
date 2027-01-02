@@ -279,6 +279,16 @@ whether the current code builds and every test passes. It:
    result. If the third attempt still has no current result, the verdict is
    `Stale`. The default overall timeout is 10 minutes (`timeoutSeconds`).
 
+`verify`, `run_affected_tests` and `get_mcp_operation` wait up to 20 seconds
+per MCP call. If verification is still running, `verify` returns
+`Status: Pending` and an operation ID. Call
+`get_mcp_operation` with `operationId` until it returns a verdict. If it
+reports `Status: Finished`, call `verify` again to check the current source.
+Pending and finished operation statuses are not verdicts. The work continues without an
+open canvas. A transport cancellation stops that call's wait, not the operation.
+Completed operations are retained for up to 15 minutes and may be evicted
+earlier under load; an unknown or expired ID is an error.
+
 The present fingerprint is recaptured even when reusing a result. External
 projects (including transitive `ProjectReference`s), linked source files, and
 custom imports outside the fingerprint produce `NotFullScope`, not a pass. Declared
@@ -381,6 +391,13 @@ selects nothing, and the reply still carries that run. With git changes, pass th
 `files` you just edited to make reuse likely: a file-change run covers the
 files changed since the last completed run, not everything changed on the
 branch.
+
+If `run_affected_tests` returns `Status: Pending`, use `get_mcp_operation` with
+its `operationId` until the affected-test result is returned. Planning and
+testing continue independently of the call; no canvas is required. Identical
+in-flight requests with explicit files attach to the same operation. The result
+describes the source when the operation completed, so run again after further
+edits.
 
 A file-change run analyses its own batch of files and every changed file that
 no completed run has tested yet. An edit made while the previous edit's run is

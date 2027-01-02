@@ -356,7 +356,14 @@ To set up a coding agent (Copilot CLI, Claude Code or another MCP client), follo
 | `export_coverage` | Write the coverage report as LCOV or Cobertura (`format`) to `outputPath`, which must be inside the solution directory (default `.piston/coverage/lcov.info` or `cobertura.xml`). Requires coverage. |
 | `plan_affected_tests` | Preview what Piston would build and run for `files` (or git changes, see [git bases](#git-bases)) without running anything, as JSON (`piston.affected-plan/v1`): `scope` (`full`, `projects`, `tests` or `none`), an `explanation`, the projects, any `warnings`, and with coverage the selected tests with changed lines, optional member identities and the granularity of that evidence (`run`, `class` or `test`). |
 | `run_affected_tests` | The result of testing those changes: the same JSON plus `reused` and `run` (ID, status, trigger, `freshness`, counts, failed tests with messages, `newlyFailing` and `fixed` counts, and the errors of a failed build; null when nothing is affected and no run is reused). It waits for a run in progress and reuses the latest run when that run tested the files on the present source; otherwise it runs the plan and waits for it. See [faster feedback](agent-usage.md#5-faster-feedback-while-iterating). For example, `base: "branch"` covers everything since the branch left `main`. |
+| `get_mcp_operation` | Resume a pending affected-test or verification request using its `operationId`. If verification reports `Status: Finished`, call `verify` again for a current verdict. |
 | `clear_results` | Clear current test suites, last-run timestamp, saved result snapshot, coverage state, persisted coverage, and retained artifacts in the current solution directory. Clearing waits for any attachment-retention and retry-publication transaction already in progress; a run still executing its initial tests may publish new results afterwards. |
+
+`verify` and `run_affected_tests` return an operation ID when a request takes longer
+than 20 seconds. The operation continues without the canvas; use
+`get_mcp_operation` to wait for it. A pending status is not a result or a pass.
+Completed operation IDs are retained for up to 15 minutes, subject to eviction
+under load.
 
 Piston provides no code intelligence (diagnostics, rename, semantic search); agents
 can use Roslyn-based tools alongside it.

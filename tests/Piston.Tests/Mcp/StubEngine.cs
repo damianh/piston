@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Collections.Concurrent;
 using Piston.Engine;
 using Piston.Engine.Models;
 using Piston.Engine.Scheduling;
@@ -120,6 +121,9 @@ internal sealed class StubEngine : IEngine, IQueueController
 
     /// <summary>Result of <see cref="RunAffectedAsync"/>; while null the call waits until it is cancelled.</summary>
     public AffectedRun? AffectedRun { get; set; }
+    public Task<AffectedRun>? AffectedRunTask { get; set; }
+    public TaskCompletionSource AffectedRunStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public ConcurrentQueue<IReadOnlyList<string>> AffectedRunInputs { get; } = new();
 
     /// <summary>Thrown by <see cref="RunAffectedAsync"/> instead of returning a result.</summary>
     public Exception? RunAffectedError { get; set; }
@@ -130,9 +134,16 @@ internal sealed class StubEngine : IEngine, IQueueController
     public async Task<AffectedRun> RunAffectedAsync(IReadOnlyList<string> filePaths, CancellationToken ct)
     {
         RunAffectedFiles = filePaths;
+        AffectedRunInputs.Enqueue(filePaths);
+        _ = AffectedRunStarted.TrySetResult();
         if (RunAffectedError is { } error)
         {
             throw error;
+        }
+
+        if (AffectedRunTask is { } pending)
+        {
+            return await pending.WaitAsync(ct);
         }
 
         if (AffectedRun is null)
@@ -145,13 +156,17 @@ internal sealed class StubEngine : IEngine, IQueueController
 
     /// <summary>Result returned by <see cref="VerifyAsync"/>.</summary>
     public VerificationResult? NextVerification { get; set; }
+    public Task<VerificationResult>? VerificationTask { get; set; }
+    public TaskCompletionSource VerificationStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public TimeSpan? LastVerifyTimeout { get; private set; }
 
     public Task<VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct)
     {
         LastVerifyTimeout = timeout;
-        return Task.FromResult(NextVerification ?? throw new InvalidOperationException("No verification configured."));
+        _ = VerificationStarted.TrySetResult();
+        return VerificationTask?.WaitAsync(ct)
+            ?? Task.FromResult(NextVerification ?? throw new InvalidOperationException("No verification configured."));
     }
 
     public void SetFilter(string? filter)
