@@ -29,7 +29,7 @@ public sealed class McpOperationsTests
         var calls = 0;
         Task<string> Run(CancellationToken token)
         {
-            Interlocked.Increment(ref calls);
+            _ = Interlocked.Increment(ref calls);
             _ = started.TrySetResult();
             return result.Task.WaitAsync(token);
         }
@@ -43,7 +43,7 @@ public sealed class McpOperationsTests
         Assert.Equal(1, calls);
 
         result.SetResult("affected result");
-        Assert.Equal("affected result", await operations.GetAsync(id, _ct));
+        Assert.Equal("affected result", await PollUntilFinishedAsync(operations, id));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class McpOperationsTests
     [Fact]
     public async Task VerificationFinishingDuringPoll_ReturnsVerdict()
     {
-        using var operations = new McpOperations(TimeSpan.FromMilliseconds(50));
+        using var operations = new McpOperations(TimeSpan.FromSeconds(1));
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = await operations.StartAsync("verify", true, token => result.Task.WaitAsync(token), _ct);
         var poll = operations.GetAsync(OperationId(pending), _ct);
@@ -85,7 +85,7 @@ public sealed class McpOperationsTests
         var calls = 0;
         async Task<string> Run(CancellationToken token)
         {
-            Interlocked.Increment(ref calls);
+            _ = Interlocked.Increment(ref calls);
             started.SetResult();
             return await result.Task.WaitAsync(token);
         }
@@ -147,6 +147,61 @@ public sealed class McpOperationsTests
     }
 
     [Fact]
+    public async Task DecidedVerification_IsNotSharedOrReturnedDuringRecording()
+    {
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(500));
+        using var recorder = new BlockingRecorder(_ct);
+        var engine = new StubEngine
+        {
+            NextVerification = new VerificationResult(VerificationVerdict.Passed, null,
+                VerificationSource.Reused, 1, null, null),
+        };
+        engine.State.SolutionPath = Path.Combine(Path.GetTempPath(), "App.slnx");
+        var tools = new TestTools(engine, recorder, operations: operations);
+
+        try
+        {
+            var pending = await tools.VerifyAsync(ct: _ct);
+            await recorder.Entered.Task.WaitAsync(_ct);
+            var poll = operations.GetAsync(OperationId(pending), _ct);
+            engine.NextVerification = new VerificationResult(VerificationVerdict.Stale, "Source changed.",
+                VerificationSource.None, 1, null, null);
+            var current = await tools.VerifyAsync(ct: _ct);
+            Assert.Contains("Verdict: Stale", current);
+            recorder.Release.Set();
+            var response = await poll;
+            if (response.StartsWith("Status: Pending", StringComparison.Ordinal))
+            {
+                response = await PollUntilFinishedAsync(operations, OperationId(pending));
+            }
+            Assert.Contains("Call verify again", response);
+            Assert.DoesNotContain("Verdict: Passed", response);
+        }
+        finally
+        {
+            recorder.Release.Set();
+        }
+    }
+
+    [Fact]
+    public async Task Poll_ReportsAvailabilityChangesBeforeAndDuringWait()
+    {
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(500));
+        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = await operations.StartAsync("affected", false, token => completion.Task.WaitAsync(token), _ct);
+        var availability = new EngineAvailability();
+        var tools = new OperationTools(operations, availability);
+        var poll = tools.GetAsync(OperationId(pending), _ct);
+        availability.SetWorktreeDeleted("gone");
+        completion.SetResult("old result");
+
+        var during = await Assert.ThrowsAsync<McpException>(() => poll);
+        Assert.Equal(availability.Reason, during.Message);
+        var before = await Assert.ThrowsAsync<McpException>(() => tools.GetAsync("missing", _ct));
+        Assert.Equal(availability.Reason, before.Message);
+    }
+
+    [Fact]
     public async Task StdioClient_ResumesAffectedRequestWithoutWaitingForClientTimeout()
     {
         var toServer = new Pipe();
@@ -178,11 +233,18 @@ public sealed class McpOperationsTests
 
             completion.SetResult(new AffectedRun(
                 new ImpactAnalysisResult([], [], false, false) { Explanation = "No tests affected." }, null, false));
-            var finished = await client.CallToolAsync("get_mcp_operation",
-                new Dictionary<string, object?> { ["operationId"] = id },
-                cancellationToken: clientTimeout.Token);
+            CallToolResult finished;
+            string text;
+            do
+            {
+                finished = await client.CallToolAsync("get_mcp_operation",
+                    new Dictionary<string, object?> { ["operationId"] = id },
+                    cancellationToken: clientTimeout.Token);
+                text = Assert.Single(finished.Content.OfType<TextContentBlock>()).Text;
+            }
+            while (text.StartsWith("Status: Pending", StringComparison.Ordinal));
             Assert.NotEqual(true, finished.IsError);
-            Assert.Contains("\"scope\": \"none\"", Assert.Single(finished.Content.OfType<TextContentBlock>()).Text);
+            Assert.Contains("\"scope\": \"none\"", text);
         }
         finally
         {
@@ -195,5 +257,36 @@ public sealed class McpOperationsTests
     {
         var line = pending.Split('\n').Single(l => l.StartsWith("Operation: ", StringComparison.Ordinal));
         return line["Operation: ".Length..];
+    }
+
+    private async Task<string> PollUntilFinishedAsync(McpOperations operations, string id)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        string result;
+        do
+        {
+            result = await operations.GetAsync(id, timeout.Token);
+        }
+        while (result.StartsWith("Status: Pending", StringComparison.Ordinal));
+        return result;
+    }
+
+    private sealed class BlockingRecorder(CancellationToken ct) : IMcpCallRecorder, IDisposable
+    {
+        private int _calls;
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ManualResetEventSlim Release { get; } = new();
+
+        public void Record(string toolName, string? paramsSummary, string? resultSummary, double durationMs, bool succeeded)
+        {
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                _ = Entered.TrySetResult();
+                Release.Wait(ct);
+            }
+        }
+
+        public void Dispose() => Release.Dispose();
     }
 }

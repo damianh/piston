@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol;
 using Piston.Engine;
 using Piston.Engine.Models;
+using Piston.Mcp;
 using Piston.Mcp.Tools;
 using Xunit;
 
@@ -181,6 +182,36 @@ public sealed class AffectedChangesTests : IDisposable
             tools.RunAffectedTestsAsync(["src/Lib/Code.cs"], timeoutSeconds: 1, ct: _ct));
 
         Assert.Contains("No result within 1s", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAffectedTests_GitChangesAreNotSharedAcrossDifferentSnapshots()
+    {
+        _ = await CreateFeatureBranchAsync();
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(100));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var completion = new TaskCompletionSource<AffectedRun>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var engine = Engine();
+        engine.AffectedRunTask = completion.Task;
+        var tools = new CoverageTools(engine, NullMcpCallRecorder.Instance, operations: operations);
+
+        var first = await tools.RunAffectedTestsAsync(ct: timeout.Token);
+        await engine.AffectedRunStarted.Task.WaitAsync(timeout.Token);
+        await File.WriteAllTextAsync(Path.Combine(_root, "Later.cs"), "later", timeout.Token);
+        var second = await tools.RunAffectedTestsAsync(ct: timeout.Token);
+        while (engine.AffectedRunInputs.Count < 2)
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+
+        var inputs = engine.AffectedRunInputs.ToArray();
+        var path = Path.Combine(_root, "Later.cs");
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        Assert.DoesNotContain(inputs[0], file => comparer.Equals(file, path));
+        Assert.Contains(inputs[1], file => comparer.Equals(file, path));
+        Assert.NotEqual(first, second);
+        completion.SetResult(new AffectedRun(new ImpactAnalysisResult([], [], false, false), null, false));
     }
 
     [Fact]

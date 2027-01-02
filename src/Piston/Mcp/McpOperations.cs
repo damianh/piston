@@ -21,16 +21,18 @@ public sealed class McpOperations : IDisposable
     internal McpOperations(TimeSpan wait) => _wait = wait;
 
     internal async Task<string> StartAsync(
-        string key, bool verification, Func<CancellationToken, Task<string>> action, CancellationToken ct)
+        string key, bool verification, Func<CancellationToken, Task<string>> action, CancellationToken ct,
+        Func<bool>? verificationDecided = null)
     {
         ct.ThrowIfCancellationRequested();
         Operation operation;
         lock (_lock)
         {
             Prune();
-            if (_active.TryGetValue(key, out var completed) && completed.Task.IsCompleted)
+            if (_active.TryGetValue(key, out var completed)
+                && (completed.Task.IsCompleted || completed.VerificationDecided))
             {
-                _active.Remove(key);
+                _ = _active.Remove(key);
             }
             if (!_active.TryGetValue(key, out operation!))
             {
@@ -42,13 +44,13 @@ public sealed class McpOperations : IDisposable
                     {
                         throw new McpException("Too many active MCP operations. Retry when one finishes.");
                     }
-                    _operations.Remove(oldest.Id);
+                    _ = _operations.Remove(oldest.Id);
                 }
 
                 var id = Guid.NewGuid().ToString("N");
                 var shutdown = _shutdown.Token;
                 var task = Task.Run(() => action(shutdown), CancellationToken.None);
-                operation = new Operation(id, key, verification, task);
+                operation = new Operation(id, key, verification, task, verificationDecided);
                 _operations.Add(id, operation);
                 _active.Add(key, operation);
                 _ = task.ContinueWith(_ => Complete(operation), CancellationToken.None,
@@ -75,7 +77,7 @@ public sealed class McpOperations : IDisposable
 
     private async Task<string> WaitAsync(Operation operation, bool initial, CancellationToken ct)
     {
-        var requiresRecheck = operation.Verification && !initial && operation.Task.IsCompleted;
+        var requiresRecheck = operation.Verification && !initial && operation.VerificationDecided;
         var delay = Task.Delay(_wait, ct);
         if (await Task.WhenAny(operation.Task, delay).ConfigureAwait(false) != operation.Task)
         {
@@ -103,7 +105,7 @@ public sealed class McpOperations : IDisposable
             operation.CompletedAt = DateTimeOffset.UtcNow;
             if (_active.TryGetValue(operation.Key, out var current) && ReferenceEquals(current, operation))
             {
-                _active.Remove(operation.Key);
+                _ = _active.Remove(operation.Key);
             }
         }
     }
@@ -113,7 +115,7 @@ public sealed class McpOperations : IDisposable
         var cutoff = DateTimeOffset.UtcNow - Retention;
         foreach (var id in _operations.Where(p => p.Value.CompletedAt < cutoff).Select(p => p.Key).ToArray())
         {
-            _operations.Remove(id);
+            _ = _operations.Remove(id);
         }
     }
 
@@ -123,12 +125,14 @@ public sealed class McpOperations : IDisposable
         _shutdown.Dispose();
     }
 
-    private sealed class Operation(string id, string key, bool verification, Task<string> task)
+    private sealed class Operation(
+        string id, string key, bool verification, Task<string> task, Func<bool>? verificationDecided)
     {
         public string Id { get; } = id;
         public string Key { get; } = key;
         public bool Verification { get; } = verification;
         public Task<string> Task { get; } = task;
+        public bool VerificationDecided => Verification && (verificationDecided?.Invoke() ?? Task.IsCompleted);
         public DateTimeOffset? CompletedAt { get; set; }
     }
 }

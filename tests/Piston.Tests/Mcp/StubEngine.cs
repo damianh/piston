@@ -1,6 +1,7 @@
 // Copyright (c) Damian Hickey. All rights reserved.
 // See LICENSE in the project root for license information.
 
+using System.Collections.Concurrent;
 using Piston.Engine;
 using Piston.Engine.Models;
 using Piston.Engine.Scheduling;
@@ -122,6 +123,7 @@ internal sealed class StubEngine : IEngine, IQueueController
     public AffectedRun? AffectedRun { get; set; }
     public Task<AffectedRun>? AffectedRunTask { get; set; }
     public TaskCompletionSource AffectedRunStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public ConcurrentQueue<IReadOnlyList<string>> AffectedRunInputs { get; } = new();
 
     /// <summary>Thrown by <see cref="RunAffectedAsync"/> instead of returning a result.</summary>
     public Exception? RunAffectedError { get; set; }
@@ -132,6 +134,7 @@ internal sealed class StubEngine : IEngine, IQueueController
     public async Task<AffectedRun> RunAffectedAsync(IReadOnlyList<string> filePaths, CancellationToken ct)
     {
         RunAffectedFiles = filePaths;
+        AffectedRunInputs.Enqueue(filePaths);
         _ = AffectedRunStarted.TrySetResult();
         if (RunAffectedError is { } error)
         {

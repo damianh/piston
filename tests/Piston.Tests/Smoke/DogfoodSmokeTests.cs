@@ -348,7 +348,10 @@ public sealed partial class DogfoodSmokeTests : IDisposable
 
     private async Task<string> VerifyAsync(McpClient mcp)
     {
-        var result = await mcp.CallToolAsync("verify", new Dictionary<string, object?> { ["timeoutSeconds"] = 300 });
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));
+        var result = await McpSmokeClient.CallAsync(mcp, "verify",
+            new Dictionary<string, object?> { ["timeoutSeconds"] = 300 }, timeout.Token);
         var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text));
         Log($"verify ->\n{text}\n");
         return text;

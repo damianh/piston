@@ -323,15 +323,32 @@ async Task SmokeMcpAsync(string? command = null, string[]? arguments = null,
 
 static async Task<CallToolResult> CallMcpAfterStartupAsync(McpClient client, string tool, CancellationToken ct)
 {
+    string? operationId = null;
     while (true)
     {
-        var result = await client.CallToolAsync(tool, cancellationToken: ct);
-        if (result.IsError != true || !result.Content.OfType<TextContentBlock>()
-            .Any(c => c.Text.Contains("Piston is starting. Retry this tool shortly.", StringComparison.Ordinal)))
+        var result = await client.CallToolAsync(operationId is null ? tool : "get_mcp_operation",
+            operationId is null ? null : new Dictionary<string, object?> { ["operationId"] = operationId },
+            cancellationToken: ct);
+        var text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+        if (result.IsError == true && text.Contains("Piston is starting. Retry this tool shortly.", StringComparison.Ordinal))
         {
-            return result;
+            await Task.Delay(100, ct);
+            continue;
         }
-        await Task.Delay(100, ct);
+        if (result.IsError != true && text.StartsWith("Status: Pending", StringComparison.Ordinal))
+        {
+            operationId = text.Split('\n')
+                .FirstOrDefault(line => line.StartsWith("Operation: ", StringComparison.Ordinal))?["Operation: ".Length..].Trim()
+                ?? throw new SmokeTestException("Pending MCP operation has no ID.");
+            continue;
+        }
+        if (result.IsError != true && operationId is not null
+            && text.StartsWith("Status: Finished", StringComparison.Ordinal))
+        {
+            operationId = null;
+            continue;
+        }
+        return result;
     }
 }
 
@@ -889,7 +906,7 @@ async Task SmokeToolAsync(string toolPath, string? expectedVersion, bool version
             {
                 string[] expectedTools =
                 [
-                    "clear_results", "export_coverage", "get_changed_line_coverage", "get_coverage", "get_test_history",
+                    "clear_results", "export_coverage", "get_changed_line_coverage", "get_coverage", "get_mcp_operation", "get_test_history",
                     "get_test_result", "get_test_results", "get_test_run", "plan_affected_tests", "run_affected_tests",
                     "run_tests", "set_test_filter", "stop_test", "verify",
                 ];
@@ -917,7 +934,7 @@ async Task SmokeToolAsync(string toolPath, string? expectedVersion, bool version
 
             async Task CallAsync(string name, params string[] required)
             {
-                var result = await client.CallToolAsync(name, cancellationToken: timeout.Token);
+                var result = await CallMcpAfterStartupAsync(client, name, timeout.Token);
                 var text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(c => c.Text));
                 var missing = required.Where(r => !text.Contains(r, StringComparison.Ordinal)).ToList();
                 if (result.IsError == true || missing.Count > 0)

@@ -12,6 +12,7 @@ using Piston.Engine;
 using Piston.Engine.Execution;
 using Piston.Engine.Models;
 using Piston.Engine.Services;
+using Piston.Engine.Verification;
 
 namespace Piston.Mcp.Tools;
 
@@ -96,13 +97,20 @@ public sealed class TestTools(
         CancellationToken ct = default)
     {
         var solution = GuardSolution(expectedSolution);
-        return operations is null
-            ? VerifyCoreAsync(solution, timeoutSeconds, ct)
-            : operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
-                verification: true, token => VerifyCoreAsync(solution, timeoutSeconds, token), ct);
+        if (operations is null)
+        {
+            return VerifyCoreAsync(solution, timeoutSeconds, ct);
+        }
+
+        Task<VerificationResult>? verificationTask = null;
+        return operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
+            verification: true,
+            token => VerifyCoreAsync(solution, timeoutSeconds, token, task => Volatile.Write(ref verificationTask, task)),
+            ct, () => Volatile.Read(ref verificationTask)?.IsCompleted != false);
     }
 
-    private async Task<string> VerifyCoreAsync(string solution, int timeoutSeconds, CancellationToken ct)
+    private async Task<string> VerifyCoreAsync(
+        string solution, int timeoutSeconds, CancellationToken ct, Action<Task<VerificationResult>>? started = null)
     {
         var sw = Stopwatch.StartNew();
         string? logSummary = null;
@@ -110,7 +118,9 @@ public sealed class TestTools(
         try
         {
             var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600));
-            var verification = await Engine.VerifyAsync(timeout, ct).ConfigureAwait(false);
+            var task = Engine.VerifyAsync(timeout, ct);
+            started?.Invoke(task);
+            var verification = await task.ConfigureAwait(false);
             var result = VerificationReport.Format(verification, solution);
             logSummary = $"Verdict: {verification.Verdict}; source: {verification.Source}; attempts: {verification.Attempts}";
             succeeded = true;

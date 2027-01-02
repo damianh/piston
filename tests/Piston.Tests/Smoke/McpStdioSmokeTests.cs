@@ -204,17 +204,10 @@ public sealed class McpStdioSmokeTests : IDisposable
     private async Task<(bool IsError, string Text)> CallAsync(McpClient client, string tool)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        while (true)
-        {
-            var result = await client.CallToolAsync(tool, cancellationToken: timeout.Token);
-            var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text));
-            if (result.IsError != true || !text.Contains("Piston is starting. Retry this tool shortly.", StringComparison.Ordinal))
-            {
-                Log($"{tool} -> isError={result.IsError}\n{text}");
-                return (result.IsError == true, text);
-            }
-            await Task.Delay(100, timeout.Token);
-        }
+        var result = await McpSmokeClient.CallAsync(client, tool, null, timeout.Token);
+        var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+        Log($"{tool} -> isError={result.IsError}\n{text}");
+        return (result.IsError == true, text);
     }
 
     private static async Task CloseAsync(Process process, McpClient client)

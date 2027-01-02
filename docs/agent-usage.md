@@ -395,8 +395,9 @@ branch.
 If `run_affected_tests` returns `Status: Pending`, use `get_mcp_operation` with
 its `operationId` until the affected-test result is returned. Planning and
 testing continue independently of the call; no canvas is required. Identical
-in-flight requests attach to the same operation. The result describes the
-source when the operation completed, so run again after further edits.
+in-flight requests with explicit files attach to the same operation. The result
+describes the source when the operation completed, so run again after further
+edits.
 
 A file-change run analyses its own batch of files and every changed file that
 no completed run has tested yet. An edit made while the previous edit's run is

@@ -372,9 +372,12 @@ public sealed class CoverageTools(
         CancellationToken ct = default)
     {
         availability?.ThrowIfUnavailable();
+        var key = files is { Length: > 0 }
+            ? JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds })
+            : Guid.NewGuid().ToString("N");
         return operations is null
             ? RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, ct)
-            : operations.StartAsync("affected:" + JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds }),
+            : operations.StartAsync("affected:" + key,
                 verification: false, token => RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, token), ct);
     }
 
