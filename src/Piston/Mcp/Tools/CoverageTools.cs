@@ -373,7 +373,7 @@ public sealed class CoverageTools(
     {
         availability?.ThrowIfUnavailable();
         var key = files is { Length: > 0 }
-            ? JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds })
+            ? JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds, Engine.State.TestFilter })
             : Guid.NewGuid().ToString("N");
         var decision = new McpOperations.Decision();
         var result = operations is null

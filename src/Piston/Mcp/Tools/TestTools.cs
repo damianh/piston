@@ -99,7 +99,7 @@ public sealed class TestTools(
         var decision = new McpOperations.Decision();
         var result = operations is null
             ? await VerifyCoreAsync(solution, timeoutSeconds, ct).ConfigureAwait(false)
-            : await operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
+            : await operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds, Engine.State.TestFilter }),
                 verification: true, token => VerifyCoreAsync(solution, timeoutSeconds, token, decision),
                 ct, () => decision.IsDecided).ConfigureAwait(false);
         availability?.ThrowIfUnavailable();

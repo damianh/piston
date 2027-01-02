@@ -131,7 +131,13 @@ public sealed class McpOperations : IDisposable
         private Task? _task;
 
         public void Start() => Volatile.Write(ref _starting, 1);
-        public void Track(Task task) => Volatile.Write(ref _task, task);
+        public void Track(Task task)
+        {
+            Volatile.Write(ref _task, task);
+            _ = task.ContinueWith(static (_, state) =>
+                Volatile.Write(ref ((Decision)state!)._task, Task.CompletedTask), this,
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
         // The engine can decide synchronously before it returns its task.
         public bool IsDecided => Volatile.Read(ref _starting) != 0
             && Volatile.Read(ref _task)?.IsCompleted != false;

@@ -2,6 +2,7 @@
 // See LICENSE in the project root for license information.
 
 using System.IO.Pipelines;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol;
@@ -93,6 +94,58 @@ public sealed class McpOperationsTests
         Assert.False(decision.IsDecided);
         completion.SetResult("Verdict: Passed");
         Assert.Equal("Verdict: Passed", await poll);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FilterChange_DoesNotSharePendingOperations(bool verification)
+    {
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(100));
+        var verificationResult = new TaskCompletionSource<VerificationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var affectedResult = new TaskCompletionSource<AffectedRun>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var engine = new StubEngine { VerificationTask = verificationResult.Task, AffectedRunTask = affectedResult.Task };
+        engine.State.SolutionPath = Path.Combine(Path.GetTempPath(), "App.slnx");
+        var testTools = new TestTools(engine, NullMcpCallRecorder.Instance, operations: operations);
+        var coverageTools = new CoverageTools(engine, NullMcpCallRecorder.Instance, operations: operations);
+        Task<string> Start() => verification
+            ? testTools.VerifyAsync(ct: _ct)
+            : coverageTools.RunAffectedTestsAsync(files: ["changed.cs"], ct: _ct);
+
+        var first = await Start();
+        engine.SetFilter("FullyQualifiedName~Example");
+        var second = await Start();
+        var duplicate = await Start();
+
+        Assert.NotEqual(OperationId(first), OperationId(second));
+        Assert.Equal(OperationId(second), OperationId(duplicate));
+        verificationResult.SetResult(new VerificationResult(VerificationVerdict.Passed, null,
+            VerificationSource.Reused, 1, null, null));
+        affectedResult.SetResult(new AffectedRun(new ImpactAnalysisResult([], [], false, false), null, false));
+    }
+
+    [Fact]
+    public void Decision_DoesNotRetainCompletedTaskResult()
+    {
+        var decision = new McpOperations.Decision();
+        decision.Start();
+        var result = TrackCompletedResult(decision);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.True(decision.IsDecided);
+        Assert.False(result.IsAlive);
+        GC.KeepAlive(decision);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference TrackCompletedResult(McpOperations.Decision decision)
+    {
+        var result = new object();
+        var reference = new WeakReference(result);
+        decision.Track(Task.FromResult(result));
+        return reference;
     }
 
     [Fact]
