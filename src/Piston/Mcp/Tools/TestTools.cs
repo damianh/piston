@@ -4,6 +4,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -15,7 +16,9 @@ using Piston.Engine.Services;
 namespace Piston.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class TestTools(IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null)
+public sealed class TestTools(
+    IEngine? engine = null, IMcpCallRecorder? recorder = null, EngineAvailability? availability = null,
+    McpOperations? operations = null)
 {
     private IEngine Engine => engine ?? availability!.Runtime.Engine;
     private IMcpCallRecorder Recorder => recorder ?? availability?.RuntimeRecorder ?? NullMcpCallRecorder.Instance;
@@ -84,13 +87,23 @@ public sealed class TestTools(IEngine? engine = null, IMcpCallRecorder? recorder
         "Stale, Cancelled, NotFullScope (a test filter is set), Faulted, TimedOut. " +
         "Prefer this over run_tests and over get_test_results, which may combine several runs. " +
         "The Solution line names the solution verified. If Piston is unavailable, report the error; " +
-        "ask for explicit consent before running a different test command as a fallback.")]
-    public async Task<string> VerifyAsync(
+        "ask for explicit consent before running a different test command as a fallback. " +
+        "Long requests return Status: Pending and an operation ID; call get_mcp_operation, then verify again " +
+        "when it finishes to check the current source.")]
+    public Task<string> VerifyAsync(
         [Description("Overall timeout in seconds (default 600). On timeout the run continues; call verify again.")] int timeoutSeconds = 600,
         [Description(ExpectedSolutionDescription)] string? expectedSolution = null,
         CancellationToken ct = default)
     {
         var solution = GuardSolution(expectedSolution);
+        return operations is null
+            ? VerifyCoreAsync(solution, timeoutSeconds, ct)
+            : operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
+                verification: true, token => VerifyCoreAsync(solution, timeoutSeconds, token), ct);
+    }
+
+    private async Task<string> VerifyCoreAsync(string solution, int timeoutSeconds, CancellationToken ct)
+    {
         var sw = Stopwatch.StartNew();
         string? logSummary = null;
         var succeeded = false;

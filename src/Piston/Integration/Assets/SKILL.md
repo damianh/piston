@@ -19,6 +19,10 @@ whether the current code builds and every test passes. It reuses a current full
 result for the present source or runs a full build and test run, and retries if
 the source changes underneath it.
 
+If it returns `Status: Pending`, call `get_mcp_operation` with the returned
+`operationId` until it finishes, then call `verify` again for a current verdict.
+Pending and finished operations are not verification verdicts.
+
 Only `Verdict: Passed` with `Counts as full verification: yes` means the current
 source builds and all tests pass. Every other verdict is not a pass:
 
@@ -63,6 +67,9 @@ returns Piston's own run of the edit (`reused: true`) when that run tested those
 files on the present source; otherwise it runs the affected tests. The reply's
 `run` lists the failed tests, newly failing first, and the errors of a failed
 build. `plan_affected_tests` previews the selection without running anything.
+If the request returns `Status: Pending`, call `get_mcp_operation` with its
+`operationId` until it returns the affected-test result. The request keeps
+working without the canvas; do not treat pending as a result.
 Finish with `verify`.
 
 `get_test_run("<runId>")` returns the full record behind any reply, and
