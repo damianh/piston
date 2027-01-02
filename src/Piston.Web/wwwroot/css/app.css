@@ -10,6 +10,33 @@ html, body {
     transform: translateY(1px);
 }
 
+.toolbar-icon-button {
+    border: 1px solid transparent;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.toolbar-icon-button:hover {
+    background-color: rgb(var(--gray-700));
+    border-color: rgb(var(--gray-600));
+}
+
+.toolbar-icon-button--active:hover {
+    background-color: rgb(var(--yellow-500) / .25);
+    border-color: rgb(var(--yellow-500) / .55);
+}
+
+html[data-piston-canvas] .toolbar-icon-button:hover {
+    background-color: color-mix(in srgb, var(--text-color-default, rgb(var(--gray-100))) 12%, var(--background-color-default, rgb(var(--gray-950))));
+    border-color: var(--border-color-default, rgb(var(--gray-700)));
+}
+
+html[data-piston-canvas] .toolbar-icon-button--active:hover {
+    background-color: color-mix(in srgb, rgb(var(--yellow-500)) 25%, var(--background-color-default, rgb(var(--gray-950))));
+    border-color: color-mix(in srgb, rgb(var(--yellow-500)) 55%, var(--border-color-default, rgb(var(--gray-700))));
+}
+
 /* Header Queue tab count badge */
 .tab-badge {
     display: inline-flex;
