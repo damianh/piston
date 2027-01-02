@@ -54,11 +54,25 @@ public sealed class McpOperationsTests
         var pending = await operations.StartAsync("verify", true, token => result.Task.WaitAsync(token), _ct);
         var id = OperationId(pending);
         result.SetResult("Verdict: Passed");
+        Assert.Equal("Verdict: Passed",
+            await operations.StartAsync("verify", true, token => result.Task.WaitAsync(token), _ct));
 
         var response = await operations.GetAsync(id, _ct);
 
         Assert.Contains("Call verify again", response);
         Assert.DoesNotContain("Verdict: Passed", response);
+    }
+
+    [Fact]
+    public async Task VerificationFinishingDuringPoll_ReturnsVerdict()
+    {
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(50));
+        var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = await operations.StartAsync("verify", true, token => result.Task.WaitAsync(token), _ct);
+        var poll = operations.GetAsync(OperationId(pending), _ct);
+        result.SetResult("Verdict: Passed");
+
+        Assert.Equal("Verdict: Passed", await poll);
     }
 
     [Fact]
@@ -119,6 +133,7 @@ public sealed class McpOperationsTests
         var pending = await tools.VerifyAsync(ct: _ct);
         completion.SetResult(new VerificationResult(VerificationVerdict.Passed, null,
             VerificationSource.Reused, 1, null, null));
+        Assert.Contains("Verdict: Passed", await tools.VerifyAsync(ct: _ct));
         var finished = await operations.GetAsync(OperationId(pending), _ct);
         Assert.Contains("Call verify again", finished);
         Assert.DoesNotContain("Verdict: Passed", finished);

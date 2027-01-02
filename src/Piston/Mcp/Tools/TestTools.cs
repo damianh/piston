@@ -88,8 +88,8 @@ public sealed class TestTools(
         "Prefer this over run_tests and over get_test_results, which may combine several runs. " +
         "The Solution line names the solution verified. If Piston is unavailable, report the error; " +
         "ask for explicit consent before running a different test command as a fallback. " +
-        "Long requests return Status: Pending and an operation ID; call get_mcp_operation, then verify again " +
-        "when it finishes to check the current source.")]
+        "Long requests return Status: Pending and an operation ID; call get_mcp_operation for the verdict, " +
+        "or verify again if it reports Status: Finished.")]
     public Task<string> VerifyAsync(
         [Description("Overall timeout in seconds (default 600). On timeout the run continues; call verify again.")] int timeoutSeconds = 600,
         [Description(ExpectedSolutionDescription)] string? expectedSolution = null,

@@ -20,8 +20,9 @@ result for the present source or runs a full build and test run, and retries if
 the source changes underneath it.
 
 If it returns `Status: Pending`, call `get_mcp_operation` with the returned
-`operationId` until it finishes, then call `verify` again for a current verdict.
-Pending and finished operations are not verification verdicts.
+`operationId` until it returns a verdict. If it returns `Status: Finished`,
+call `verify` again for a current verdict. Pending and finished statuses are
+not verification verdicts.
 
 Only `Verdict: Passed` with `Counts as full verification: yes` means the current
 source builds and all tests pass. Every other verdict is not a pass:

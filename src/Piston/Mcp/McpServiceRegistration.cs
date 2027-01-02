@@ -16,7 +16,7 @@ public static class McpServiceRegistration
         "After editing, call run_affected_tests for the result of the tests the change affects. Before reporting " +
         "work as done, call verify: only 'Verdict: Passed' means the present source builds and every test passes. " +
         "If either tool returns Status: Pending, call get_mcp_operation with its operation ID until it finishes. " +
-        "After a pending verification finishes, call verify again for a current verdict. Pending is not a pass. " +
+        "If a verification poll reports Status: Finished, call verify again for a current verdict. Pending is not a pass. " +
         "If a tool reports that Piston is starting, retry it shortly. " +
         "A tool error is not a pass: report it, and ask before running another test command instead.";
 

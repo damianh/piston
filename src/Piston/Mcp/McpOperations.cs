@@ -75,6 +75,7 @@ public sealed class McpOperations : IDisposable
 
     private async Task<string> WaitAsync(Operation operation, bool initial, CancellationToken ct)
     {
+        var requiresRecheck = operation.Verification && !initial && operation.Task.IsCompleted;
         var delay = Task.Delay(_wait, ct);
         if (await Task.WhenAny(operation.Task, delay).ConfigureAwait(false) != operation.Task)
         {
@@ -85,7 +86,7 @@ public sealed class McpOperations : IDisposable
         }
 
         var result = await operation.Task.ConfigureAwait(false);
-        if (operation.Verification && !initial)
+        if (requiresRecheck)
         {
             return "Status: Finished\nThe verification request finished. Call verify again to check the current " +
                 "source and obtain its verdict; this operation's earlier verdict is not a current verification.";

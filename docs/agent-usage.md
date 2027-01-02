@@ -282,9 +282,9 @@ whether the current code builds and every test passes. It:
 `verify`, `run_affected_tests` and `get_mcp_operation` wait up to 20 seconds
 per MCP call. If verification is still running, `verify` returns
 `Status: Pending` and an operation ID. Call
-`get_mcp_operation` with `operationId` until it reports the operation finished,
-then call `verify` again to obtain a verdict for the current source. Pending and
-finished operation statuses are not verdicts. The work continues without an
+`get_mcp_operation` with `operationId` until it returns a verdict. If it
+reports `Status: Finished`, call `verify` again to check the current source.
+Pending and finished operation statuses are not verdicts. The work continues without an
 open canvas. A transport cancellation stops that call's wait, not the operation.
 Completed operations are retained for up to 15 minutes and may be evicted
 earlier under load; an unknown or expired ID is an error.
