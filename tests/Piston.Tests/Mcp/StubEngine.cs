@@ -157,12 +157,14 @@ internal sealed class StubEngine : IEngine, IQueueController
     /// <summary>Result returned by <see cref="VerifyAsync"/>.</summary>
     public VerificationResult? NextVerification { get; set; }
     public Task<VerificationResult>? VerificationTask { get; set; }
+    public TaskCompletionSource VerificationStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public TimeSpan? LastVerifyTimeout { get; private set; }
 
     public Task<VerificationResult> VerifyAsync(TimeSpan timeout, CancellationToken ct)
     {
         LastVerifyTimeout = timeout;
+        _ = VerificationStarted.TrySetResult();
         return VerificationTask?.WaitAsync(ct)
             ?? Task.FromResult(NextVerification ?? throw new InvalidOperationException("No verification configured."));
     }

@@ -22,7 +22,7 @@ public sealed class McpOperations : IDisposable
 
     internal async Task<string> StartAsync(
         string key, bool verification, Func<CancellationToken, Task<string>> action, CancellationToken ct,
-        Func<bool>? verificationDecided = null)
+        Func<bool>? resultDecided = null)
     {
         ct.ThrowIfCancellationRequested();
         Operation operation;
@@ -30,7 +30,7 @@ public sealed class McpOperations : IDisposable
         {
             Prune();
             if (_active.TryGetValue(key, out var completed)
-                && (completed.Task.IsCompleted || completed.VerificationDecided))
+                && (completed.Task.IsCompleted || completed.ResultDecided))
             {
                 _ = _active.Remove(key);
             }
@@ -50,7 +50,7 @@ public sealed class McpOperations : IDisposable
                 var id = Guid.NewGuid().ToString("N");
                 var shutdown = _shutdown.Token;
                 var task = Task.Run(() => action(shutdown), CancellationToken.None);
-                operation = new Operation(id, key, verification, task, verificationDecided);
+                operation = new Operation(id, key, verification, task, resultDecided);
                 _operations.Add(id, operation);
                 _active.Add(key, operation);
                 _ = task.ContinueWith(_ => Complete(operation), CancellationToken.None,
@@ -77,7 +77,7 @@ public sealed class McpOperations : IDisposable
 
     private async Task<string> WaitAsync(Operation operation, bool initial, CancellationToken ct)
     {
-        var requiresRecheck = operation.Verification && !initial && operation.VerificationDecided;
+        var requiresRecheck = operation.Verification && !initial && operation.ResultDecided;
         var delay = Task.Delay(_wait, ct);
         if (await Task.WhenAny(operation.Task, delay).ConfigureAwait(false) != operation.Task)
         {
@@ -125,14 +125,26 @@ public sealed class McpOperations : IDisposable
         _shutdown.Dispose();
     }
 
+    internal sealed class Decision
+    {
+        private int _starting;
+        private Task? _task;
+
+        public void Start() => Volatile.Write(ref _starting, 1);
+        public void Track(Task task) => Volatile.Write(ref _task, task);
+        // The engine can decide synchronously before it returns its task.
+        public bool IsDecided => Volatile.Read(ref _starting) != 0
+            && Volatile.Read(ref _task)?.IsCompleted != false;
+    }
+
     private sealed class Operation(
-        string id, string key, bool verification, Task<string> task, Func<bool>? verificationDecided)
+        string id, string key, bool verification, Task<string> task, Func<bool>? resultDecided)
     {
         public string Id { get; } = id;
         public string Key { get; } = key;
         public bool Verification { get; } = verification;
         public Task<string> Task { get; } = task;
-        public bool VerificationDecided => Verification && (verificationDecided?.Invoke() ?? Task.IsCompleted);
+        public bool ResultDecided => resultDecided?.Invoke() ?? Task.IsCompleted;
         public DateTimeOffset? CompletedAt { get; set; }
     }
 }

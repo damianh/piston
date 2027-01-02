@@ -12,7 +12,6 @@ using Piston.Engine;
 using Piston.Engine.Execution;
 using Piston.Engine.Models;
 using Piston.Engine.Services;
-using Piston.Engine.Verification;
 
 namespace Piston.Mcp.Tools;
 
@@ -91,26 +90,24 @@ public sealed class TestTools(
         "ask for explicit consent before running a different test command as a fallback. " +
         "Long requests return Status: Pending and an operation ID; call get_mcp_operation for the verdict, " +
         "or verify again if it reports Status: Finished.")]
-    public Task<string> VerifyAsync(
+    public async Task<string> VerifyAsync(
         [Description("Overall timeout in seconds (default 600). On timeout the run continues; call verify again.")] int timeoutSeconds = 600,
         [Description(ExpectedSolutionDescription)] string? expectedSolution = null,
         CancellationToken ct = default)
     {
         var solution = GuardSolution(expectedSolution);
-        if (operations is null)
-        {
-            return VerifyCoreAsync(solution, timeoutSeconds, ct);
-        }
-
-        Task<VerificationResult>? verificationTask = null;
-        return operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
-            verification: true,
-            token => VerifyCoreAsync(solution, timeoutSeconds, token, task => Volatile.Write(ref verificationTask, task)),
-            ct, () => Volatile.Read(ref verificationTask)?.IsCompleted != false);
+        var decision = new McpOperations.Decision();
+        var result = operations is null
+            ? await VerifyCoreAsync(solution, timeoutSeconds, ct).ConfigureAwait(false)
+            : await operations.StartAsync("verify:" + JsonSerializer.Serialize(new { solution, timeoutSeconds }),
+                verification: true, token => VerifyCoreAsync(solution, timeoutSeconds, token, decision),
+                ct, () => decision.IsDecided).ConfigureAwait(false);
+        availability?.ThrowIfUnavailable();
+        return result;
     }
 
     private async Task<string> VerifyCoreAsync(
-        string solution, int timeoutSeconds, CancellationToken ct, Action<Task<VerificationResult>>? started = null)
+        string solution, int timeoutSeconds, CancellationToken ct, McpOperations.Decision? decision = null)
     {
         var sw = Stopwatch.StartNew();
         string? logSummary = null;
@@ -118,8 +115,9 @@ public sealed class TestTools(
         try
         {
             var timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600));
+            decision?.Start();
             var task = Engine.VerifyAsync(timeout, ct);
-            started?.Invoke(task);
+            decision?.Track(task);
             var verification = await task.ConfigureAwait(false);
             var result = VerificationReport.Format(verification, solution);
             logSummary = $"Verdict: {verification.Verdict}; source: {verification.Source}; attempts: {verification.Attempts}";

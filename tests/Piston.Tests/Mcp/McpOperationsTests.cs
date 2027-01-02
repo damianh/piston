@@ -76,6 +76,26 @@ public sealed class McpOperationsTests
     }
 
     [Fact]
+    public async Task VerificationNotYetStarted_IsSharedAndCanFinishDuringPoll()
+    {
+        using var operations = new McpOperations(TimeSpan.FromSeconds(1));
+        var decision = new McpOperations.Decision();
+        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<string> Run(CancellationToken token) => completion.Task.WaitAsync(token);
+        var pending = await operations.StartAsync("verify", true, Run, _ct, () => decision.IsDecided);
+        var duplicate = await operations.StartAsync("verify", true, Run, _ct, () => decision.IsDecided);
+        Assert.Equal(OperationId(pending), OperationId(duplicate));
+
+        var poll = operations.GetAsync(OperationId(pending), _ct);
+        decision.Start();
+        Assert.True(decision.IsDecided);
+        decision.Track(completion.Task);
+        Assert.False(decision.IsDecided);
+        completion.SetResult("Verdict: Passed");
+        Assert.Equal("Verdict: Passed", await poll);
+    }
+
+    [Fact]
     public async Task CancellingTransportWait_DoesNotCancelOperation()
     {
         using var operations = new McpOperations(TimeSpan.FromSeconds(5));
@@ -181,6 +201,69 @@ public sealed class McpOperationsTests
         {
             recorder.Release.Set();
         }
+    }
+
+    [Fact]
+    public async Task DecidedAffectedRequest_IsNotSharedDuringRecording()
+    {
+        using var operations = new McpOperations(TimeSpan.FromMilliseconds(500));
+        using var recorder = new BlockingRecorder(_ct);
+        var engine = new StubEngine
+        {
+            AffectedRun = new AffectedRun(new ImpactAnalysisResult([], [], false, false), null, false),
+        };
+        engine.State.SolutionPath = Path.Combine(Path.GetTempPath(), "App.slnx");
+        var tools = new CoverageTools(engine, recorder, operations: operations);
+
+        try
+        {
+            var pending = await tools.RunAffectedTestsAsync(files: ["changed.cs"], ct: _ct);
+            await recorder.Entered.Task.WaitAsync(_ct);
+            var current = await tools.RunAffectedTestsAsync(files: ["changed.cs"], ct: _ct);
+            Assert.StartsWith("Status: Pending", pending);
+            Assert.Contains("\"scope\"", current);
+            Assert.Equal(2, engine.AffectedRunInputs.Count);
+        }
+        finally
+        {
+            recorder.Release.Set();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InitialWait_ReportsAvailabilityChanges(bool retained)
+    {
+        using var operations = new McpOperations(TimeSpan.FromSeconds(5));
+        var verificationResult = new TaskCompletionSource<VerificationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var affectedResult = new TaskCompletionSource<AffectedRun>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var engine = new StubEngine
+        {
+            VerificationTask = verificationResult.Task,
+            AffectedRunTask = affectedResult.Task,
+        };
+        engine.State.SolutionPath = Path.Combine(Path.GetTempPath(), "App.slnx");
+        var verifyAvailability = new EngineAvailability();
+        var verify = new TestTools(engine, NullMcpCallRecorder.Instance, verifyAvailability,
+            retained ? operations : null);
+        var verification = verify.VerifyAsync(ct: _ct);
+        await engine.VerificationStarted.Task.WaitAsync(_ct);
+        verifyAvailability.SetWorktreeDeleted("gone");
+        verificationResult.SetResult(new VerificationResult(VerificationVerdict.Passed, null,
+            VerificationSource.Reused, 1, null, null));
+        var verificationError = await Assert.ThrowsAsync<McpException>(() => verification);
+        Assert.Equal(verifyAvailability.Reason, verificationError.Message);
+
+        var affectedAvailability = new EngineAvailability();
+        var affected = new CoverageTools(engine, NullMcpCallRecorder.Instance, affectedAvailability,
+            retained ? operations : null);
+        var request = affected.RunAffectedTestsAsync(files: ["changed.cs"], ct: _ct);
+        await engine.AffectedRunStarted.Task.WaitAsync(_ct);
+        affectedAvailability.SetWorktreeDeleted("gone");
+        affectedResult.SetResult(new AffectedRun(new ImpactAnalysisResult([], [], false, false), null, false));
+        var affectedError = await Assert.ThrowsAsync<McpException>(() => request);
+        Assert.Equal(affectedAvailability.Reason, affectedError.Message);
     }
 
     [Fact]

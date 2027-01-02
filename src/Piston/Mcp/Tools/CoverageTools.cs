@@ -364,7 +364,7 @@ public sealed class CoverageTools(
         "e.g. base=branch covers what changed since the branch left main. A full-scope plan runs every test. " +
         "Selection is a heuristic: use verify for full verification. Long requests return Status: Pending and an " +
         "operation ID; call get_mcp_operation to resume.")]
-    public Task<string> RunAffectedTestsAsync(
+    public async Task<string> RunAffectedTestsAsync(
         [Description("Changed files, absolute or relative to the solution directory. Omit to use git changes.")] string[]? files = null,
         [Description("When files is omitted: " + BaseRefDescription)] string? baseRef = null,
         [Description("When files is omitted: " + BaseDescription)] string? @base = null,
@@ -375,14 +375,19 @@ public sealed class CoverageTools(
         var key = files is { Length: > 0 }
             ? JsonSerializer.Serialize(new { files, baseRef, @base, timeoutSeconds })
             : Guid.NewGuid().ToString("N");
-        return operations is null
-            ? RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, ct)
-            : operations.StartAsync("affected:" + key,
-                verification: false, token => RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, token), ct);
+        var decision = new McpOperations.Decision();
+        var result = operations is null
+            ? await RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, ct).ConfigureAwait(false)
+            : await operations.StartAsync("affected:" + key, verification: false,
+                token => RunAffectedTestsCoreAsync(files, baseRef, @base, timeoutSeconds, token, decision),
+                ct, () => decision.IsDecided).ConfigureAwait(false);
+        availability?.ThrowIfUnavailable();
+        return result;
     }
 
     private async Task<string> RunAffectedTestsCoreAsync(
-        string[]? files, string? baseRef, string? @base, int timeoutSeconds, CancellationToken ct)
+        string[]? files, string? baseRef, string? @base, int timeoutSeconds, CancellationToken ct,
+        McpOperations.Decision? decision = null)
     {
         availability?.ThrowIfUnavailable();
         var sw = Stopwatch.StartNew();
@@ -393,9 +398,17 @@ public sealed class CoverageTools(
             var solutionDirectory = SolutionDirectory()
                 ?? throw new McpException("No solution is loaded.");
             var (basis, changed, warnings) = await ChangedFilesAsync(solutionDirectory, files, @base, baseRef, ct).ConfigureAwait(false);
-            var affected = changed.Count == 0
-                ? new AffectedRun(NothingChanged, null, Reused: false)
-                : await RunAffectedAsync(changed, timeoutSeconds, ct).ConfigureAwait(false);
+            AffectedRun affected;
+            if (changed.Count == 0)
+            {
+                decision?.Start();
+                decision?.Track(Task.CompletedTask);
+                affected = new AffectedRun(NothingChanged, null, Reused: false);
+            }
+            else
+            {
+                affected = await RunAffectedAsync(changed, timeoutSeconds, ct, decision).ConfigureAwait(false);
+            }
 
             var json = AffectedPlan(basis, changed, affected.Plan, solutionDirectory);
             json["warnings"] = Strings(warnings);
@@ -415,13 +428,17 @@ public sealed class CoverageTools(
         }
     }
 
-    private async Task<AffectedRun> RunAffectedAsync(IReadOnlyList<string> changed, int timeoutSeconds, CancellationToken ct)
+    private async Task<AffectedRun> RunAffectedAsync(
+        IReadOnlyList<string> changed, int timeoutSeconds, CancellationToken ct, McpOperations.Decision? decision)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 3600)));
         try
         {
-            return await Engine.RunAffectedAsync(changed, timeout.Token).ConfigureAwait(false);
+            decision?.Start();
+            var task = Engine.RunAffectedAsync(changed, timeout.Token);
+            decision?.Track(task);
+            return await task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
